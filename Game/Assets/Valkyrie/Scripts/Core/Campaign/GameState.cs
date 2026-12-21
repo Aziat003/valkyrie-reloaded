@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using Valkyrie.Core.Util;
+
+namespace Valkyrie.Core.Campaign
+{
+    /// <summary>
+    /// Отряд в армии героя: N одинаковых воинов. Ветеранами становятся отряды,
+    /// пережившие несколько боёв; у ветерана есть имя (по командиру отряда).
+    /// </summary>
+    [Serializable]
+    public class Squad
+    {
+        public int Uid;
+        public string UnitId;
+        public int Count;
+        public int Wounded;          // раненые: не воюют, лечатся в стойбище
+        public int BattlesSurvived;
+        public bool IsVeteran;
+        public string VeteranName;   // «Сотня Аргана Стойкого»
+        public bool Trained;         // обучен наставником: +атака
+        public int Kills;
+    }
+
+    /// <summary>Ветеран, оставленный в стойбище наставником.</summary>
+    [Serializable]
+    public class Mentor
+    {
+        public string Name;
+        public string UnitId;
+        public int Count; // сколько воинов осталось с ним (тоже уходят из армии)
+    }
+
+    [Serializable]
+    public class RecruitSlot
+    {
+        public string UnitId;
+        public int Available;
+        public int RegenPerRest;
+    }
+
+    [Serializable]
+    public class SettlementState
+    {
+        public int MilitaryPoints;
+        public int ShamanPoints;
+        public List<RecruitSlot> Recruits = new List<RecruitSlot>();
+        public List<Mentor> Mentors = new List<Mentor>();
+    }
+
+    [Serializable]
+    public class HeroState
+    {
+        public string Name;
+        public int Level = 1;
+        public int Experience;
+        public int Leadership;
+        public int Mana;
+        public int MaxMana;
+        public int AttackBonus;   // прибавляется к атаке всех отрядов
+        public int DefenseBonus;
+        public List<string> Spells = new List<string>();
+    }
+
+    [Serializable]
+    public class NodeState
+    {
+        public string Id;
+        public bool Revealed;
+        public bool Visited;
+        public bool Cleared;
+    }
+
+    /// <summary>
+    /// Полное сохраняемое состояние партии. Только поля и списки,
+    /// чтобы его без доработок сериализовал UnityEngine.JsonUtility.
+    /// </summary>
+    [Serializable]
+    public class GameState
+    {
+        public const int CurrentVersion = 1;
+
+        public int Version = CurrentVersion;
+        public GameRandom Random = new GameRandom(1);
+        public int Day = 1;
+        public int Gold;
+        public int Provisions;
+        public int Morale;            // 0..100
+        public int NextSquadUid = 1;
+        public HeroState Hero = new HeroState();
+        public List<Squad> Army = new List<Squad>();
+        public SettlementState Settlement = new SettlementState();
+        public string CurrentNodeId;
+        public List<NodeState> Nodes = new List<NodeState>();
+        public List<string> Flags = new List<string>();
+        public List<string> FiredEvents = new List<string>();
+        public int BattlesWon;
+        public int BattlesLost;
+        public List<string> FallenVeterans = new List<string>();
+    }
+}

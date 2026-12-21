@@ -1,0 +1,39 @@
+# --- Unity (проект в папке Game/) ---
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Oo]bj/
+Game/[Bb]uild/
+Game/[Bb]uilds/
+Game/[Ll]ogs/
+Game/[Uu]ser[Ss]ettings/
+Game/[Mm]emoryCaptures/
+Game/[Rr]ecordings/
+Game/*.csproj
+Game/*.sln
+Game/*.slnx
+Game/*.user
+Game/*.pidb
+Game/*.booproj
+Game/*.svd
+Game/*.pdb
+Game/*.mdb
+Game/*.opendb
+Game/*.VC.db
+Game/.vs/
+Game/.idea/
+Game/sysinfo.txt
+Game/crashlytics-build.properties
+Game/Assets/AssetStoreTools*
+
+# --- Тесты ядра без Unity ---
+tools/**/bin/
+tools/**/obj/
+
+# --- Разбор оригинальной игры: чужие ресурсы, в репозиторий не кладём ---
+decoded_lua/
+extracted/
+research/
+
+# --- Прочее ---
+.DS_Store
+Thumbs.db

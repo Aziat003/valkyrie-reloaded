@@ -1,0 +1,62 @@
+using UnityEngine;
+using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Data;
+using Valkyrie.Game.UI;
+
+namespace Valkyrie.Game.Screens
+{
+    /// <summary>Панели, которые повторяются на нескольких экранах.</summary>
+    public static class CommonPanels
+    {
+        public const float TopBarHeight = 56f;
+
+        /// <summary>Верхняя строка: день, золото, провизия, мораль, герой.</summary>
+        public static void TopBar(GameRoot root)
+        {
+            GameSession s = root.Session;
+            GameState st = s.State;
+            var r = new Rect(0, 0, Ui.Width, TopBarHeight);
+            Ui.Fill(r, Ui.Panel);
+            string morale = GameSession.MoraleLabel(st.Morale);
+            Color mc = st.Morale >= 60 ? Ui.Good : st.Morale < 30 ? Ui.Bad : Ui.Accent;
+            string text =
+                "День " + st.Day +
+                "    Золото: " + Ui.Colored(st.Gold.ToString(), Ui.Accent) +
+                "    Провизия: " + Ui.Colored(st.Provisions.ToString(), st.Provisions < s.ProvisionsPerDay * 2 ? Ui.Bad : Ui.Good) +
+                " (−" + s.ProvisionsPerDay + "/день)" +
+                "    Мораль: " + Ui.Colored(st.Morale + " · " + morale, mc) +
+                "    " + st.Hero.Name + ", ур. " + st.Hero.Level + " (" + st.Hero.Experience + "/" + s.XpToNextLevel + ")" +
+                "    Лидерство: " + s.LeadershipUsed + "/" + st.Hero.Leadership +
+                "    Мана: " + st.Hero.Mana + "/" + st.Hero.MaxMana;
+            GUI.Label(new Rect(16, 0, Ui.Width - 140, TopBarHeight), text, new GUIStyle(Ui.Label) { alignment = TextAnchor.MiddleLeft });
+            if (Ui.Btn(new Rect(Ui.Width - 120, 10, 108, 36), "Меню")) root.GoToMainMenu();
+        }
+
+        /// <summary>Список отрядов армии.</summary>
+        public static void Army(GameRoot root, Rect area, System.Action<Squad, Rect> extraButtons = null)
+        {
+            GameSession s = root.Session;
+            Ui.PanelBox(area);
+            GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 32), "Армия", Ui.Header);
+            float y = area.y + 48;
+            foreach (Squad sq in s.State.Army.ToArray())
+            {
+                UnitDef def = s.Content.Unit(sq.UnitId);
+                var row = new Rect(area.x + 10, y, area.width - 20, 64);
+                Ui.Fill(row, Ui.PanelLight);
+                string name = s.SquadName(sq);
+                if (sq.IsVeteran) name = Ui.Colored("Ветераны: " + name, Ui.Accent);
+                string line2 = "Воинов: " + sq.Count +
+                               (sq.Wounded > 0 ? Ui.Colored("  раненых: " + sq.Wounded, Ui.Bad) : "") +
+                               "  боёв: " + sq.BattlesSurvived +
+                               (sq.Trained ? Ui.Colored("  обучены", Ui.Good) : "");
+                GUI.Label(new Rect(row.x + 8, row.y + 4, row.width - 16, 26), name, Ui.Label);
+                GUI.Label(new Rect(row.x + 8, row.y + 32, row.width - 16, 26),
+                    line2 + "   " + Ui.Colored("атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted), Ui.Small);
+                if (extraButtons != null) extraButtons(sq, row);
+                y += 70;
+            }
+            if (s.State.Army.Count == 0) GUI.Label(new Rect(area.x + 14, y, area.width - 28, 30), "В армии никого нет.", Ui.Body);
+        }
+    }
+}

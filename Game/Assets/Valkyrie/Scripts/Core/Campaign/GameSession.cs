@@ -1,0 +1,731 @@
+using System;
+using System.Collections.Generic;
+using Valkyrie.Core.Battle;
+using Valkyrie.Core.Content;
+using Valkyrie.Core.Data;
+using Valkyrie.Core.Util;
+
+namespace Valkyrie.Core.Campaign
+{
+    /// <summary>Итоги перехода по карте.</summary>
+    public class TravelResult
+    {
+        public bool Success;
+        public string Message;
+        public int ProvisionsSpent;
+        public bool Hungry;
+    }
+
+    /// <summary>Итоги применения выбора в событии.</summary>
+    public class ChoiceResult
+    {
+        public readonly List<string> Messages = new List<string>();
+        public string StartEncounterId; // если выбор начинает бой
+    }
+
+    /// <summary>Что случилось с одним отрядом в бою.</summary>
+    public class SquadReport
+    {
+        public string Name;
+        public int Before;
+        public int Killed;
+        public int Wounded;
+        public int After;
+        public bool Destroyed;
+        public bool BecameVeteran;
+        public bool WasVeteran;
+    }
+
+    public class BattleReport
+    {
+        public BattleOutcome Outcome;
+        public string EncounterName;
+        public int Gold;
+        public int Provisions;
+        public int Experience;
+        public int MoraleChange;
+        public int LevelsGained;
+        public readonly List<SquadReport> Squads = new List<SquadReport>();
+        public readonly List<string> Messages = new List<string>();
+    }
+
+    /// <summary>
+    /// Правила кампании поверх GameState: карта, стойбище, события, итоги боёв.
+    /// Unity-слой вызывает только эти методы и ничего не меняет в состоянии напрямую.
+    /// </summary>
+    public class GameSession
+    {
+        public readonly GameContent Content;
+        public readonly GameState State;
+
+        public GameSession(GameContent content, GameState state)
+        {
+            Content = content;
+            State = state;
+        }
+
+        public CampaignSettings Settings { get { return Content.Settings; } }
+
+        // ==================================================================
+        // Новая игра
+        // ==================================================================
+
+        public static GameSession NewGame(GameContent content, uint seed)
+        {
+            CampaignSettings s = content.Settings;
+            var st = new GameState
+            {
+                Random = new GameRandom(seed),
+                Gold = s.StartGold,
+                Provisions = s.StartProvisions,
+                Morale = s.StartMorale,
+                CurrentNodeId = s.StartNodeId
+            };
+            st.Hero.Name = Names.Hero;
+            st.Hero.Leadership = s.StartLeadership;
+            st.Hero.MaxMana = s.StartMana;
+            st.Hero.Mana = s.StartMana;
+            st.Hero.Spells.AddRange(s.StartingSpells);
+
+            var session = new GameSession(content, st);
+            foreach (StartingSquad sq in s.StartingArmy) session.AddSquad(sq.UnitId, sq.Count, false);
+
+            foreach (MapNodeDef n in content.NodeList)
+                st.Nodes.Add(new NodeState { Id = n.Id, Revealed = n.StartsRevealed, Visited = n.Id == s.StartNodeId });
+
+            // Кого можно нанять в стойбище
+            st.Settlement.Recruits.Add(new RecruitSlot { UnitId = DefaultContent.Spearman, Available = 20, RegenPerRest = 6 });
+            st.Settlement.Recruits.Add(new RecruitSlot { UnitId = DefaultContent.Archer, Available = 12, RegenPerRest = 4 });
+            st.Settlement.Recruits.Add(new RecruitSlot { UnitId = DefaultContent.Rider, Available = 4, RegenPerRest = 2 });
+            return session;
+        }
+
+        // ==================================================================
+        // Общие запросы
+        // ==================================================================
+
+        public bool HasFlag(string flag) { return !string.IsNullOrEmpty(flag) && State.Flags.Contains(flag); }
+
+        public void SetFlag(string flag)
+        {
+            if (!string.IsNullOrEmpty(flag) && !State.Flags.Contains(flag)) State.Flags.Add(flag);
+        }
+
+        public NodeState NodeState(string id)
+        {
+            foreach (NodeState n in State.Nodes) if (n.Id == id) return n;
+            var created = new NodeState { Id = id, Revealed = true };
+            State.Nodes.Add(created);
+            return created;
+        }
+
+        public MapNodeDef CurrentNode { get { return Content.Node(State.CurrentNodeId); } }
+
+        public int ClearedBattles
+        {
+            get
+            {
+                int n = 0;
+                foreach (NodeState ns in State.Nodes)
+                {
+                    if (!ns.Cleared) continue;
+                    MapNodeDef def;
+                    if (Content.Nodes.TryGetValue(ns.Id, out def) && def.Type == NodeType.Battle) n++;
+                }
+                return n;
+            }
+        }
+
+        public int TotalUnits
+        {
+            get { int n = 0; foreach (Squad s in State.Army) n += s.Count; return n; }
+        }
+
+        public int LeadershipUsed
+        {
+            get
+            {
+                int n = 0;
+                foreach (Squad s in State.Army) n += (s.Count + s.Wounded) * Content.Unit(s.UnitId).LeadershipCost;
+                return n;
+            }
+        }
+
+        public int LeadershipFree { get { return Math.Max(0, State.Hero.Leadership - LeadershipUsed); } }
+
+        public bool IsVictory { get { return HasFlag(Settings.VictoryFlag); } }
+
+        /// <summary>Поражение: в армии не осталось ни одного воина, даже раненого.</summary>
+        public bool IsDefeat
+        {
+            get
+            {
+                int n = 0;
+                foreach (Squad s in State.Army) n += s.Count + s.Wounded;
+                return n <= 0;
+            }
+        }
+
+        /// <summary>Есть кому выйти в бой (раненые не воюют).</summary>
+        public bool CanFight { get { return TotalUnits > 0; } }
+
+        public bool Meets(Requirement r)
+        {
+            if (r == null) return true;
+            if (!string.IsNullOrEmpty(r.FlagSet) && !HasFlag(r.FlagSet)) return false;
+            if (!string.IsNullOrEmpty(r.FlagNotSet) && HasFlag(r.FlagNotSet)) return false;
+            if (ClearedBattles < r.MinClearedBattles) return false;
+            if (State.Gold < r.MinGold) return false;
+            if (State.Provisions < r.MinProvisions) return false;
+            return true;
+        }
+
+        public string SquadName(Squad s)
+        {
+            if (s.IsVeteran && !string.IsNullOrEmpty(s.VeteranName)) return s.VeteranName;
+            return Content.Unit(s.UnitId).NamePlural;
+        }
+
+        public void ChangeMorale(int delta)
+        {
+            State.Morale = Math.Max(0, Math.Min(100, State.Morale + delta));
+        }
+
+        public static string MoraleLabel(int morale)
+        {
+            if (morale >= 85) return "Боевой дух высок";
+            if (morale >= 65) return "Бодры";
+            if (morale >= 35) return "Спокойны";
+            if (morale >= 15) return "Ропщут";
+            return "На грани бегства";
+        }
+
+        // ==================================================================
+        // Армия
+        // ==================================================================
+
+        public Squad AddSquad(string unitId, int count, bool trained)
+        {
+            // Новобранцы вливаются в обычный отряд того же типа, но не в ветеранский
+            foreach (Squad s in State.Army)
+            {
+                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained)
+                {
+                    s.Count += count;
+                    return s;
+                }
+            }
+            if (State.Army.Count >= Settings.MaxSquads) return null;
+            var sq = new Squad { Uid = State.NextSquadUid++, UnitId = unitId, Count = count, Trained = trained };
+            State.Army.Add(sq);
+            return sq;
+        }
+
+        public Squad FindSquad(int uid)
+        {
+            foreach (Squad s in State.Army) if (s.Uid == uid) return s;
+            return null;
+        }
+
+        private void RemoveEmptySquads()
+        {
+            State.Army.RemoveAll(s => s.Count <= 0 && s.Wounded <= 0);
+        }
+
+        public string MakeVeteranName(Squad squad)
+        {
+            GameRandom r = State.Random;
+            string name = Names.VeteranSyllablesStart[r.Range(0, Names.VeteranSyllablesStart.Length - 1)]
+                        + Names.VeteranSyllablesEnd[r.Range(0, Names.VeteranSyllablesEnd.Length - 1)];
+            string epithet = Names.VeteranEpithetsGenitive[r.Range(0, Names.VeteranEpithetsGenitive.Length - 1)];
+            UnitDef def = Content.Unit(squad.UnitId);
+            return def.NamePlural + " " + name + "а " + epithet; // «Копейщики Аргана Стойкого»
+        }
+
+        // ==================================================================
+        // Герой
+        // ==================================================================
+
+        public int XpToNextLevel { get { return (int)(Settings.BaseXpToLevel * Math.Pow(State.Hero.Level, 1.5)); } }
+
+        /// <summary>Добавить опыт герою. Возвращает число полученных уровней.</summary>
+        public int AddHeroExperience(int xp)
+        {
+            HeroState h = State.Hero;
+            h.Experience += Math.Max(0, xp);
+            int levels = 0;
+            while (h.Experience >= XpToNextLevel)
+            {
+                h.Experience -= XpToNextLevel;
+                h.Level++;
+                levels++;
+                h.Leadership += Settings.LeadershipPerLevel;
+                h.MaxMana += Settings.ManaPerLevel;
+                h.Mana = h.MaxMana;
+                if (h.Level % 2 == 0) h.AttackBonus++; else h.DefenseBonus++;
+            }
+            return levels;
+        }
+
+        // ==================================================================
+        // Карта
+        // ==================================================================
+
+        public List<MapNodeDef> Neighbors(string nodeId)
+        {
+            var list = new List<MapNodeDef>();
+            foreach (MapEdgeDef e in Content.EdgesOf(nodeId))
+            {
+                string other = e.A == nodeId ? e.B : e.A;
+                if (NodeState(other).Revealed) list.Add(Content.Node(other));
+            }
+            return list;
+        }
+
+        public int ProvisionsPerDay
+        {
+            get { return 1 + TotalUnits / Math.Max(1, Settings.UnitsPerProvision); }
+        }
+
+        public bool CanTravel(string nodeId, out string reason)
+        {
+            reason = null;
+            MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
+            if (edge == null) { reason = "Туда нет прямой дороги."; return false; }
+            if (!NodeState(nodeId).Revealed) { reason = "Это место ещё не найдено."; return false; }
+            MapNodeDef def = Content.Node(nodeId);
+            if (!Meets(def.Requirement)) { reason = def.LockedHint ?? "Пока туда не пройти."; return false; }
+            return true;
+        }
+
+        public TravelResult Travel(string nodeId)
+        {
+            var result = new TravelResult();
+            string reason;
+            if (!CanTravel(nodeId, out reason))
+            {
+                result.Message = reason;
+                return result;
+            }
+            MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
+            int need = edge.Days * ProvisionsPerDay;
+            State.Day += edge.Days;
+            if (State.Provisions >= need)
+            {
+                State.Provisions -= need;
+                result.ProvisionsSpent = need;
+                result.Message = "Переход занял " + edge.Days + " дн., съедено " + need + " провизии.";
+            }
+            else
+            {
+                result.ProvisionsSpent = State.Provisions;
+                State.Provisions = 0;
+                result.Hungry = true;
+                ChangeMorale(Settings.MoraleHunger * edge.Days);
+                result.Message = "Провизии не хватило. Армия голодает, мораль падает.";
+            }
+            // Долгий путь без отдыха тоже утомляет
+            if (edge.Days >= 2) ChangeMorale(-2);
+
+            State.CurrentNodeId = nodeId;
+            NodeState(nodeId).Visited = true;
+            result.Success = true;
+            return result;
+        }
+
+        /// <summary>Есть ли на текущей точке невыигранный бой.</summary>
+        public bool CurrentNodeHasBattle
+        {
+            get
+            {
+                MapNodeDef n = CurrentNode;
+                return !string.IsNullOrEmpty(n.EncounterId) && !NodeState(n.Id).Cleared;
+            }
+        }
+
+        public bool SpiritBlessingActiveHere
+        {
+            get { return HasFlag(Settings.BlessingFlag) && CurrentNode.InSpiritLands; }
+        }
+
+        // ==================================================================
+        // События
+        // ==================================================================
+
+        /// <summary>Следующее подходящее событие для триггера (или null).</summary>
+        public StoryEventDef NextEvent(EventTrigger trigger, string nodeOrEncounterId)
+        {
+            StoryEventDef best = null;
+            foreach (StoryEventDef e in Content.Events)
+            {
+                if (e.Trigger != trigger) continue;
+                if (e.Once && State.FiredEvents.Contains(e.Id)) continue;
+                if ((trigger == EventTrigger.EnterNode || trigger == EventTrigger.VisitSettlement) && e.NodeId != nodeOrEncounterId) continue;
+                if (trigger == EventTrigger.AfterBattle && e.EncounterId != nodeOrEncounterId) continue;
+                if (!Meets(e.Requirement)) continue;
+                if (best == null || e.Priority > best.Priority) best = e;
+            }
+            return best;
+        }
+
+        public bool IsChoiceAvailable(EventChoice choice) { return Meets(choice.Requirement); }
+
+        /// <summary>Отметить событие показанным (для событий без выбора).</summary>
+        public void MarkEventFired(StoryEventDef e)
+        {
+            if (!State.FiredEvents.Contains(e.Id)) State.FiredEvents.Add(e.Id);
+        }
+
+        public ChoiceResult ApplyChoice(StoryEventDef e, int choiceIndex)
+        {
+            var result = new ChoiceResult();
+            MarkEventFired(e);
+            if (choiceIndex < 0 || choiceIndex >= e.Choices.Count) return result;
+            EventChoice choice = e.Choices[choiceIndex];
+            if (!IsChoiceAvailable(choice))
+            {
+                result.Messages.Add("Этот выбор сейчас недоступен.");
+                return result;
+            }
+            if (!string.IsNullOrEmpty(choice.ResultText)) result.Messages.Add(choice.ResultText);
+            result.StartEncounterId = ApplyEffects(choice.Effects, result.Messages);
+            return result;
+        }
+
+        /// <summary>Применить последствия. Возвращает id встречи, если одно из них начинает бой.</summary>
+        public string ApplyEffects(List<Effect> effects, List<string> messages)
+        {
+            string encounter = null;
+            foreach (Effect fx in effects)
+            {
+                switch (fx.Type)
+                {
+                    case EffectType.Gold:
+                        State.Gold = Math.Max(0, State.Gold + fx.Value);
+                        messages.Add((fx.Value >= 0 ? "+" : "") + fx.Value + " золота");
+                        break;
+                    case EffectType.Provisions:
+                        State.Provisions = Math.Max(0, State.Provisions + fx.Value);
+                        messages.Add((fx.Value >= 0 ? "+" : "") + fx.Value + " провизии");
+                        break;
+                    case EffectType.Morale:
+                        ChangeMorale(fx.Value);
+                        messages.Add("Мораль " + (fx.Value >= 0 ? "+" : "") + fx.Value);
+                        break;
+                    case EffectType.MilitaryPath:
+                        State.Settlement.MilitaryPoints += fx.Value;
+                        messages.Add(Names.Camp + ": " + Names.PathMilitary + " +" + fx.Value);
+                        break;
+                    case EffectType.ShamanPath:
+                        State.Settlement.ShamanPoints += fx.Value;
+                        State.Hero.MaxMana += Settings.ShamanManaPerPoint * fx.Value;
+                        messages.Add(Names.Camp + ": " + Names.PathShaman + " +" + fx.Value);
+                        break;
+                    case EffectType.SetFlag:
+                        SetFlag(fx.StringArg);
+                        break;
+                    case EffectType.HeroExperience:
+                    {
+                        int lv = AddHeroExperience(fx.Value);
+                        messages.Add("Опыт героя +" + fx.Value + (lv > 0 ? " (новый уровень!)" : ""));
+                        break;
+                    }
+                    case EffectType.AddSquad:
+                    {
+                        Squad sq = AddSquad(fx.StringArg, fx.Value, false);
+                        UnitDef def = Content.Unit(fx.StringArg);
+                        messages.Add(sq != null ? "В армию вступили: " + def.NamePlural + " ×" + fx.Value
+                                                : "Нет места для нового отряда: " + def.NamePlural + " остались в стойбище.");
+                        if (sq == null) AddRecruits(fx.StringArg, fx.Value);
+                        break;
+                    }
+                    case EffectType.RecruitPool:
+                        AddRecruits(fx.StringArg, fx.Value);
+                        messages.Add("Можно нанять ещё: " + Content.Unit(fx.StringArg).NamePlural + " ×" + fx.Value);
+                        break;
+                    case EffectType.StartEncounter:
+                        encounter = fx.StringArg;
+                        break;
+                    case EffectType.RevealNode:
+                        NodeState(fx.StringArg).Revealed = true;
+                        break;
+                    case EffectType.Leadership:
+                        State.Hero.Leadership += fx.Value;
+                        messages.Add("Лидерство +" + fx.Value);
+                        break;
+                    case EffectType.MaxMana:
+                        State.Hero.MaxMana += fx.Value;
+                        State.Hero.Mana += fx.Value;
+                        messages.Add("Мана +" + fx.Value);
+                        break;
+                    case EffectType.LearnSpell:
+                        if (!State.Hero.Spells.Contains(fx.StringArg))
+                        {
+                            State.Hero.Spells.Add(fx.StringArg);
+                            messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
+                        }
+                        break;
+                }
+            }
+            return encounter;
+        }
+
+        private void AddRecruits(string unitId, int count)
+        {
+            foreach (RecruitSlot slot in State.Settlement.Recruits)
+            {
+                if (slot.UnitId == unitId) { slot.Available += count; return; }
+            }
+            State.Settlement.Recruits.Add(new RecruitSlot { UnitId = unitId, Available = count, RegenPerRest = 0 });
+        }
+
+        // ==================================================================
+        // Бой
+        // ==================================================================
+
+        public Battle.Battle CreateBattle(string encounterId)
+        {
+            EncounterDef enc = Content.Encounter(encounterId);
+            Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere);
+            b.Start();
+            return b;
+        }
+
+        /// <summary>Перенести итоги боя в армию: потери, раненые, опыт, ветераны, мораль, награда.</summary>
+        public BattleReport FinishBattle(Battle.Battle battle)
+        {
+            EncounterDef enc = Content.Encounter(battle.EncounterId);
+            var report = new BattleReport { Outcome = battle.Outcome, EncounterName = enc.Name };
+            bool won = battle.Outcome == BattleOutcome.PlayerWon;
+
+            State.Hero.Mana = Math.Max(0, battle.HeroMana);
+            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints;
+            if (battle.Outcome == BattleOutcome.PlayerLost) woundedPercent = 0; // поле боя осталось за врагом
+
+            int moraleDelta = 0;
+            foreach (BattleUnit bu in battle.Units)
+            {
+                if (bu.Side != BattleSide.Player) continue;
+                Squad sq = FindSquad(bu.SquadUid);
+                if (sq == null) continue;
+
+                var sr = new SquadReport { Name = SquadName(sq), Before = sq.Count, WasVeteran = sq.IsVeteran };
+                int dead = Math.Max(0, sq.Count - bu.Count);
+                int wounded = dead * woundedPercent / 100;
+                sq.Count = bu.Count;
+                sq.Wounded += wounded;
+                sq.Kills += bu.Kills;
+                sr.Killed = dead - wounded;
+                sr.Wounded = wounded;
+                sr.After = sq.Count;
+
+                if (sq.Count <= 0)
+                {
+                    sr.Destroyed = true;
+                    if (sq.IsVeteran)
+                    {
+                        moraleDelta += Settings.MoraleVeteranLost;
+                        State.FallenVeterans.Add(sq.VeteranName);
+                        report.Messages.Add(sq.VeteranName + " пали. Армия скорбит.");
+                    }
+                    else
+                    {
+                        moraleDelta += Settings.MoraleSquadLost;
+                    }
+                }
+                else if (won)
+                {
+                    sq.BattlesSurvived++;
+                    if (!sq.IsVeteran && sq.BattlesSurvived >= Settings.BattlesToVeteran)
+                    {
+                        sq.IsVeteran = true;
+                        sq.VeteranName = MakeVeteranName(sq);
+                        sr.BecameVeteran = true;
+                        sr.Name = sq.VeteranName;
+                        report.Messages.Add("Отряд стал ветеранским: " + sq.VeteranName + ". В стойбище их можно оставить наставниками.");
+                    }
+                }
+                report.Squads.Add(sr);
+            }
+            // Отряд погиб полностью, но с ранеными: оставляем их в армии до лечения
+            RemoveEmptySquads();
+
+            if (won)
+            {
+                moraleDelta += Settings.MoraleVictory;
+                int xp = 0;
+                foreach (BattleUnit bu in battle.Units)
+                    if (bu.Side == BattleSide.Enemy) xp += bu.StartCount * bu.Def.ExperienceValue;
+                report.Experience = xp;
+                report.LevelsGained = AddHeroExperience(xp);
+                report.Gold = enc.RewardGold;
+                report.Provisions = enc.RewardProvisions;
+                State.Gold += enc.RewardGold;
+                State.Provisions += enc.RewardProvisions;
+                State.BattlesWon++;
+
+                MapNodeDef node = CurrentNode;
+                if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
+                ApplyEffects(enc.OnVictory, report.Messages);
+            }
+            else
+            {
+                moraleDelta += Settings.MoraleDefeat;
+                State.BattlesLost++;
+                if (enc.IsSpiritChallenge) SetFlag(Settings.SpiritAngryFlag);
+            }
+
+            ChangeMorale(moraleDelta);
+            report.MoraleChange = moraleDelta;
+            return report;
+        }
+
+        /// <summary>После отступления армия возвращается в стойбище (без затрат провизии).</summary>
+        public void ReturnToSettlement()
+        {
+            State.CurrentNodeId = Settings.SettlementNodeId;
+        }
+
+        // ==================================================================
+        // Стойбище
+        // ==================================================================
+
+        public bool InSettlement { get { return CurrentNode.Type == NodeType.Settlement; } }
+
+        public RecruitSlot RecruitSlot(string unitId)
+        {
+            foreach (RecruitSlot s in State.Settlement.Recruits) if (s.UnitId == unitId) return s;
+            return null;
+        }
+
+        public int MilitaryDiscountPercent
+        {
+            get { return Math.Min(Settings.MaxMilitaryDiscount, State.Settlement.MilitaryPoints * Settings.MilitaryDiscountPerPoint); }
+        }
+
+        public int RecruitPrice(string unitId)
+        {
+            int baseCost = Content.Unit(unitId).RecruitCost;
+            return Math.Max(1, baseCost * (100 - MilitaryDiscountPercent) / 100);
+        }
+
+        /// <summary>Есть ли в стойбище наставник для этого типа воинов.</summary>
+        public bool HasMentorFor(string unitId)
+        {
+            foreach (Mentor m in State.Settlement.Mentors) if (m.UnitId == unitId) return true;
+            return false;
+        }
+
+        public int MaxRecruitable(string unitId)
+        {
+            RecruitSlot slot = RecruitSlot(unitId);
+            if (slot == null) return 0;
+            int byPool = slot.Available;
+            int byGold = State.Gold / RecruitPrice(unitId);
+            int byLeadership = LeadershipFree / Math.Max(1, Content.Unit(unitId).LeadershipCost);
+            return Math.Max(0, Math.Min(byPool, Math.Min(byGold, byLeadership)));
+        }
+
+        public bool Recruit(string unitId, int count, out string message)
+        {
+            message = null;
+            if (!InSettlement) { message = "Нанимать можно только в стойбище."; return false; }
+            if (count <= 0) { message = "Сколько нанять?"; return false; }
+            if (count > MaxRecruitable(unitId)) { message = "Не хватает золота, лидерства или желающих."; return false; }
+            bool trained = HasMentorFor(unitId);
+            Squad sq = AddSquad(unitId, count, trained);
+            if (sq == null) { message = "В армии нет места для нового отряда (максимум " + Settings.MaxSquads + ")."; return false; }
+            RecruitSlot(unitId).Available -= count;
+            State.Gold -= count * RecruitPrice(unitId);
+            message = "Нанято: " + Content.Unit(unitId).NamePlural + " ×" + count + (trained ? " (обучены наставником)" : "") + ".";
+            return true;
+        }
+
+        public int HealCost(Squad sq)
+        {
+            int per = Math.Max(1, RecruitPrice(sq.UnitId) * Settings.HealCostPercent / 100);
+            return per * sq.Wounded;
+        }
+
+        public bool Heal(Squad sq, out string message)
+        {
+            message = null;
+            if (!InSettlement) { message = "Лечить можно только в стойбище."; return false; }
+            if (sq.Wounded <= 0) { message = "Раненых нет."; return false; }
+            int cost = HealCost(sq);
+            if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
+            State.Gold -= cost;
+            message = SquadName(sq) + ": в строй вернулись " + sq.Wounded + ".";
+            sq.Count += sq.Wounded;
+            sq.Wounded = 0;
+            return true;
+        }
+
+        public bool BuyProvisions(int amount, out string message)
+        {
+            message = null;
+            if (!InSettlement) { message = "Провизию продают только в стойбище."; return false; }
+            int cost = amount * Settings.ProvisionPrice;
+            if (amount <= 0 || State.Gold < cost) { message = "Не хватает золота."; return false; }
+            State.Gold -= cost;
+            State.Provisions += amount;
+            message = "Куплено " + amount + " провизии за " + cost + " золота.";
+            return true;
+        }
+
+        /// <summary>Отдых в стойбище: день проходит, мана и мораль восстанавливаются, приходят новобранцы.</summary>
+        public void Rest(out string message)
+        {
+            State.Day++;
+            State.Hero.Mana = State.Hero.MaxMana;
+            ChangeMorale(Settings.MoraleRest);
+            foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
+            message = "Армия отдохнула. Мана восстановлена, мораль выросла, пришли новые добровольцы.";
+        }
+
+        /// <summary>Оставить ветеранский отряд в стойбище наставниками. Отряд уходит из армии навсегда.</summary>
+        public bool LeaveAsMentor(Squad sq, out string message)
+        {
+            message = null;
+            if (!InSettlement) { message = "Наставников оставляют только в стойбище."; return false; }
+            if (!sq.IsVeteran) { message = "Наставниками могут стать только ветераны."; return false; }
+            State.Settlement.Mentors.Add(new Mentor { Name = sq.VeteranName, UnitId = sq.UnitId, Count = sq.Count + sq.Wounded });
+            State.Army.Remove(sq);
+            message = sq.VeteranName + " остаются в стойбище. Новые " + Content.Unit(sq.UnitId).NamePlural.ToLowerInvariant()
+                      + " будут приходить обученными (+" + Settings.MentorTrainedAttackBonus + " к атаке).";
+            return true;
+        }
+
+        // ==================================================================
+        // Дух-хозяин
+        // ==================================================================
+
+        public bool CanMakeOffering
+        {
+            get
+            {
+                return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag(Settings.BlessingFlag)
+                       && !HasFlag(Settings.SpiritAngryFlag) && State.Provisions >= Settings.OfferingProvisions;
+            }
+        }
+
+        public bool CanChallengeSpirit
+        {
+            get { return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag("spirit_gift"); }
+        }
+
+        public bool MakeOffering(out string message)
+        {
+            message = null;
+            if (!CanMakeOffering) { message = "Дух не примет подношение."; return false; }
+            State.Provisions -= Settings.OfferingProvisions;
+            SetFlag(Settings.BlessingFlag);
+            ChangeMorale(Settings.MoraleOffering);
+            NodeState(State.CurrentNodeId).Cleared = true;
+            message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите).";
+            return true;
+        }
+
+        public const string SpiritEncounterId = "e_spirit";
+    }
+}

@@ -1,0 +1,20 @@
+{
+    "files.exclude": {
+        "**/.DS_Store": true,
+        "**/*.meta": true,
+        "Library/": true,
+        "Temp/": true,
+        "Logs/": true,
+        "obj/": true,
+        "UserSettings/": true
+    },
+    "search.exclude": {
+        "Library/": true,
+        "Temp/": true,
+        "Logs/": true
+    },
+    "files.encoding": "utf8",
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "dotnet.defaultSolution": "Game.sln"
+}

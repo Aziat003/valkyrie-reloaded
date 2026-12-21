@@ -1,0 +1,16 @@
+{
+    "name": "Valkyrie.Game",
+    "rootNamespace": "Valkyrie.Game",
+    "references": [
+        "Valkyrie.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
