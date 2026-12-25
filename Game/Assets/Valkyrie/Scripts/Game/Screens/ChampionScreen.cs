@@ -65,7 +65,7 @@ namespace Valkyrie.Game.Screens
                 bool female = IsFemale(def, ch);
                 string name = def.Name.For(female);
                 ChampionRankDef rank = s.Content.Rank(ch != null ? ch.RankId : def.RootRankId);
-                ChampionPortraits.Draw(new Rect(row.x + 10, row.y + 6, 56, 72), def.Id, rank.Id, female, name);
+                ChampionPortraits.Draw(new Rect(row.x + 10, row.y + 6, 56, 72), s.Content, def, rank.Id, female);
                 float tx = row.x + 78, tw = row.width - 88;
                 GUI.Label(new Rect(tx, row.y + 6, tw, 26), name, Ui.Label);
                 GUI.Label(new Rect(tx, row.y + 32, tw, 22), rank.Title.For(female), Ui.Small);
@@ -128,7 +128,7 @@ namespace Valkyrie.Game.Screens
         {
             bool female = IsFemale(def, ch);
             var picture = new Rect(r.x, r.y, r.width, r.height - 48);
-            ChampionPortraits.Draw(picture, def.Id, ch != null ? ch.RankId : def.RootRankId, female, def.Name.For(female));
+            ChampionPortraits.Draw(picture, root.Session.Content, def, ch != null ? ch.RankId : def.RootRankId, female);
             // Облик ни на что не влияет, поэтому менять его можно когда угодно
             if (!Ui.Btn(new Rect(r.x, r.yMax - 40, r.width, 40), female ? "Облик: женский (сменить)" : "Облик: мужской (сменить)")) return;
             if (ch == null) { _looks[def.Id] = !female; return; }
