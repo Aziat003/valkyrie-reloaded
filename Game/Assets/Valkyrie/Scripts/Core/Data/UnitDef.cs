@@ -17,7 +17,12 @@ namespace Valkyrie.Core.Data
         Mounted = 1 << 1,  // всадник: бонус к урону после разбега
         Spirit = 1 << 2,   // дух/нечисть
         Boss = 1 << 3,
-        NoRetaliation = 1 << 4 // противник не отвечает на удар
+        NoRetaliation = 1 << 4, // противник не отвечает на удар
+        Champion = 1 << 5,         // герой отряда: один воин со своей веткой развития
+        Cleave = 1 << 6,           // удар задевает всех врагов рядом с собой
+        AlwaysRetaliates = 1 << 7, // отвечает на каждый удар, а не раз за раунд
+        DoubleShot = 1 << 8,       // стреляет дважды за ход
+        Splash = 1 << 9            // выстрел задевает врагов рядом с целью
     }
 
     /// <summary>
@@ -26,6 +31,9 @@ namespace Valkyrie.Core.Data
     [Serializable]
     public class UnitDef
     {
+        /// <summary>Сколько раз за бой лекарь может лечить союзников: иначе выгодно тянуть бой и поднимать всех павших.</summary>
+        public const int MendingPerBattle = 5;
+
         public string Id;
         public string Name;          // отображаемое имя, единственное число
         public string NamePlural;    // для отряда
@@ -45,7 +53,32 @@ namespace Valkyrie.Core.Data
         public int RecruitCost = 10;   // золото за одно существо
         public int ExperienceValue = 5; // опыт за убийство одного существа
 
+        // Умения (пока есть только у героев отряда, но работают для любого юнита)
+        public int AuraAttack;     // прибавка к атаке союзников на соседних клетках
+        public int AuraDefense;    // прибавка к защите союзников на соседних клетках
+        public int Mending;        // в начале своего хода лечит самого пострадавшего союзника
+        public int Regeneration;   // в начале своего хода восстанавливает себе здоровье
+
         public bool Has(UnitTags tag) { return (Tags & tag) == tag; }
         public bool IsRanged { get { return Has(UnitTags.Ranged); } }
+        public bool IsChampion { get { return Has(UnitTags.Champion); } }
+
+        /// <summary>Описания особых умений для игрока, по одному на строку. Обычные отряды без умений дают пустой список.</summary>
+        public System.Collections.Generic.List<string> AbilityLines()
+        {
+            var list = new System.Collections.Generic.List<string>();
+            if (IsRanged) list.Add("Стреляет, если рядом нет врага");
+            if (Has(UnitTags.DoubleShot)) list.Add("Два выстрела за ход");
+            if (Has(UnitTags.Splash)) list.Add("Задевает врагов рядом с целью (половина урона)");
+            if (Has(UnitTags.Mounted)) list.Add("Разбег от 2 клеток: +25% урона");
+            if (Has(UnitTags.Cleave)) list.Add("Бьёт и остальных врагов рядом с собой (половина урона)");
+            if (Has(UnitTags.NoRetaliation)) list.Add("Враг не отвечает на удар");
+            if (Has(UnitTags.AlwaysRetaliates)) list.Add("Отвечает на каждый удар врага");
+            if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья, может поднять павших (" + MendingPerBattle + " раз за бой)");
+            if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья");
+            if (AuraDefense > 0) list.Add("Соседним отрядам +" + AuraDefense + " к защите");
+            if (AuraAttack > 0) list.Add("Соседним отрядам +" + AuraAttack + " к атаке");
+            return list;
+        }
     }
 }

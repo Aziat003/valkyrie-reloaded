@@ -42,6 +42,28 @@ namespace Valkyrie.Core.Content
         public const string Rider = "Всадник";
         public const string RiderPl = "Всадники";
 
+        // --- Герои отряда и их звания (ветки развития) ---
+        public const string ChampionWarrior = "Варгат";
+        public const string RankDuelist = "Поединщик";
+        public const string RankShieldbearer = "Щитоносец";
+        public const string RankLivingWall = "Живая стена";
+        public const string RankSlasher = "Рубака";
+        public const string RankBattleStorm = "Гроза сечи";
+
+        public const string ChampionHuntress = "Сойра";
+        public const string RankHunter = "Охотница";
+        public const string RankSharpshooter = "Меткая стрелица";
+        public const string RankFalconEye = "Соколиный глаз";
+        public const string RankHorsewoman = "Степная всадница";
+        public const string RankSteppeWind = "Вихрь степи";
+
+        public const string ChampionHealer = "Ольмэ";
+        public const string RankHerbalist = "Знахарка";
+        public const string RankHearthKeeper = "Хранительница очага";
+        public const string RankHearthHeart = "Сердце очага";
+        public const string RankStormSpeaker = "Говорящая с грозой";
+        public const string RankStormVoice = "Голос грозы";
+
         // --- Нечисть и духи ---
         public const string Darkling = "Мракун";                    // рядовая нечисть (раб. «шулмас»)
         public const string DarklingPl = "Мракуны";

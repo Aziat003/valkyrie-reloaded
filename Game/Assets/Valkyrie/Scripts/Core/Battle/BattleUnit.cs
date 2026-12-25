@@ -17,6 +17,7 @@ namespace Valkyrie.Core.Battle
         public BattleSide Side;
         public string DisplayName;   // для ветеранов — имя отряда
         public int SquadUid = -1;    // ссылка на Squad в армии героя (-1 у врагов)
+        public string ChampionId;    // ссылка на героя отряда (null у обычных отрядов)
         public bool IsVeteran;
 
         public int Count;
@@ -35,6 +36,10 @@ namespace Valkyrie.Core.Battle
         public bool HasActed;
         public int AttackBuff;
         public int AttackBuffRounds;
+        public int AuraAttack;       // от союзника с аурой на соседней клетке, пересчитывает Battle
+        public int AuraDefense;
+
+        public int MendingUsed;      // сколько раз уже лечил союзников в этом бою
 
         public int Kills;            // существ убито этим отрядом
         public int Resurrected;      // поднято «Живой водой» сверх стартового (не больше потерь)
@@ -48,11 +53,11 @@ namespace Valkyrie.Core.Battle
             get { return Count <= 0 ? 0 : (Count - 1) * MaxHealth + TopHealth; }
         }
 
-        public int EffectiveAttack { get { return Attack + AttackBuff; } }
+        public int EffectiveAttack { get { return Attack + AttackBuff + AuraAttack; } }
 
         public int EffectiveDefense
         {
-            get { return IsDefending ? Defense + System.Math.Max(1, Defense * 3 / 10) : Defense; }
+            get { return AuraDefense + (IsDefending ? Defense + System.Math.Max(1, Defense * 3 / 10) : Defense); }
         }
 
         /// <summary>Нанести урон. Возвращает число погибших существ.</summary>

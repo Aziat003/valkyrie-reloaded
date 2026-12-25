@@ -35,7 +35,10 @@ namespace Valkyrie.Core.Battle
             var playerSquads = new List<Squad>();
             foreach (Squad sq in state.Army) if (sq.Count > 0) playerSquads.Add(sq);
 
-            List<int> playerRows = SpreadRows(playerSquads.Count);
+            var champions = new List<ChampionState>();
+            foreach (ChampionState ch in state.Champions) if (!ch.IsDown) champions.Add(ch);
+
+            List<int> playerRows = SpreadRows(playerSquads.Count + champions.Count);
             for (int i = 0; i < playerSquads.Count; i++)
             {
                 Squad sq = playerSquads[i];
@@ -69,6 +72,28 @@ namespace Valkyrie.Core.Battle
                     Defense = dfn,
                     Speed = def.Speed,
                     Position = HexCoord.FromOffset(col, playerRows[i])
+                });
+            }
+
+            for (int i = 0; i < champions.Count; i++)
+            {
+                ChampionState ch = champions[i];
+                UnitDef def = content.Unit(ch.RankId);
+                battle.Units.Add(new BattleUnit
+                {
+                    Id = nextId++,
+                    Def = def,
+                    Side = BattleSide.Player,
+                    DisplayName = content.Champion(ch.Id).Name,
+                    ChampionId = ch.Id,
+                    Count = 1,
+                    StartCount = 1,
+                    MaxHealth = def.Health,
+                    TopHealth = def.Health,
+                    Attack = def.Attack + state.Hero.AttackBonus,
+                    Defense = def.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
+                    Speed = def.Speed,
+                    Position = HexCoord.FromOffset(def.IsRanged ? 0 : 1, playerRows[playerSquads.Count + i])
                 });
             }
 
