@@ -104,11 +104,14 @@ namespace Valkyrie.Game.Screens
             var rootCard = new Rect(area.x + 14, treeTop + CardHeight + gapY, CardWidth, CardHeight);
             DrawPortrait(root, def, ch, new Rect(rootCard.x, treeTop, CardWidth, CardHeight));
 
+            Rect? taken = null; // выбранную ветку рисуем последней, чтобы закрытая её не перекрывала
             for (int i = 0; i < rootRank.Next.Count; i++)
             {
                 ChampionRankDef second = s.Content.Rank(rootRank.Next[i]);
                 var secondCard = new Rect(rootCard.xMax + gapX, treeTop + i * (CardHeight + gapY), CardWidth, CardHeight);
-                Connect(rootCard, secondCard, s.RankStatus(def, ch, second.Id));
+                ChampionRankStatus status = s.RankStatus(def, ch, second.Id);
+                if (status == ChampionRankStatus.Current || status == ChampionRankStatus.Passed) taken = secondCard;
+                else Connect(rootCard, secondCard, status);
                 foreach (string lastId in second.Next)
                 {
                     var lastCard = new Rect(secondCard.xMax + gapX, secondCard.y, CardWidth, CardHeight);
@@ -117,6 +120,7 @@ namespace Valkyrie.Game.Screens
                 }
                 DrawCard(root, def, ch, second, secondCard);
             }
+            if (taken.HasValue) Connect(rootCard, taken.Value, ChampionRankStatus.Passed);
             DrawCard(root, def, ch, rootRank, rootCard);
         }
 
