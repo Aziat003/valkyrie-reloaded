@@ -87,7 +87,10 @@ namespace Valkyrie.Core.Battle
             int dmg = battle.EstimateDamage(attacker, target, ranged);
             int kills = System.Math.Min(target.Count, dmg / System.Math.Max(1, target.MaxHealth));
             double value = kills * target.Def.ExperienceValue + (dmg >= target.TotalHealth ? 20 : 0);
-            if (considerRetaliation && !target.HasRetaliated && dmg < target.TotalHealth
+            // Героя редко убивают одним ударом, поэтому ценим и частичный урон, иначе враги его не замечают
+            if (target.Def.IsChampion && kills == 0)
+                value += (double)dmg / System.Math.Max(1, target.TotalHealth) * target.Def.ExperienceValue;
+            if (considerRetaliation && (!target.HasRetaliated || target.Def.Has(Data.UnitTags.AlwaysRetaliates)) && dmg < target.TotalHealth
                 && !attacker.Def.Has(Data.UnitTags.NoRetaliation))
             {
                 int remaining = target.Count - kills;

@@ -19,6 +19,7 @@ namespace Valkyrie.Game
         Shrine,
         Event,
         Battle,
+        Champions,
         Report,
         End
     }
@@ -56,6 +57,8 @@ namespace Valkyrie.Game
         private readonly ShrineScreen _shrine = new ShrineScreen();
         private readonly EventScreen _event = new EventScreen();
         private readonly BattleScreen _battle = new BattleScreen();
+        private readonly ChampionScreen _champions = new ChampionScreen();
+        private ScreenId _championsBack = ScreenId.Map;
         private readonly ReportScreen _report = new ReportScreen();
         private readonly EndScreen _end = new EndScreen();
 
@@ -124,6 +127,7 @@ namespace Valkyrie.Game
                 case ScreenId.Shrine: _shrine.Draw(this); break;
                 case ScreenId.Event: _event.Draw(this); break;
                 case ScreenId.Battle: _battle.Draw(this); break;
+                case ScreenId.Champions: _champions.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
                 case ScreenId.End: _end.Draw(this); break;
             }
@@ -206,6 +210,20 @@ namespace Valkyrie.Game
         {
             Save();
             Screen = ScreenId.Map;
+        }
+
+        /// <summary>Экран героев. Открывается из стойбища или с карты и возвращает туда же.</summary>
+        public void OpenChampions()
+        {
+            _championsBack = Screen;
+            _champions.Open(Session);
+            Screen = ScreenId.Champions;
+        }
+
+        public void CloseChampions()
+        {
+            Save();
+            Screen = _championsBack;
         }
 
         public void TravelTo(string nodeId)

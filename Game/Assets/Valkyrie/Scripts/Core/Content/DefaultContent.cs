@@ -36,6 +36,7 @@ namespace Valkyrie.Core.Content
         {
             var c = new GameContent();
             AddUnits(c);
+            ChampionContent.AddTo(c);
             AddSpells(c);
             AddEncounters(c);
             AddMap(c);

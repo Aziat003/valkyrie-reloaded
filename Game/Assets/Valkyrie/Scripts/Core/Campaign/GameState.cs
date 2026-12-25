@@ -62,6 +62,18 @@ namespace Valkyrie.Core.Campaign
         public List<string> Spells = new List<string>();
     }
 
+    /// <summary>Герой отряда в армии. Описание и дерево званий лежат в GameContent.</summary>
+    [Serializable]
+    public class ChampionState
+    {
+        public string Id;
+        public string RankId;    // текущее звание
+        public bool IsFemale;    // облик: влияет только на имя, звание и портрет
+        public int Experience;   // весь накопленный опыт
+        public int Kills;
+        public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
+    }
+
     [Serializable]
     public class NodeState
     {
@@ -89,6 +101,7 @@ namespace Valkyrie.Core.Campaign
         public int NextSquadUid = 1;
         public HeroState Hero = new HeroState();
         public List<Squad> Army = new List<Squad>();
+        public List<ChampionState> Champions = new List<ChampionState>();
         public SettlementState Settlement = new SettlementState();
         public string CurrentNodeId;
         public List<NodeState> Nodes = new List<NodeState>();

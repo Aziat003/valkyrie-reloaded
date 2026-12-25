@@ -18,6 +18,9 @@ namespace Valkyrie.Core.Content
         public readonly List<MapEdgeDef> Edges = new List<MapEdgeDef>();
         public readonly List<StoryEventDef> Events = new List<StoryEventDef>();
 
+        public readonly List<ChampionDef> Champions = new List<ChampionDef>();
+        public readonly Dictionary<string, ChampionRankDef> Ranks = new Dictionary<string, ChampionRankDef>();
+
         public CampaignSettings Settings = new CampaignSettings();
 
         public UnitDef Unit(string id)
@@ -48,6 +51,19 @@ namespace Valkyrie.Core.Content
             return def;
         }
 
+        public ChampionDef Champion(string id)
+        {
+            foreach (ChampionDef d in Champions) if (d.Id == id) return d;
+            throw new KeyNotFoundException("Нет героя с id '" + id + "'");
+        }
+
+        public ChampionRankDef Rank(string id)
+        {
+            ChampionRankDef def;
+            if (!Ranks.TryGetValue(id, out def)) throw new KeyNotFoundException("Нет звания с id '" + id + "'");
+            return def;
+        }
+
         public StoryEventDef Event(string id)
         {
             foreach (StoryEventDef e in Events) if (e.Id == id) return e;
@@ -58,6 +74,8 @@ namespace Valkyrie.Core.Content
         public void Add(SpellDef def) { Spells[def.Id] = def; }
         public void Add(EncounterDef def) { Encounters[def.Id] = def; }
         public void Add(MapNodeDef def) { Nodes[def.Id] = def; NodeList.Add(def); }
+        public void Add(ChampionDef def) { Champions.Add(def); }
+        public void Add(ChampionRankDef def) { Ranks[def.Id] = def; }
         public void Add(StoryEventDef def) { Events.Add(def); }
         public void Connect(string a, string b, int days) { Edges.Add(new MapEdgeDef(a, b, days)); }
 
@@ -103,6 +121,14 @@ namespace Valkyrie.Core.Content
                 if (!Units.ContainsKey(s.UnitId)) errors.Add("Стартовая армия: нет юнита " + s.UnitId);
             foreach (string sp in Settings.StartingSpells)
                 if (!Spells.ContainsKey(sp)) errors.Add("Стартовые заклинания: нет " + sp);
+            foreach (ChampionDef ch in Champions)
+                if (!Ranks.ContainsKey(ch.RootRankId ?? "")) errors.Add("Герой " + ch.Id + ": нет звания " + ch.RootRankId);
+            foreach (ChampionRankDef rank in Ranks.Values)
+            {
+                if (!Units.ContainsKey(rank.Id)) errors.Add("Звание " + rank.Id + ": нет юнита с тем же id");
+                foreach (string next in rank.Next)
+                    if (!Ranks.ContainsKey(next)) errors.Add("Звание " + rank.Id + ": нет следующего звания " + next);
+            }
             return errors;
         }
 
@@ -177,6 +203,9 @@ namespace Valkyrie.Core.Content
         public int WoundedPercent = 30;
         public int WoundedPercentShamanBonus = 5; // за каждый пункт шаманского пути
         public int HealCostPercent = 50;          // от цены найма
+
+        // Герои отряда: лечение павшего стоит столько золота за каждую ступень звания
+        public int ChampionHealCostPerRank = 25;
 
         // Поселение
         public int MilitaryDiscountPerPoint = 6;  // % скидки на найм за пункт военного пути

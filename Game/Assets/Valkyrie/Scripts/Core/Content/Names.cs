@@ -1,3 +1,5 @@
+using Valkyrie.Core.Data;
+
 namespace Valkyrie.Core.Content
 {
     /// <summary>
@@ -41,6 +43,28 @@ namespace Valkyrie.Core.Content
         public const string ArcherPl = "Лучники";
         public const string Rider = "Всадник";
         public const string RiderPl = "Всадники";
+
+        // --- Герои отряда и их звания (ветки развития): мужской и женский облик ---
+        public static readonly GenderedName ChampionWarrior = new GenderedName("Варгат", "Варгана");
+        public static readonly GenderedName RankDuelist = new GenderedName("Поединщик", "Поединщица");
+        public static readonly GenderedName RankShieldbearer = new GenderedName("Щитоносец", "Щитоносица");
+        public static readonly GenderedName RankLivingWall = new GenderedName("Живая стена", "Живая стена");
+        public static readonly GenderedName RankSlasher = new GenderedName("Рубака", "Рубака");
+        public static readonly GenderedName RankBattleStorm = new GenderedName("Гроза сечи", "Гроза сечи");
+
+        public static readonly GenderedName ChampionArcher = new GenderedName("Сойрат", "Сойра");
+        public static readonly GenderedName RankHunter = new GenderedName("Охотник", "Охотница");
+        public static readonly GenderedName RankSharpshooter = new GenderedName("Меткий стрелок", "Меткая стрелица");
+        public static readonly GenderedName RankFalconEye = new GenderedName("Соколиный глаз", "Соколиный глаз");
+        public static readonly GenderedName RankHorseman = new GenderedName("Степной всадник", "Степная всадница");
+        public static readonly GenderedName RankSteppeWind = new GenderedName("Вихрь степи", "Вихрь степи");
+
+        public static readonly GenderedName ChampionHealer = new GenderedName("Ольмэр", "Ольмэ");
+        public static readonly GenderedName RankHerbalist = new GenderedName("Знахарь", "Знахарка");
+        public static readonly GenderedName RankWaterKeeper = new GenderedName("Хранитель вод", "Хранительница вод");
+        public static readonly GenderedName RankLakeHeart = new GenderedName("Сердце озера", "Сердце озера");
+        public static readonly GenderedName RankStormSpeaker = new GenderedName("Говорящий с грозой", "Говорящая с грозой");
+        public static readonly GenderedName RankStormVoice = new GenderedName("Голос грозы", "Голос грозы");
 
         // --- Нечисть и духи ---
         public const string Darkling = "Мракун";                    // рядовая нечисть (раб. «шулмас»)

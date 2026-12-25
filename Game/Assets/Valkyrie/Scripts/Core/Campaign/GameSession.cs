@@ -46,6 +46,7 @@ namespace Valkyrie.Core.Campaign
         public int MoraleChange;
         public int LevelsGained;
         public readonly List<SquadReport> Squads = new List<SquadReport>();
+        public readonly List<ChampionReport> Champions = new List<ChampionReport>();
         public readonly List<string> Messages = new List<string>();
     }
 
@@ -53,7 +54,7 @@ namespace Valkyrie.Core.Campaign
     /// Правила кампании поверх GameState: карта, стойбище, события, итоги боёв.
     /// Unity-слой вызывает только эти методы и ничего не меняет в состоянии напрямую.
     /// </summary>
-    public class GameSession
+    public partial class GameSession
     {
         public readonly GameContent Content;
         public readonly GameState State;
@@ -145,7 +146,7 @@ namespace Valkyrie.Core.Campaign
         {
             get
             {
-                int n = 0;
+                int n = ChampionLeadershipUsed;
                 foreach (Squad s in State.Army) n += (s.Count + s.Wounded) * Content.Unit(s.UnitId).LeadershipCost;
                 return n;
             }
@@ -155,19 +156,19 @@ namespace Valkyrie.Core.Campaign
 
         public bool IsVictory { get { return HasFlag(Settings.VictoryFlag); } }
 
-        /// <summary>Поражение: в армии не осталось ни одного воина, даже раненого.</summary>
+        /// <summary>Поражение: в армии не осталось ни одного воина, даже раненого, и ни одного героя на ногах.</summary>
         public bool IsDefeat
         {
             get
             {
                 int n = 0;
                 foreach (Squad s in State.Army) n += s.Count + s.Wounded;
-                return n <= 0;
+                return n <= 0 && !HasStandingChampion;
             }
         }
 
         /// <summary>Есть кому выйти в бой (раненые не воюют).</summary>
-        public bool CanFight { get { return TotalUnits > 0; } }
+        public bool CanFight { get { return TotalUnits > 0 || HasStandingChampion; } }
 
         public bool Meets(Requirement r)
         {
@@ -547,17 +548,20 @@ namespace Valkyrie.Core.Campaign
                 }
                 report.Squads.Add(sr);
             }
+            int battleExperience = 0;
+            foreach (BattleUnit bu in battle.Units)
+                if (bu.Side == BattleSide.Enemy) battleExperience += bu.StartCount * bu.Def.ExperienceValue;
+            foreach (BattleUnit bu in battle.Units)
+                if (bu.ChampionId != null) FinishChampion(bu, won, battleExperience, report);
+
             // Отряд погиб полностью, но с ранеными: оставляем их в армии до лечения
             RemoveEmptySquads();
 
             if (won)
             {
                 moraleDelta += Settings.MoraleVictory;
-                int xp = 0;
-                foreach (BattleUnit bu in battle.Units)
-                    if (bu.Side == BattleSide.Enemy) xp += bu.StartCount * bu.Def.ExperienceValue;
-                report.Experience = xp;
-                report.LevelsGained = AddHeroExperience(xp);
+                report.Experience = battleExperience;
+                report.LevelsGained = AddHeroExperience(battleExperience);
                 report.Gold = enc.RewardGold;
                 report.Provisions = enc.RewardProvisions;
                 State.Gold += enc.RewardGold;

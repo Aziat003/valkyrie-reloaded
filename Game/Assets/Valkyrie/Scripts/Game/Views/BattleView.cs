@@ -74,6 +74,12 @@ namespace Valkyrie.Game.Views
                     GameObject ring = MeshFactory.CreateObject("Veteran ring", MeshFactory.Circle(HexSize * 0.72f, 28, Ui.Accent), root, 1);
                     ring.transform.localPosition = new Vector3(0, 0, 0.01f);
                 }
+                if (u.Def.IsChampion)
+                {
+                    // Герой: светлый ромб под фишкой, чтобы сразу отличать от отрядов
+                    GameObject mark = MeshFactory.CreateObject("Champion mark", MeshFactory.Circle(HexSize * 0.9f, 4, new Color(0.95f, 0.93f, 0.85f)), root, 1);
+                    mark.transform.localPosition = new Vector3(0, 0, 0.01f);
+                }
                 float r = u.Def.Has(Valkyrie.Core.Data.UnitTags.Boss) ? HexSize * 0.8f : HexSize * 0.62f;
                 MeshFactory.CreateObject("Token", MeshFactory.Circle(r, 28, c), root, 2);
                 _tokens[u.Id] = root;
@@ -226,10 +232,10 @@ namespace Valkyrie.Game.Views
                 Transform t;
                 if (!_tokens.TryGetValue(u.Id, out t)) continue;
                 Vector2 g = GuiOf(t.localPosition);
-                GUI.Label(new Rect(g.x - 40, g.y - 22, 80, 22), u.Def.ShortName, Ui.Center);
+                GUI.Label(new Rect(g.x - 40, g.y - 22, 80, 22), u.ShortName, Ui.Center);
                 var countRect = new Rect(g.x - 26, g.y + 2, 52, 20);
                 Ui.Fill(countRect, new Color(0, 0, 0, 0.6f));
-                GUI.Label(countRect, u.Count.ToString(), Ui.Center);
+                GUI.Label(countRect, u.Def.IsChampion ? u.TotalHealth.ToString() : u.Count.ToString(), Ui.Center);
                 if (u.AttackBuff > 0) GUI.Label(new Rect(g.x + 14, g.y - 30, 40, 20), Ui.Colored("+" + u.AttackBuff, Ui.Good), Ui.Small);
                 if (u.IsDefending) GUI.Label(new Rect(g.x - 50, g.y - 30, 40, 20), Ui.Colored("щит", Ui.Accent), Ui.Small);
             }

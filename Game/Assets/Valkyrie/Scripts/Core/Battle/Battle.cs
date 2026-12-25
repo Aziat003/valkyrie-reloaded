@@ -285,17 +285,61 @@ namespace Valkyrie.Core.Battle
                 }
                 BattleUnit active = Get(_queue[0]);
                 _movedThisTurn = 0;
+                UpdateAuras();
                 if (active.Side == BattleSide.Player && !active.HasWaited && Random.Chance(PanicChance))
                 {
-                    Log.Add(active.DisplayName + " дрогнули и пропускают ход (низкая мораль).");
+                    Log.Add(active.DisplayName + (active.Def.IsChampion ? " не решается и пропускает" : " дрогнули и пропускают") + " ход (низкая мораль).");
                     Emit(new BattleEvent { Type = BattleEventType.Panic, ActorId = active.Id });
                     active.HasActed = true;
                     _queue.RemoveAt(0);
                     continue;
                 }
+                if (!active.HasWaited) StartOfTurnHealing(active);
                 Emit(new BattleEvent { Type = BattleEventType.TurnStart, ActorId = active.Id });
                 return;
             }
+        }
+
+        /// <summary>Пересчитать ауры: действуют на союзников на соседних клетках, одинаковые не складываются.</summary>
+        private void UpdateAuras()
+        {
+            foreach (BattleUnit u in Units)
+            {
+                u.AuraAttack = 0;
+                u.AuraDefense = 0;
+                if (!u.IsAlive) continue;
+                foreach (BattleUnit source in Units)
+                {
+                    if (source == u || !source.IsAlive || source.Side != u.Side || !source.Position.IsAdjacent(u.Position)) continue;
+                    u.AuraAttack = Math.Max(u.AuraAttack, source.Def.AuraAttack);
+                    u.AuraDefense = Math.Max(u.AuraDefense, source.Def.AuraDefense);
+                }
+            }
+        }
+
+        /// <summary>Лечение в начале хода: себя (Regeneration) и самого пострадавшего союзника (Mending).</summary>
+        private void StartOfTurnHealing(BattleUnit healer)
+        {
+            if (healer.Def.Regeneration > 0) HealUnit(healer, healer, healer.Def.Regeneration);
+            if (healer.Def.Mending <= 0 || healer.MendingUsed >= UnitDef.MendingPerBattle) return;
+            BattleUnit worst = null;
+            foreach (BattleUnit u in Alive(healer.Side))
+                if (worst == null || MissingHealth(u) > MissingHealth(worst)) worst = u;
+            if (worst == null || MissingHealth(worst) <= 0) return;
+            healer.MendingUsed++;
+            HealUnit(healer, worst, healer.Def.Mending);
+        }
+
+        private static int MissingHealth(BattleUnit u) { return u.StartCount * u.MaxHealth - u.TotalHealth; }
+
+        private void HealUnit(BattleUnit healer, BattleUnit target, int power)
+        {
+            int amount = Math.Min(power, MissingHealth(target));
+            if (amount <= 0) return;
+            int raised = target.Heal(amount);
+            target.Resurrected += raised;
+            Log.Add(healer.DisplayName + " лечит: " + target.DisplayName + " +" + amount + " здоровья" + (raised > 0 ? ", поднято " + raised : "") + ".");
+            Emit(new BattleEvent { Type = BattleEventType.Heal, ActorId = healer.Id, TargetId = target.Id, Amount = amount, Killed = -raised, Text = "Лечение" });
         }
 
         private void EndTurn()
@@ -351,6 +395,7 @@ namespace Valkyrie.Core.Battle
             List<HexCoord> path = Grid.FindPath(u.Position, target, h => IsOccupied(h));
             u.Position = target;
             _movedThisTurn = steps;
+            UpdateAuras();
             Emit(new BattleEvent { Type = BattleEventType.Move, ActorId = u.Id, Path = path });
             return true;
         }
@@ -366,7 +411,8 @@ namespace Valkyrie.Core.Battle
             if (!DoMove(u, from)) return false;
 
             Strike(u, target, BattleEventType.Attack);
-            if (target.IsAlive && !target.HasRetaliated && !u.Def.Has(UnitTags.NoRetaliation) && u.IsAlive)
+            if (u.Def.Has(UnitTags.Cleave)) StrikeAround(u, u.Position, target, BattleEventType.Attack);
+            if (target.IsAlive && (!target.HasRetaliated || target.Def.Has(UnitTags.AlwaysRetaliates)) && !u.Def.Has(UnitTags.NoRetaliation) && u.IsAlive)
             {
                 target.HasRetaliated = true;
                 Strike(target, u, BattleEventType.Retaliate);
@@ -382,6 +428,8 @@ namespace Valkyrie.Core.Battle
             if (u == null || target == null || !target.IsAlive || target.Side == u.Side) return false;
             if (!CanShoot(u)) return false;
             Strike(u, target, BattleEventType.Shoot);
+            if (u.Def.Has(UnitTags.Splash)) StrikeAround(u, target.Position, target, BattleEventType.Shoot);
+            if (u.Def.Has(UnitTags.DoubleShot) && target.IsAlive) Strike(u, target, BattleEventType.Shoot);
             EndTurn();
             return true;
         }
@@ -391,7 +439,7 @@ namespace Valkyrie.Core.Battle
             BattleUnit u = Active;
             if (u == null) return false;
             u.IsDefending = true;
-            Log.Add(u.DisplayName + " встают в оборону.");
+            Log.Add(u.DisplayName + (u.Def.IsChampion ? " встаёт" : " встают") + " в оборону.");
             Emit(new BattleEvent { Type = BattleEventType.Defend, ActorId = u.Id });
             EndTurn();
             return true;
@@ -405,7 +453,7 @@ namespace Valkyrie.Core.Battle
             u.HasWaited = true;
             _queue.RemoveAt(0);
             _queue.Add(u.Id);
-            Log.Add(u.DisplayName + " ждут.");
+            Log.Add(u.DisplayName + (u.Def.IsChampion ? " ждёт." : " ждут."));
             Emit(new BattleEvent { Type = BattleEventType.Wait, ActorId = u.Id });
             BeginTurn();
             return true;
@@ -476,6 +524,7 @@ namespace Valkyrie.Core.Battle
             if (!AllowRetreat || Outcome != BattleOutcome.InProgress) return false;
             foreach (BattleUnit u in Alive(BattleSide.Player))
             {
+                if (u.Def.IsChampion) continue; // герой прикрывает отход и уходит живым
                 int lost = Math.Max(1, u.Count / 5);
                 u.Count = Math.Max(0, u.Count - lost);
                 if (u.Count > 0) u.TopHealth = u.MaxHealth;
@@ -503,6 +552,7 @@ namespace Valkyrie.Core.Battle
             double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
             if (attacker.IsRanged && !ranged) mult *= 0.5;
             if (ranged && IsLongShot(attacker, defender)) mult *= LongRangeMultiplier;
+            if (ranged && attacker.Def.Has(UnitTags.DoubleShot)) mult *= 2;
             return Math.Max(1, (int)Math.Round(avg * mult));
         }
 
@@ -523,20 +573,40 @@ namespace Valkyrie.Core.Battle
             return Math.Max(1, (int)Math.Round(dmg));
         }
 
-        private void Strike(BattleUnit attacker, BattleUnit defender, BattleEventType kind)
+        /// <summary>Половинный удар по всем врагам рядом с клеткой center, кроме основной цели.</summary>
+        private void StrikeAround(BattleUnit attacker, HexCoord center, BattleUnit except, BattleEventType kind)
+        {
+            foreach (HexCoord n in center.Neighbors())
+            {
+                BattleUnit other = UnitAt(n);
+                if (other != null && other != except && other.Side != attacker.Side) Strike(attacker, other, kind, 0.5);
+            }
+        }
+
+        private static string StrikeVerb(BattleUnit attacker, BattleEventType kind)
+        {
+            bool one = attacker.Def.IsChampion;
+            if (kind == BattleEventType.Shoot) return one ? "стреляет" : "стреляют";
+            if (kind == BattleEventType.Retaliate) return one ? "отвечает" : "отвечают";
+            return one ? "бьёт" : "бьют";
+        }
+
+        private void Strike(BattleUnit attacker, BattleUnit defender, BattleEventType kind, double damageShare = 1.0)
         {
             bool crit;
             int dmg = RollDamage(attacker, defender, kind, out crit);
+            if (damageShare < 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
             int killed = defender.TakeDamage(dmg);
             attacker.Kills += killed;
-            string verb = kind == BattleEventType.Shoot ? "стреляют по" : kind == BattleEventType.Retaliate ? "отвечают" : "бьют";
             string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");
-            Log.Add(attacker.DisplayName + " " + verb + " " + defender.DisplayName + ": " + dmg + " урона" + notes + ", погибло " + killed + ".");
+            string result = defender.Def.IsChampion ? ", осталось " + defender.TotalHealth + " здоровья." : ", погибло " + killed + ".";
+            Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + ". " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
             if (!defender.IsAlive)
             {
-                Log.Add(defender.DisplayName + " уничтожены.");
+                Log.Add(defender.DisplayName + (defender.Def.IsChampion ? " падает без сил." : " уничтожены."));
+                UpdateAuras();
                 Emit(new BattleEvent { Type = BattleEventType.Death, TargetId = defender.Id });
             }
         }
