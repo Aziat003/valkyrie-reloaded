@@ -39,6 +39,7 @@ namespace Valkyrie.Core.Content
             ChampionContent.AddTo(c);
             AddSpells(c);
             AddEncounters(c);
+            UntalWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
 
@@ -221,7 +222,7 @@ namespace Valkyrie.Core.Content
         {
             // 1. Вступление
             var intro = new StoryEventDef { Id = "intro", Title = Names.Camp, Trigger = EventTrigger.NewGame, Priority = 100 };
-            intro.Lines.Add(new EventLine(null, "Над " + Names.Lake + " третью ночь стоит чёрный туман. Из него выходят мракуны."));
+            intro.Lines.Add(new EventLine(null, "Над озером " + Names.Lake + " третью ночь стоит чёрный туман. Из него выходят мракуны."));
             intro.Lines.Add(new EventLine(Names.Elder, Names.Hero + ", нечисть бьёт наших у воды. Собери людей и очисти берег. Только береги их: каждый воин здесь чей-то сын."));
             intro.Lines.Add(new EventLine(Names.Hero, "Соберу. Но кто-то должен остаться и стеречь стойбище."));
             c.Add(intro);
@@ -289,7 +290,7 @@ namespace Valkyrie.Core.Content
 
             // 8. Финал
             var outro = new StoryEventDef { Id = "outro", Title = "Туман уходит", Trigger = EventTrigger.AfterBattle, EncounterId = "e_boss", Priority = 100 };
-            outro.Lines.Add(new EventLine(null, "Туман над " + Names.Lake + " рассеивается к утру. Стойбище жжёт костры в честь живых и павших."));
+            outro.Lines.Add(new EventLine(null, "Туман над озером " + Names.Lake + " рассеивается к утру. Стойбище жжёт костры в честь живых и павших."));
             outro.Lines.Add(new EventLine(Names.Elder, "Ты вернул нам озеро. Но на западе, говорят, туман гуще. Путь только начинается."));
             c.Add(outro);
         }

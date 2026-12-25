@@ -5,15 +5,18 @@ using Valkyrie.Core.Battle;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.World;
 using Valkyrie.Game.Screens;
 using Valkyrie.Game.UI;
 using Valkyrie.Game.Views;
+using Valkyrie.Game.World;
 
 namespace Valkyrie.Game
 {
     public enum ScreenId
     {
         MainMenu,
+        World,
         Map,
         Settlement,
         Shrine,
@@ -38,6 +41,8 @@ namespace Valkyrie.Game
         public ScreenId Screen { get; private set; }
         public Battle CurrentBattle { get; private set; }
         public BattleView BattleView { get; private set; }
+        public WorldSession World { get; private set; }
+        public WorldView WorldView { get; private set; }
         public BattleReport LastReport { get; private set; }
         public bool AutoBattle;
 
@@ -50,8 +55,13 @@ namespace Valkyrie.Game
         private float _toastTimer;
         private float _aiTimer;
         private Camera _camera;
+        private WorldMap _worldMap;      // рельеф одинаков для всех партий, строим один раз
+        private FoePackDef _worldFoe;    // стая, с которой идёт бой
+        private string _lastEncounterId;
+        private float _worldSaveTimer;
 
         private readonly MainMenuScreen _mainMenu = new MainMenuScreen();
+        private readonly WorldScreen _world = new WorldScreen();
         private readonly MapScreen _map = new MapScreen();
         private readonly SettlementScreen _settlement = new SettlementScreen();
         private readonly ShrineScreen _shrine = new ShrineScreen();
@@ -81,6 +91,10 @@ namespace Valkyrie.Game
             var viewGo = new GameObject("Battle View");
             viewGo.transform.SetParent(transform, false);
             BattleView = viewGo.AddComponent<BattleView>();
+
+            var worldGo = new GameObject("World View");
+            worldGo.transform.SetParent(transform, false);
+            WorldView = worldGo.AddComponent<WorldView>();
             Screen = ScreenId.MainMenu;
         }
 
@@ -95,6 +109,8 @@ namespace Valkyrie.Game
                     _toastTimer = 3f;
                 }
             }
+
+            UpdateWorld();
 
             if (Screen == ScreenId.Battle && CurrentBattle != null && CurrentBattle.Outcome == BattleOutcome.InProgress)
             {
@@ -118,10 +134,11 @@ namespace Valkyrie.Game
         private void OnGUI()
         {
             Ui.Begin();
-            Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), Screen == ScreenId.Battle ? Color.clear : Ui.Background);
+            Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), BackgroundColor());
             switch (Screen)
             {
                 case ScreenId.MainMenu: _mainMenu.Draw(this); break;
+                case ScreenId.World: _world.Draw(this); break;
                 case ScreenId.Map: _map.Draw(this); break;
                 case ScreenId.Settlement: _settlement.Draw(this); break;
                 case ScreenId.Shrine: _shrine.Draw(this); break;
@@ -132,6 +149,81 @@ namespace Valkyrie.Game
                 case ScreenId.End: _end.Draw(this); break;
             }
             DrawToasts();
+        }
+
+        // ==================================================================
+        // Открытый мир
+        // ==================================================================
+
+        /// <summary>Мир виден сам и служит фоном для диалогов, стойбища и итогов боя.</summary>
+        private bool WorldIsShown
+        {
+            get
+            {
+                if (World == null || !World.HeroIsHere) return false;
+                return Screen == ScreenId.World || Screen == ScreenId.Event || Screen == ScreenId.Settlement || Screen == ScreenId.Report;
+            }
+        }
+
+        private Color BackgroundColor()
+        {
+            if (Screen == ScreenId.Battle || Screen == ScreenId.World) return Color.clear;
+            return WorldIsShown ? new Color(0.03f, 0.04f, 0.06f, 0.55f) : Ui.Background;
+        }
+
+        private void UpdateWorld()
+        {
+            WorldView.SetVisible(WorldIsShown);
+            if (Screen != ScreenId.World)
+            {
+                WorldView.Paused = true;
+                return;
+            }
+            _worldSaveTimer += Time.deltaTime;
+            if (_worldSaveTimer > 20f) Save();
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (Screen == ScreenId.World) Save();
+        }
+
+        private void SetSession(GameSession session)
+        {
+            Session = session;
+            if (_worldMap == null) _worldMap = new WorldMap(UntalWorld.Create());
+            World = new WorldSession(session, _worldMap);
+            WorldView.Bind(World, _camera);
+            _worldFoe = null;
+        }
+
+        /// <summary>Герой вошёл в стойбище пешком: сначала просьбы жителей, потом экран поселения.</summary>
+        public void EnterCamp(PlaceDef camp)
+        {
+            World.EnterCamp(camp);
+            Save();
+            ShowSettlementEventsThen(() => Screen = ScreenId.Settlement);
+        }
+
+        public void FightFoe(FoePackDef foe)
+        {
+            string encounter = World.BeginFight(foe);
+            _worldFoe = foe;
+            StartBattle(encounter);
+            if (Screen != ScreenId.Battle) _worldFoe = null;
+        }
+
+        /// <summary>Уйти из локации по дороге. Дальше работает обычный переход по карте региона.</summary>
+        public void LeaveWorld(PlaceDef exit)
+        {
+            World.PrepareExit(exit);
+            TravelTo(exit.NodeId);
+        }
+
+        public void OpenRegionMap()
+        {
+            Save();
+            Screen = ScreenId.Map;
         }
 
         // ==================================================================
@@ -148,13 +240,15 @@ namespace Valkyrie.Game
 
         private void DrawToasts()
         {
-            float y = Ui.Height - 60;
+            // В открытом мире низ экрана занят подсказками, поэтому сообщения идут сверху
+            bool top = Screen == ScreenId.World;
+            float y = top ? CommonPanels.TopBarHeight + 14 : Ui.Height - 60;
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
                 var r = new Rect(Ui.Width / 2 - 380, y, 760, 44);
                 Ui.Fill(r, new Color(0, 0, 0, 0.75f));
                 GUI.Label(r, _toasts[i], Ui.Center);
-                y -= 50;
+                y += top ? 50 : -50;
             }
         }
 
@@ -164,7 +258,7 @@ namespace Valkyrie.Game
 
         public void NewGame()
         {
-            Session = GameSession.NewGame(Content, (uint)DateTime.Now.Ticks);
+            SetSession(GameSession.NewGame(Content, (uint)DateTime.Now.Ticks));
             StoryEventDef intro = Session.NextEvent(EventTrigger.NewGame, null);
             if (intro != null) ShowEvent(intro, GoToMapOrPlace);
             else GoToMapOrPlace();
@@ -178,12 +272,13 @@ namespace Valkyrie.Game
                 Toast("Сохранение не найдено или устарело.");
                 return;
             }
-            Session = new GameSession(Content, state);
+            SetSession(new GameSession(Content, state));
             GoToMapOrPlace();
         }
 
         public void Save()
         {
+            _worldSaveTimer = 0f;
             if (Session != null) SaveSystem.Save(Session.State);
         }
 
@@ -200,6 +295,7 @@ namespace Valkyrie.Game
             if (Session.IsVictory) { Screen = ScreenId.End; return; }
             if (Session.IsDefeat) { Screen = ScreenId.End; return; }
             Save();
+            if (World.HeroIsHere) { Screen = ScreenId.World; return; }
             MapNodeDef node = Session.CurrentNode;
             if (node.Type == NodeType.Settlement) Screen = ScreenId.Settlement;
             else if (node.Type == NodeType.SpiritPlace) Screen = ScreenId.Shrine;
@@ -209,7 +305,7 @@ namespace Valkyrie.Game
         public void OpenMap()
         {
             Save();
-            Screen = ScreenId.Map;
+            Screen = World.HeroIsHere ? ScreenId.World : ScreenId.Map;
         }
 
         /// <summary>Экран героев. Открывается из стойбища или с карты и возвращает туда же.</summary>
@@ -231,9 +327,16 @@ namespace Valkyrie.Game
             TravelResult r = Session.Travel(nodeId);
             Toast(r.Message);
             if (!r.Success) return;
+            if (World.HeroIsHere) PlaceHeroInWorld(nodeId);
             StoryEventDef ev = Session.NextEvent(EventTrigger.EnterNode, nodeId);
             if (ev != null) ShowEvent(ev, AfterArrival);
             else AfterArrival();
+        }
+
+        private void PlaceHeroInWorld(string nodeId)
+        {
+            World.PlaceHeroAt(nodeId);
+            WorldView.SyncHero();
         }
 
         private void AfterArrival()
@@ -302,6 +405,8 @@ namespace Valkyrie.Game
             }
             Save();
             CurrentBattle = Session.CreateBattle(encounterId);
+            _lastEncounterId = encounterId;
+            WorldView.SetVisible(false);
             BattleView.Build(CurrentBattle, _camera);
             AutoBattle = false;
             _aiTimer = EnemyTurnDelay;
@@ -315,8 +420,11 @@ namespace Valkyrie.Game
             if (CurrentBattle.Outcome != BattleOutcome.PlayerWon && !Session.IsDefeat)
             {
                 Session.ReturnToSettlement();
+                PlaceHeroInWorld(Session.State.CurrentNodeId);
                 LastReport.Messages.Add("Армия отходит в " + Names.Camp + ".");
             }
+            if (CurrentBattle.Outcome == BattleOutcome.PlayerWon && _worldFoe != null) World.MarkDefeated(_worldFoe);
+            _worldFoe = null;
             EndBattleView();
             Save();
             Screen = ScreenId.Report;
@@ -330,18 +438,10 @@ namespace Valkyrie.Game
 
         public void CloseReport()
         {
-            string encId = LastReport != null && LastReport.Outcome == BattleOutcome.PlayerWon ? FindLastEncounterId() : null;
+            string encId = LastReport != null && LastReport.Outcome == BattleOutcome.PlayerWon ? _lastEncounterId : null;
             StoryEventDef after = encId != null ? Session.NextEvent(EventTrigger.AfterBattle, encId) : null;
             if (after != null) ShowEvent(after, GoToMapOrPlace);
             else GoToMapOrPlace();
-        }
-
-        private string FindLastEncounterId()
-        {
-            MapNodeDef node = Session.CurrentNode;
-            if (!string.IsNullOrEmpty(node.EncounterId)) return node.EncounterId;
-            if (node.Type == NodeType.SpiritPlace) return GameSession.SpiritEncounterId;
-            return null;
         }
 
         public void NewGameAfterEnd()

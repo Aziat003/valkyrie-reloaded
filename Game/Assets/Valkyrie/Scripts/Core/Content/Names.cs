@@ -15,12 +15,12 @@ namespace Valkyrie.Core.Content
     public static class Names
     {
         // --- Мир и места ---
-        public const string Lake = "Небесное Око";                 // священное озеро (сердце мира)
-        public const string Region = "Край Небесного Ока";          // первый регион MVP
+        public const string Lake = "Унталь";                       // священное озеро (сердце мира); не склоняется: «озером Унталь»
+        public const string Region = "Край озера Унталь";           // первый регион MVP
         public const string Camp = "Стойбище Трёх Костров";         // единственное поселение MVP
         public const string Mountain = "Седой Хребет";              // гора духа-хозяина
 
-        public const string NodeShore = "Берег Ока";
+        public const string NodeShore = "Берег озера Унталь";
         public const string NodeHollow = "Кривая Падь";
         public const string NodeBurnt = "Старая Гарь";
         public const string NodeFord = "Брод Белых Камней";
@@ -35,6 +35,7 @@ namespace Valkyrie.Core.Content
         public const string Smith = "Кузнец Тормат";
         public const string ShamanWoman = "Шаманка Ильсэ";
         public const string Wanderer = "Странник";
+        public const string Fisher = "Рыбак Осмар";
 
         // --- Наши воины ---
         public const string Spearman = "Копейщик";

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Valkyrie.Core.Util;
+using Valkyrie.Core.World;
 
 namespace Valkyrie.Core.Campaign
 {
@@ -110,5 +111,6 @@ namespace Valkyrie.Core.Campaign
         public int BattlesWon;
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();
+        public WorldState World = new WorldState(); // открытый мир у озера
     }
 }
