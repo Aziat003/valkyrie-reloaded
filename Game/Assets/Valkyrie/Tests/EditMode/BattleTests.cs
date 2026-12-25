@@ -84,6 +84,23 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void LongShot_DealsHalfDamage()
+        {
+            GameContent content = DefaultContent.Create();
+            var b = new Battle(new HexGrid(11, 3), new GameRandom(5));
+            UnitDef archerDef = content.Unit(DefaultContent.Archer);
+            var archer = new BattleUnit { Id = 1, Def = archerDef, Side = BattleSide.Player, DisplayName = "A", Count = 10, StartCount = 10, MaxHealth = 8, TopHealth = 8, Attack = 5, Defense = 2, Speed = 5, Position = HexCoord.FromOffset(0, 1) };
+            var near = new BattleUnit { Id = 2, Def = content.Unit(DefaultContent.Darkling), Side = BattleSide.Enemy, DisplayName = "N", Count = 50, StartCount = 50, MaxHealth = 8, TopHealth = 8, Attack = 3, Defense = 2, Speed = 1, Position = HexCoord.FromOffset(3, 1) };
+            var far = new BattleUnit { Id = 3, Def = content.Unit(DefaultContent.Darkling), Side = BattleSide.Enemy, DisplayName = "F", Count = 50, StartCount = 50, MaxHealth = 8, TopHealth = 8, Attack = 3, Defense = 2, Speed = 1, Position = HexCoord.FromOffset(9, 1) };
+            b.Units.Add(archer); b.Units.Add(near); b.Units.Add(far);
+            Assert.IsFalse(Battle.IsLongShot(archer, near));
+            Assert.IsTrue(Battle.IsLongShot(archer, far));
+            int nearDmg = b.EstimateDamage(archer, near, true);
+            int farDmg = b.EstimateDamage(archer, far, true);
+            Assert.AreEqual(nearDmg / 2, farDmg, 1);
+        }
+
+        [Test]
         public void Retaliation_HappensOncePerRound()
         {
             GameContent content = DefaultContent.Create();

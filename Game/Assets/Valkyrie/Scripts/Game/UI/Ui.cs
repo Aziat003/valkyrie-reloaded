@@ -34,6 +34,9 @@ namespace Valkyrie.Game.UI
         public static GUIStyle BigButton;
         public static GUIStyle Center;
         public static GUIStyle Label;
+        public static GUIStyle LabelMiddle;   // в одну строку, по центру по вертикали
+        public static GUIStyle SmallCenter;
+        public static GUIStyle HeaderMiddle;
 
         private static Texture2D _white;
         private static bool _ready;
@@ -52,6 +55,14 @@ namespace Valkyrie.Game.UI
             }
         }
 
+        /// <summary>Сброс кэша при входе в Play Mode без перезагрузки домена.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _ready = false;
+            _white = null;
+        }
+
         /// <summary>Вызывать в начале OnGUI: масштаб под разрешение и стили.</summary>
         public static void Begin()
         {
@@ -66,17 +77,55 @@ namespace Valkyrie.Game.UI
         private static void BuildStyles()
         {
             _ready = true;
-            Body = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, richText = true };
+            // Overflow: текст не обрезается по нижнему краю, даже если прямоугольник чуть ниже строки
+            Body = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, richText = true, clipping = TextClipping.Overflow };
             Body.normal.textColor = new Color(0.9f, 0.9f, 0.9f);
             Label = new GUIStyle(Body) { wordWrap = false };
+            LabelMiddle = new GUIStyle(Label) { alignment = TextAnchor.MiddleLeft };
             Small = new GUIStyle(Body) { fontSize = 15 };
             Small.normal.textColor = Muted;
+            SmallCenter = new GUIStyle(Small) { alignment = TextAnchor.MiddleCenter };
             Header = new GUIStyle(Body) { fontSize = 24, fontStyle = FontStyle.Bold, wordWrap = false };
             Header.normal.textColor = Accent;
+            HeaderMiddle = new GUIStyle(Header) { alignment = TextAnchor.MiddleLeft };
             Title = new GUIStyle(Header) { fontSize = 44, alignment = TextAnchor.MiddleCenter };
             Center = new GUIStyle(Body) { alignment = TextAnchor.MiddleCenter };
-            Button = new GUIStyle(GUI.skin.button) { fontSize = 18, wordWrap = true, richText = true, padding = new RectOffset(10, 10, 6, 6) };
+
+            // Кнопки в цветах игры: тёмная заливка, золотая рамка при наведении
+            Button = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 18, wordWrap = true, richText = true,
+                padding = new RectOffset(12, 12, 6, 6),
+                border = new RectOffset(3, 3, 3, 3),
+                alignment = TextAnchor.MiddleCenter
+            };
+            SetButtonState(Button.normal, new Color(0.2f, 0.21f, 0.25f), new Color(0.36f, 0.33f, 0.28f), new Color(0.92f, 0.92f, 0.92f));
+            SetButtonState(Button.hover, new Color(0.27f, 0.27f, 0.31f), Accent, Color.white);
+            SetButtonState(Button.active, new Color(0.45f, 0.36f, 0.2f), Accent, Color.white);
+            SetButtonState(Button.focused, new Color(0.2f, 0.21f, 0.25f), new Color(0.36f, 0.33f, 0.28f), new Color(0.92f, 0.92f, 0.92f));
+            Button.onNormal = Button.active;
+            Button.onHover = Button.active;
             BigButton = new GUIStyle(Button) { fontSize = 24 };
+
+            // Полосы прокрутки и окна оставляем стандартными
+        }
+
+        private static void SetButtonState(GUIStyleState state, Color fill, Color border, Color text)
+        {
+            state.background = FramedTexture(fill, border);
+            state.textColor = text;
+        }
+
+        /// <summary>Текстура 8×8 с рамкой в 1 пиксель; растягивается по border стиля.</summary>
+        private static Texture2D FramedTexture(Color fill, Color border)
+        {
+            const int n = 8;
+            var tex = new Texture2D(n, n) { filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    tex.SetPixel(x, y, (x == 0 || y == 0 || x == n - 1 || y == n - 1) ? border : fill);
+            tex.Apply();
+            return tex;
         }
 
         public static void Fill(Rect r, Color c)
@@ -90,7 +139,11 @@ namespace Valkyrie.Game.UI
         public static void PanelBox(Rect r)
         {
             Fill(r, Panel);
-            Fill(new Rect(r.x, r.y, r.width, 2), new Color(Accent.r, Accent.g, Accent.b, 0.5f));
+            Color edge = new Color(1f, 1f, 1f, 0.06f);
+            Fill(new Rect(r.x, r.yMax - 1, r.width, 1), edge);
+            Fill(new Rect(r.x, r.y, 1, r.height), edge);
+            Fill(new Rect(r.xMax - 1, r.y, 1, r.height), edge);
+            Fill(new Rect(r.x, r.y, r.width, 2), new Color(Accent.r, Accent.g, Accent.b, 0.6f));
         }
 
         public static void Line(Vector2 a, Vector2 b, float width, Color color)

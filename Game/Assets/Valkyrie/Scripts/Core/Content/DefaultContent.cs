@@ -117,21 +117,21 @@ namespace Valkyrie.Core.Content
             c.Add(new SpellDef
             {
                 Id = SpellSkyWrath, Name = Names.SpellSkyWrath,
-                Description = "Молния бьёт по вражескому отряду.",
+                Description = "Молния бьёт по одному вражескому отряду: {power} урона, защита не помогает. Сила растёт с уровнем героя.",
                 Target = SpellTarget.Enemy, Effect = SpellEffect.Damage,
                 ManaCost = 8, Power = 30, PowerPerLevel = 8
             });
             c.Add(new SpellDef
             {
                 Id = SpellAncestors, Name = Names.SpellAncestors,
-                Description = "Отряд получает +3 к атаке на 2 раунда.",
+                Description = "Союзный отряд получает +{power} к атаке на этот и два следующих раунда.",
                 Target = SpellTarget.Ally, Effect = SpellEffect.BuffAttack,
                 ManaCost = 5, Power = 3, PowerPerLevel = 0, Duration = 2
             });
             c.Add(new SpellDef
             {
                 Id = SpellLivingWater, Name = Names.SpellLivingWater,
-                Description = "Лечит отряд и поднимает павших в этом бою.",
+                Description = "Союзный отряд восстанавливает {power} здоровья. Может поднять воинов, павших в этом бою, но не больше, чем было в начале. Сила растёт с уровнем героя.",
                 Target = SpellTarget.Ally, Effect = SpellEffect.Heal,
                 ManaCost = 6, Power = 40, PowerPerLevel = 10
             });

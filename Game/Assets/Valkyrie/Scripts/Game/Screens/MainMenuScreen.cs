@@ -31,7 +31,7 @@ namespace Valkyrie.Game.Screens
 
             GUI.Label(new Rect(cx - 500, Ui.Height - 80, 1000, 60),
                 "Графика-заглушка. Цель среза: проверить, интересно ли выбирать, кого вести в бой, а кого оставить, когда потери настоящие.",
-                new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = true });
+                Ui.SmallCenter);
         }
     }
 }
