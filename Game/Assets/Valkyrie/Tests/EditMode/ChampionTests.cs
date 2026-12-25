@@ -45,15 +45,15 @@ namespace Valkyrie.Tests
             {
                 ChampionRankDef root = _content.Rank(def.RootRankId);
                 Assert.AreEqual(0, root.ExperienceRequired);
-                Assert.AreEqual(2, root.Next.Count, def.Name);
+                Assert.AreEqual(2, root.Next.Count, def.Name.Male);
                 foreach (string id in root.Next)
                 {
                     ChampionRankDef second = _content.Rank(id);
-                    Assert.AreEqual(1, second.Next.Count, second.Title);
+                    Assert.AreEqual(1, second.Next.Count, second.Title.Male);
                     ChampionRankDef last = _content.Rank(second.Next[0]);
                     Assert.Greater(last.ExperienceRequired, second.ExperienceRequired);
                     Assert.IsEmpty(last.Next);
-                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title);
+                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title.Male);
                 }
             }
         }
@@ -89,6 +89,23 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void RankStatus_FollowsChosenBranch()
+        {
+            ChampionDef def = _content.Champion(ChampionContent.Warrior);
+            Assert.AreEqual(ChampionRankStatus.Current, _s.RankStatus(def, null, ChampionContent.Duelist));
+            Assert.AreEqual(ChampionRankStatus.Locked, _s.RankStatus(def, null, ChampionContent.Slasher));
+            ChampionState ch = Recruit(ChampionContent.Warrior);
+            ch.Experience = 100;
+            Assert.AreEqual(ChampionRankStatus.Available, _s.RankStatus(def, ch, ChampionContent.Slasher));
+            string msg;
+            _s.PromoteChampion(ch, ChampionContent.Slasher, out msg);
+            Assert.AreEqual(ChampionRankStatus.Passed, _s.RankStatus(def, ch, ChampionContent.Duelist));
+            Assert.AreEqual(ChampionRankStatus.Closed, _s.RankStatus(def, ch, ChampionContent.Shieldbearer));
+            Assert.AreEqual(ChampionRankStatus.Closed, _s.RankStatus(def, ch, ChampionContent.LivingWall));
+            Assert.AreEqual(ChampionRankStatus.Locked, _s.RankStatus(def, ch, ChampionContent.BattleStorm));
+        }
+
+        [Test]
         public void ChampionStandsOnField_AsSingleUnit_WithRankStats()
         {
             ChampionState ch = Recruit(ChampionContent.Warrior);
@@ -98,6 +115,21 @@ namespace Valkyrie.Tests
             Assert.IsNotNull(u);
             Assert.AreEqual(1, u.Count);
             Assert.AreEqual(_content.Unit(ChampionContent.Shieldbearer).Health, u.TotalHealth);
+        }
+
+        [Test]
+        public void Look_ChangesNameAndTitle_ButNotStats()
+        {
+            string msg;
+            Assert.IsTrue(_s.RecruitChampion(ChampionContent.Warrior, true, out msg), msg);
+            ChampionState ch = _s.FindChampion(ChampionContent.Warrior);
+            BattleUnit u = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
+            Assert.AreEqual(Names.ChampionWarrior.Female, u.DisplayName);
+            Assert.AreEqual(Names.RankDuelist.Female, u.ChampionRank);
+            ch.IsFemale = false;
+            BattleUnit m = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
+            Assert.AreEqual(Names.ChampionWarrior.Male, m.DisplayName);
+            Assert.AreEqual(u.TotalHealth, m.TotalHealth);
         }
 
         [Test]
@@ -157,7 +189,7 @@ namespace Valkyrie.Tests
             BattleUnit away = Put(b, 3, DefaultContent.Spearman, BattleSide.Player, 10, 5, 0, 0);
             Put(b, 4, DefaultContent.Darkling, BattleSide.Enemy, 20, 1, 8, 4);
             b.Start();
-            Assert.AreEqual(near.Defense + 4, near.EffectiveDefense);
+            Assert.AreEqual(near.Defense + hero.Def.AuraDefense, near.EffectiveDefense);
             Assert.AreEqual(away.Defense, away.EffectiveDefense);
             Assert.AreEqual(hero.Defense, hero.EffectiveDefense, "На себя аура не действует");
         }

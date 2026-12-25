@@ -56,7 +56,34 @@ namespace Valkyrie.Game.Screens
                 if (extraButtons != null) extraButtons(sq, row);
                 y += 70;
             }
-            if (s.State.Army.Count == 0) GUI.Label(new Rect(area.x + 14, y, area.width - 28, 30), "В армии никого нет.", Ui.Body);
+            if (s.State.Army.Count == 0)
+            {
+                GUI.Label(new Rect(area.x + 14, y, area.width - 28, 30), "Отрядов нет.", Ui.Body);
+                y += 36;
+            }
+            Champions(root, area, y + 6);
+        }
+
+        /// <summary>Герои отряда под списком отрядов и вход на их экран.</summary>
+        private static void Champions(GameRoot root, Rect area, float y)
+        {
+            GameSession s = root.Session;
+            GUI.Label(new Rect(area.x + 14, y, area.width - 28, 32), "Герои", Ui.Header);
+            y += 38;
+            foreach (ChampionState ch in s.State.Champions)
+            {
+                var row = new Rect(area.x + 10, y, area.width - 20, 56);
+                Ui.Fill(row, Ui.PanelLight);
+                UnitDef def = s.Content.Unit(ch.RankId);
+                GUI.Label(new Rect(row.x + 8, row.y + 3, row.width - 16, 26), s.ChampionTitle(ch), Ui.Label);
+                string status = ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
+                GUI.Label(new Rect(row.x + 8, row.y + 30, row.width - 16, 22),
+                    status + "   " + Ui.Colored("опыт " + ch.Experience + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted), Ui.Small);
+                y += 62;
+            }
+            string label = s.AnyChampionCanPromote ? Ui.Colored("Герои: выберите новое звание!", Ui.Accent)
+                         : s.State.Champions.Count == 0 ? "Герои: позвать в армию" : "Герои и ветки развития";
+            if (Ui.Btn(new Rect(area.x + 10, y + 4, area.width - 20, 44), label)) root.OpenChampions();
         }
     }
 }

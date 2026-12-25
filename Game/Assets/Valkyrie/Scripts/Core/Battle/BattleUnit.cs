@@ -17,6 +17,8 @@ namespace Valkyrie.Core.Battle
         public BattleSide Side;
         public string DisplayName;   // для ветеранов — имя отряда
         public int SquadUid = -1;    // ссылка на Squad в армии героя (-1 у врагов)
+        public string ChampionRank;  // звание героя с учётом облика
+        public string ShortLabel;    // подпись на фишке, если отличается от типа юнита
         public string ChampionId;    // ссылка на героя отряда (null у обычных отрядов)
         public bool IsVeteran;
 
@@ -44,6 +46,7 @@ namespace Valkyrie.Core.Battle
         public int Kills;            // существ убито этим отрядом
         public int Resurrected;      // поднято «Живой водой» сверх стартового (не больше потерь)
 
+        public string ShortName { get { return ShortLabel ?? Def.ShortName; } }
         public bool IsAlive { get { return Count > 0; } }
         public bool IsRanged { get { return Def.IsRanged; } }
         public int Losses { get { return StartCount - Count; } }

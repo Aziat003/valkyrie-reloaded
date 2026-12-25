@@ -27,6 +27,14 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(r.x + 24, y, r.width - 48, 28), line, Ui.Label);
                 y += 32;
             }
+            foreach (ChampionReport ch in rep.Champions)
+            {
+                string line = ch.Name + ": убито врагов " + ch.Kills + ", опыт +" + ch.Experience;
+                if (ch.Fell) line += Ui.Colored("  — без сил, нужно лечение в стойбище", Ui.Bad);
+                if (ch.CanPromote) line += Ui.Colored("  — доступно новое звание!", Ui.Accent);
+                GUI.Label(new Rect(r.x + 24, y, r.width - 48, 28), line, Ui.Label);
+                y += 32;
+            }
             y += 16;
             string reward = "Мораль " + (rep.MoraleChange >= 0 ? "+" : "") + rep.MoraleChange;
             if (rep.Outcome == BattleOutcome.PlayerWon)

@@ -79,12 +79,15 @@ namespace Valkyrie.Core.Battle
             {
                 ChampionState ch = champions[i];
                 UnitDef def = content.Unit(ch.RankId);
+                string name = content.Champion(ch.Id).Name.For(ch.IsFemale);
                 battle.Units.Add(new BattleUnit
                 {
                     Id = nextId++,
                     Def = def,
                     Side = BattleSide.Player,
-                    DisplayName = content.Champion(ch.Id).Name,
+                    DisplayName = name,
+                    ShortLabel = name.Substring(0, 3),
+                    ChampionRank = content.Rank(ch.RankId).Title.For(ch.IsFemale),
                     ChampionId = ch.Id,
                     Count = 1,
                     StartCount = 1,

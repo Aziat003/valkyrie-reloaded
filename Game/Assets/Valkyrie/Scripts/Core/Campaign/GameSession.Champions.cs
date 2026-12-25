@@ -15,6 +15,16 @@ namespace Valkyrie.Core.Campaign
         public bool CanPromote;
     }
 
+    /// <summary>Как звание соотносится с текущим развитием героя.</summary>
+    public enum ChampionRankStatus
+    {
+        Current,   // носит сейчас
+        Passed,    // уже пройдено
+        Available, // можно получить прямо сейчас
+        Locked,    // впереди, не хватает опыта или предыдущего звания
+        Closed     // выбрана другая ветка
+    }
+
     /// <summary>Правила героев отряда: приход в армию, опыт, выбор ветки, лечение.</summary>
     public partial class GameSession
     {
@@ -24,9 +34,12 @@ namespace Valkyrie.Core.Campaign
             return null;
         }
 
+        public string ChampionName(ChampionState ch) { return Content.Champion(ch.Id).Name.For(ch.IsFemale); }
+
+        /// <summary>Имя и звание: «Варгат, рубака».</summary>
         public string ChampionTitle(ChampionState ch)
         {
-            return Content.Champion(ch.Id).Name + ", " + Content.Rank(ch.RankId).Title.ToLowerInvariant();
+            return ChampionName(ch) + ", " + Content.Rank(ch.RankId).Title.For(ch.IsFemale).ToLowerInvariant();
         }
 
         /// <summary>Есть ли герой, который может выйти в бой.</summary>
@@ -67,11 +80,16 @@ namespace Valkyrie.Core.Campaign
 
         public bool RecruitChampion(string championId, out string message)
         {
+            return RecruitChampion(championId, Content.Champion(championId).FemaleByDefault, out message);
+        }
+
+        public bool RecruitChampion(string championId, bool female, out string message)
+        {
             if (!CanRecruitChampion(championId, out message)) return false;
             ChampionDef def = Content.Champion(championId);
             State.Gold -= def.RecruitCost;
-            State.Champions.Add(new ChampionState { Id = championId, RankId = def.RootRankId });
-            message = def.Name + " теперь в вашей армии.";
+            State.Champions.Add(new ChampionState { Id = championId, RankId = def.RootRankId, IsFemale = female });
+            message = def.Name.For(female) + " теперь в вашей армии.";
             return true;
         }
 
@@ -91,6 +109,24 @@ namespace Valkyrie.Core.Campaign
             return list;
         }
 
+        /// <summary>Состояние звания в дереве героя. ch = null, если героя ещё нет в армии.</summary>
+        public ChampionRankStatus RankStatus(ChampionDef def, ChampionState ch, string rankId)
+        {
+            string current = ch != null ? ch.RankId : def.RootRankId;
+            if (rankId == current) return ChampionRankStatus.Current;
+            if (LeadsTo(rankId, current)) return ChampionRankStatus.Passed;
+            if (!LeadsTo(current, rankId)) return ChampionRankStatus.Closed;
+            if (ch != null && AvailablePromotions(ch).Exists(r => r.Id == rankId)) return ChampionRankStatus.Available;
+            return ChampionRankStatus.Locked;
+        }
+
+        private bool LeadsTo(string from, string to)
+        {
+            foreach (string next in Content.Rank(from).Next)
+                if (next == to || LeadsTo(next, to)) return true;
+            return false;
+        }
+
         public bool AnyChampionCanPromote
         {
             get
@@ -107,7 +143,7 @@ namespace Valkyrie.Core.Campaign
             {
                 if (rank.Id != rankId) continue;
                 ch.RankId = rankId;
-                message = Content.Champion(ch.Id).Name + ": новое звание «" + rank.Title + "».";
+                message = ChampionName(ch) + ": новое звание «" + rank.Title.For(ch.IsFemale) + "».";
                 return true;
             }
             message = "Это звание сейчас недоступно.";
@@ -131,7 +167,7 @@ namespace Valkyrie.Core.Campaign
             if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
             State.Gold -= cost;
             ch.IsDown = false;
-            message = Content.Champion(ch.Id).Name + " снова в строю.";
+            message = ChampionName(ch) + " снова в строю.";
             return true;
         }
 

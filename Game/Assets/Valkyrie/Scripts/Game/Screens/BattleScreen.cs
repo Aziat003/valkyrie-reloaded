@@ -131,7 +131,7 @@ namespace Valkyrie.Game.Screens
                 var r = new Rect(x, 8, 120, OrderHeight - 16);
                 Ui.Fill(r, u.Side == BattleSide.Player ? Ui.PlayerColor * 0.8f : Ui.EnemyColor * 0.8f);
                 if (u == b.Active) Ui.Fill(new Rect(r.x, r.yMax - 4, r.width, 4), Ui.Accent);
-                GUI.Label(r, u.Def.ShortName + " ×" + u.Count, Ui.Center);
+                GUI.Label(r, u.ShortName + (u.Def.IsChampion ? " " + u.TotalHealth + " зд" : " ×" + u.Count), Ui.Center);
                 x += 126;
                 if (x > Ui.Width - 140) break;
             }
@@ -158,7 +158,7 @@ namespace Valkyrie.Game.Screens
             BattleUnit u = b.Active;
             string who = u == null ? "" :
                 (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.PlayerColor) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
-                u.DisplayName + " ×" + u.Count + "   " +
+                CountedName(u) + "   " +
                 Ui.Colored("атк " + u.EffectiveAttack + " / защ " + u.EffectiveDefense + " / урон " + u.Def.DamageMin + "–" + u.Def.DamageMax +
                            " / ход " + u.Def.Move + (u.IsRanged ? " / стрелок: дальше " + Battle.LongRange + " клеток урон вдвое меньше" : ""), Ui.Muted);
             GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 28), who, Ui.Label);
@@ -198,12 +198,18 @@ namespace Valkyrie.Game.Screens
             GUI.Label(new Rect(r.x + 14, sy + 46, r.width - 28, 24), hint, Ui.Small);
         }
 
+        /// <summary>«Копейщики ×20», а для героя со званием: «Варгат, рубака».</summary>
+        private static string CountedName(BattleUnit u)
+        {
+            return u.Def.IsChampion ? u.DisplayName + ", " + u.ChampionRank.ToLowerInvariant() : u.DisplayName + " ×" + u.Count;
+        }
+
         private static void DrawHoverInfo(Battle b, BattleView view)
         {
             if (!view.Hovered.HasValue) return;
             BattleUnit t = b.UnitAt(view.Hovered.Value);
             if (t == null) return;
-            string text = t.DisplayName + " ×" + t.Count + "\nздоровье " + t.TotalHealth + " (" + t.MaxHealth + " на воина)\nатк " + t.EffectiveAttack + " / защ " + t.EffectiveDefense +
+            string text = CountedName(t) + "\nздоровье " + t.TotalHealth + (t.Def.IsChampion ? " из " + t.MaxHealth : " (" + t.MaxHealth + " на воина)") + "\nатк " + t.EffectiveAttack + " / защ " + t.EffectiveDefense +
                           " / скор " + b.EffectiveSpeed(t);
             BattleUnit a = b.Active;
             if (b.IsPlayerTurn && a != null && t.Side == BattleSide.Enemy)
@@ -213,8 +219,11 @@ namespace Valkyrie.Game.Screens
                 string how = shot ? (Battle.IsLongShot(a, t) ? "выстрел издалека (урон вдвое меньше)" : "выстрел") : (a.IsRanged ? "рукопашная стрелка (урон вдвое меньше)" : "удар");
                 text += "\n" + Ui.Colored(how + " ≈ " + est + " урона, убьёт ≈ " + System.Math.Min(t.Count, est / System.Math.Max(1, t.MaxHealth)), Ui.Accent);
             }
+            if (t.Def.IsChampion)
+                foreach (string ability in t.Def.AbilityLines()) text += "\n• " + ability;
             Vector2 m = Event.current.mousePosition;
-            var r = new Rect(m.x + 18, m.y + 18, 380, 120);
+            float height = Mathf.Max(120f, Ui.Small.CalcHeight(new GUIContent(text), 364) + 12);
+            var r = new Rect(m.x + 18, Mathf.Min(m.y + 18, Ui.Height - height - 8), 380, height);
             Ui.Fill(r, new Color(0, 0, 0, 0.85f));
             GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, r.height - 12), text, Ui.Small);
         }

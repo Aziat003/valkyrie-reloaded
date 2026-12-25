@@ -100,7 +100,7 @@ namespace Valkyrie.Tests
             int wounded = 0;
             foreach (Squad sq in s.State.Army) wounded += sq.Wounded;
             int strength = s.TotalUnits;
-            foreach (ChampionState ch in s.State.Champions) if (!ch.IsDown) strength += 5; // герой занимает лидерство пяти копейщиков
+            foreach (ChampionState ch in s.State.Champions) if (!ch.IsDown) strength += 7; // герой занимает лидерство семи копейщиков
             bool weak = strength < 40 || wounded > 8 || s.State.Provisions < 8;
             if (weak && !s.InSettlement) return PathFirstStep(s, n => n.Id == "camp");
             if (weak && s.InSettlement) return PathFirstStep(s, n => n.Type == NodeType.Battle && !s.NodeState(n.Id).Cleared);
