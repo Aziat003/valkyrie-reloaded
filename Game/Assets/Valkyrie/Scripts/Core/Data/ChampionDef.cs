@@ -30,7 +30,7 @@ namespace Valkyrie.Core.Data
         public string RootRankId;        // начальное звание
         public int RecruitCost = 80;
         public int LeadershipCost = 30;
-        public int MinClearedBattles;    // после скольких выигранных боёв приходит в стойбище
+        public int MinBattlesWon;        // после скольких выигранных боёв приходит в стойбище
     }
 
     /// <summary>Звание героя: узел дерева развития. Боевые числа лежат в UnitDef с тем же id.</summary>

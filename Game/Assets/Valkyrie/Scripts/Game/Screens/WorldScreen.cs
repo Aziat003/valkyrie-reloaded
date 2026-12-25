@@ -30,11 +30,12 @@ namespace Valkyrie.Game.Screens
             DrawPlaceLabels(view, w);
             CommonPanels.TopBar(root);
             _uiRects.Add(new Rect(0, 0, Ui.Width, CommonPanels.TopBarHeight));
-            DrawGoals(w);
+            bool modal = view.Contact != null || _exit != null;
+            bool openChampions = DrawGoals(root, w) && !modal;
             DrawMinimap(root, view, w);
             DrawHelp();
+            if (openChampions) { root.OpenChampions(); return; }
 
-            bool modal = view.Contact != null || _exit != null;
             if (!modal)
             {
                 Collect(root, view, w);
@@ -42,6 +43,7 @@ namespace Valkyrie.Game.Screens
                 Event e = Event.current;
                 bool act = e.type == EventType.KeyDown && e.keyCode == KeyCode.E;
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M) { e.Use(); root.OpenRegionMap(); return; }
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); root.OpenChampions(); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H) { e.Use(); _help = !_help; }
                 if (near != null)
                 {
@@ -243,7 +245,8 @@ namespace Valkyrie.Game.Screens
             if (line2 != null) GUI.Label(new Rect(r.x, r.y + 23, r.width, 24), line2, style);
         }
 
-        private void DrawGoals(WorldSession w)
+        /// <summary>Цели и под ними кнопка героев. true — кнопку нажали.</summary>
+        private bool DrawGoals(GameRoot root, WorldSession w)
         {
             List<string> goals = w.Goals();
             var r = new Rect(16, CommonPanels.TopBarHeight + 14, 390, 52 + goals.Count * 27);
@@ -252,6 +255,9 @@ namespace Valkyrie.Game.Screens
             GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 36), w.Def.Name, Ui.Header);
             for (int i = 0; i < goals.Count; i++)
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
+            var button = new Rect(r.x, r.yMax + 8, r.width, 38);
+            _uiRects.Add(button);
+            return Ui.Btn(button, root.Session.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои  [G]");
         }
 
         private void DrawMinimap(GameRoot root, WorldView view, WorldSession w)

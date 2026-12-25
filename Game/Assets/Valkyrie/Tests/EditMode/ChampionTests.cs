@@ -72,6 +72,16 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Champion_ArrivesAfterAnyVictories_IncludingOpenWorld()
+        {
+            string reason;
+            Assert.IsFalse(_s.CanRecruitChampion(ChampionContent.Archer, out reason));
+            _s.State.BattlesWon = 1; // победа над бродячей стаей точку карты не очищает
+            Assert.AreEqual(0, _s.ClearedBattles);
+            Assert.IsTrue(_s.CanRecruitChampion(ChampionContent.Archer, out reason), reason);
+        }
+
+        [Test]
         public void Promotion_NeedsExperience_AndClosesOtherBranch()
         {
             ChampionState ch = Recruit(ChampionContent.Warrior);

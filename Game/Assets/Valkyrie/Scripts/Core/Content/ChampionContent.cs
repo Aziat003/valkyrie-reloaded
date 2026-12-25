@@ -44,7 +44,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, RecruitCost = 80, MinClearedBattles = 0,
+                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, RecruitCost = 80, MinBattlesWon = 0,
                 Story = "Лучший боец стойбища. Решает, стать щитом для своих или идти первым в гущу врагов."
             });
             Rank(c, 0, Names.RankDuelist, "Начальное звание. Крепкий боец ближнего боя.",
@@ -67,7 +67,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Archer, Name = Names.ChampionArcher, FemaleByDefault = true, RootRankId = Hunter, RecruitCost = 90, MinClearedBattles = 1,
+                Id = Archer, Name = Names.ChampionArcher, FemaleByDefault = true, RootRankId = Hunter, RecruitCost = 90, MinBattlesWon = 1,
                 Story = "Знает все тропы у озера. Может остаться с луком или пересесть в седло."
             });
             Rank(c, 0, Names.RankHunter, "Начальное звание. Стреляет издалека, в рукопашной бьёт вполсилы.",
@@ -91,7 +91,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Healer, Name = Names.ChampionHealer, FemaleByDefault = true, RootRankId = Herbalist, RecruitCost = 90, MinClearedBattles = 2,
+                Id = Healer, Name = Names.ChampionHealer, FemaleByDefault = true, RootRankId = Herbalist, RecruitCost = 90, MinBattlesWon = 2,
                 Story = "Учится у шаманки и лечить, и звать грозу. Всерьёз освоить можно что-то одно."
             });
             Rank(c, 0, Names.RankHerbalist, "Начальное звание. Лечит своих, бьёт слабо.",

@@ -94,6 +94,7 @@ namespace Valkyrie.Core.World
             double enemy = 0, mine = 0;
             foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count);
             foreach (Squad s in Game.State.Army) mine += Power(s.UnitId, s.Count);
+            foreach (ChampionState ch in Game.State.Champions) if (!ch.IsDown) mine += Power(ch.RankId, 1);
             return mine <= 0 ? 99 : enemy / mine;
         }
 

@@ -71,7 +71,7 @@ namespace Valkyrie.Core.Campaign
             ChampionDef def = Content.Champion(championId);
             reason = null;
             if (FindChampion(championId) != null) reason = "Уже в армии.";
-            else if (ClearedBattles < def.MinClearedBattles) reason = "Придёт в стойбище, когда побед на карте станет " + def.MinClearedBattles + " (сейчас " + ClearedBattles + ").";
+            else if (State.BattlesWon < def.MinBattlesWon) reason = "Приход в стойбище: побед нужно " + def.MinBattlesWon + ", сейчас " + State.BattlesWon + ".";
             else if (!InSettlement) reason = "Позвать можно только в стойбище.";
             else if (LeadershipFree < def.LeadershipCost) reason = "Не хватает лидерства: нужно " + def.LeadershipCost + ", свободно " + LeadershipFree + ".";
             else if (State.Gold < def.RecruitCost) reason = "Не хватает золота: нужно " + def.RecruitCost + ".";
