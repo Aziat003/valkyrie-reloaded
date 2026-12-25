@@ -39,6 +39,7 @@ namespace Valkyrie.Game.Views
         [System.NonSerialized] public HexCoord? Hovered;
         [System.NonSerialized] public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
+        [System.NonSerialized] public HashSet<HexCoord> FarTargets = new HashSet<HexCoord>(); // цели для выстрела издалека (урон вдвое меньше)
 
         public void Build(Battle battle, Camera cam)
         {
@@ -89,6 +90,7 @@ namespace Valkyrie.Game.Views
             _popups.Clear();
             Reachable.Clear();
             Targets.Clear();
+            FarTargets.Clear();
             Hovered = null;
             _battle = null;
         }
@@ -183,6 +185,7 @@ namespace Valkyrie.Game.Views
                 Color c = BaseColor(h);
                 if (Reachable.Contains(h)) c = Color.Lerp(c, new Color(0.45f, 0.65f, 0.95f), 0.45f);
                 if (Targets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.35f, 0.3f), 0.55f);
+                if (FarTargets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.65f, 0.25f), 0.55f);
                 if (active != null && active.Position == h) c = Color.Lerp(c, Ui.Accent, 0.6f);
                 if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, Color.white, 0.25f);
                 Color old;

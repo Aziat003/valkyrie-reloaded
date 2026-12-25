@@ -34,7 +34,12 @@ namespace Valkyrie.Game.Screens
                 Vector2 b = NodePos(s.Content.Node(e.B), mapRect);
                 bool fromHere = e.A == s.State.CurrentNodeId || e.B == s.State.CurrentNodeId;
                 Ui.Line(a, b, fromHere ? 5 : 3, fromHere ? new Color(0.9f, 0.8f, 0.55f, 0.9f) : new Color(0.5f, 0.5f, 0.5f, 0.6f));
-                if (e.Days > 1) GUI.Label(new Rect((a.x + b.x) / 2 - 30, (a.y + b.y) / 2 - 12, 60, 24), e.Days + " дн.", Ui.Small);
+                if (e.Days > 1)
+                {
+                    var dr = new Rect((a.x + b.x) / 2 - 28, (a.y + b.y) / 2 - 12, 56, 24);
+                    Ui.Fill(dr, new Color(0.1f, 0.1f, 0.12f, 0.9f)); // подложка, чтобы «2 дн.» не лежало на линии
+                    GUI.Label(dr, e.Days + " дн.", Ui.SmallCenter);
+                }
             }
 
             // Точки
@@ -54,7 +59,7 @@ namespace Valkyrie.Game.Screens
                 float cw = Ui.Small.CalcSize(new GUIContent(caption)).x + 12;
                 var captionRect = new Rect(p.x - cw / 2, p.y + size / 2 + 4, cw, 24);
                 Ui.Fill(captionRect, new Color(0, 0, 0, 0.7f)); // подложка, чтобы подпись не сливалась с дорогами
-                GUI.Label(captionRect, caption, new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter });
+                GUI.Label(captionRect, caption, Ui.SmallCenter);
             }
 
             if (_selected == null || !s.Content.Nodes.ContainsKey(_selected)) _selected = s.State.CurrentNodeId;
