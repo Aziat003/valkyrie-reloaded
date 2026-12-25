@@ -56,7 +56,7 @@ namespace Valkyrie.Game.Screens
             int price = s.Settings.ProvisionPrice;
             if (Ui.Btn(new Rect(left.x + 14, y, 240, 44), "Провизия +10 (" + 10 * price + " зол.)", s.State.Gold >= 10 * price)) Buy(root, 10);
             if (Ui.Btn(new Rect(left.x + 264, y, 240, 44), "Провизия +30 (" + 30 * price + " зол.)", s.State.Gold >= 30 * price)) Buy(root, 30);
-            if (Ui.Btn(new Rect(left.x + 514, y, 300, 44), "Отдохнуть день (мана, мораль, новобранцы)"))
+            if (Ui.Btn(new Rect(left.x + 514, y, 440, 44), "Отдохнуть день (мана, мораль, новобранцы)"))
             {
                 string msg;
                 s.Rest(out msg);

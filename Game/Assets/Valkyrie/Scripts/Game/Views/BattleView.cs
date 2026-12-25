@@ -36,9 +36,9 @@ namespace Valkyrie.Game.Views
         /// <summary>Область экрана (в виртуальных пикселях Ui), в которую надо вписать поле.</summary>
         public Rect ScreenArea = new Rect(20, 70, 1200, 640);
 
-        public HexCoord? Hovered;
-        public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
-        public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
+        [System.NonSerialized] public HexCoord? Hovered;
+        [System.NonSerialized] public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
+        [System.NonSerialized] public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
 
         public void Build(Battle battle, Camera cam)
         {

@@ -50,7 +50,11 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(r, NodeColor(n, ns));
                 GUI.Label(r, NodeIcon(n), Ui.Center);
                 if (GUI.Button(new Rect(r.x - 10, r.y - 10, r.width + 20, r.height + 20), GUIContent.none, GUIStyle.none)) _selected = n.Id;
-                GUI.Label(new Rect(p.x - 120, p.y + size / 2 + 2, 240, 26), n.Name + (ns.Cleared && n.Type == NodeType.Battle ? " (очищено)" : ""), new GUIStyle(Ui.Small) { alignment = TextAnchor.UpperCenter });
+                string caption = n.Name + (ns.Cleared && n.Type == NodeType.Battle ? " (очищено)" : "");
+                float cw = Ui.Small.CalcSize(new GUIContent(caption)).x + 12;
+                var captionRect = new Rect(p.x - cw / 2, p.y + size / 2 + 4, cw, 24);
+                Ui.Fill(captionRect, new Color(0, 0, 0, 0.7f)); // подложка, чтобы подпись не сливалась с дорогами
+                GUI.Label(captionRect, caption, new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter });
             }
 
             if (_selected == null || !s.Content.Nodes.ContainsKey(_selected)) _selected = s.State.CurrentNodeId;
