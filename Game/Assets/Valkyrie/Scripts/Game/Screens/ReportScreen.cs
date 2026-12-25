@@ -38,7 +38,7 @@ namespace Valkyrie.Game.Screens
             y += 16;
             string reward = "Мораль " + (rep.MoraleChange >= 0 ? "+" : "") + rep.MoraleChange;
             if (rep.Outcome == BattleOutcome.PlayerWon)
-                reward = "Золото +" + rep.Gold + "   Провизия +" + rep.Provisions + "   Опыт героя +" + rep.Experience +
+                reward = "Золото +" + rep.Gold + "   Провизия +" + rep.Provisions + "   Опыт предводителя +" + rep.Experience +
                          (rep.LevelsGained > 0 ? Ui.Colored("   Новый уровень!", Ui.Accent) : "") + "   " + reward;
             GUI.Label(new Rect(r.x + 24, y, r.width - 48, 30), reward, Ui.Label);
             y += 44;

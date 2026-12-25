@@ -11,7 +11,7 @@ namespace Valkyrie.Game.Screens
     {
         private const float ListWidth = 360f;
         private const float CardWidth = 368f;
-        private const float CardHeight = 312f;
+        private const float CardHeight = 326f;
 
         private string _selected;
         private ChampionRankDef _confirm;
@@ -137,7 +137,13 @@ namespace Valkyrie.Game.Screens
             bool open = status != ChampionRankStatus.Closed;
             bool taken = status == ChampionRankStatus.Current || status == ChampionRankStatus.Passed;
             Color c = taken ? Ui.Accent : open ? Ui.Muted : new Color(0.3f, 0.3f, 0.33f);
-            Ui.Line(new Vector2(from.xMax, from.center.y), new Vector2(to.x, to.center.y), taken ? 4 : 2, c);
+            // Ломаная через середину промежутка: прямая между рядами шла бы почти вдоль края карточек
+            float width = taken ? 4 : 2;
+            float midX = (from.xMax + to.x) / 2f;
+            float top = Mathf.Min(from.center.y, to.center.y), bottom = Mathf.Max(from.center.y, to.center.y);
+            Ui.Fill(new Rect(from.xMax, from.center.y - width / 2f, midX - from.xMax, width), c);
+            Ui.Fill(new Rect(midX - width / 2f, top - width / 2f, width, bottom - top + width), c);
+            Ui.Fill(new Rect(midX, to.center.y - width / 2f, to.x - midX, width), c);
         }
 
         /// <summary>Правый верхний угол: позвать героя, вылечить или показать опыт.</summary>

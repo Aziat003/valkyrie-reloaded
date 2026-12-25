@@ -586,7 +586,7 @@ namespace Valkyrie.Core.Battle
         private static string StrikeVerb(BattleUnit attacker, BattleEventType kind)
         {
             bool one = attacker.Def.IsChampion;
-            if (kind == BattleEventType.Shoot) return one ? "стреляет по" : "стреляют по";
+            if (kind == BattleEventType.Shoot) return one ? "стреляет" : "стреляют";
             if (kind == BattleEventType.Retaliate) return one ? "отвечает" : "отвечают";
             return one ? "бьёт" : "бьют";
         }
@@ -600,7 +600,7 @@ namespace Valkyrie.Core.Battle
             attacker.Kills += killed;
             string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");
             string result = defender.Def.IsChampion ? ", осталось " + defender.TotalHealth + " здоровья." : ", погибло " + killed + ".";
-            Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + " " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
+            Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + ". " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
             if (!defender.IsAlive)

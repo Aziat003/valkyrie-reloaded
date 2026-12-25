@@ -186,10 +186,10 @@ namespace Valkyrie.Game.Screens
             {
                 bool selected = _selectedSpell == sp.Id;
                 string label = (selected ? "> " : "") + sp.Name + " (" + sp.ManaCost + " маны)";
-                var br = new Rect(sx, sy, 300, 40);
+                var br = new Rect(sx, sy, 345, 40);
                 if (Ui.Btn(br, label, my && b.CanCast(sp))) _selectedSpell = selected ? null : sp.Id;
                 if (br.Contains(mouse)) described = sp;
-                sx += 310;
+                sx += 355;
             }
             if (described == null) described = SelectedSpell(b);
             string hint = described != null
