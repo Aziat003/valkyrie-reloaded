@@ -67,7 +67,7 @@ namespace Valkyrie.Core.Data
         public System.Collections.Generic.List<string> AbilityLines()
         {
             var list = new System.Collections.Generic.List<string>();
-            if (IsRanged) list.Add("Стреляет, если рядом нет врага");
+            if (IsRanged) list.Add("Стреляет, если рядом нет врага; дальше " + Valkyrie.Core.Battle.Battle.LongRange + " клеток урон вдвое меньше");
             if (Has(UnitTags.DoubleShot)) list.Add("Два выстрела за ход");
             if (Has(UnitTags.Splash)) list.Add("Задевает врагов рядом с целью (половина урона)");
             if (Has(UnitTags.Mounted)) list.Add("Разбег от 2 клеток: +25% урона");

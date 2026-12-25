@@ -7,6 +7,9 @@ namespace Valkyrie.Game.Views
     {
         private static Material _material;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() { _material = null; }
+
         /// <summary>
         /// Неосвещённый материал с цветом вершин. Ищем шейдер, который есть в любом
         /// шаблоне проекта (встроенный конвейер или URP).

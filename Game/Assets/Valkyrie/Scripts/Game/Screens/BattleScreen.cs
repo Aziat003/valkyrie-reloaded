@@ -16,7 +16,7 @@ namespace Valkyrie.Game.Screens
     public class BattleScreen
     {
         private const float LogWidth = 400f;
-        private const float BottomHeight = 190f;
+        private const float BottomHeight = 236f;
         private const float OrderHeight = 60f;
 
         private string _selectedSpell;
@@ -47,6 +47,7 @@ namespace Valkyrie.Game.Screens
         {
             view.Reachable.Clear();
             view.Targets.Clear();
+            view.FarTargets.Clear();
             if (!b.IsPlayerTurn) return;
             BattleUnit u = b.Active;
 
@@ -66,7 +67,10 @@ namespace Valkyrie.Game.Screens
                 if (kv.Key != u.Position) view.Reachable.Add(kv.Key);
             if (b.CanShoot(u))
             {
-                foreach (BattleUnit t in b.Alive(BattleSide.Enemy)) view.Targets.Add(t.Position);
+                foreach (BattleUnit t in b.Alive(BattleSide.Enemy))
+                {
+                    if (Battle.IsLongShot(u, t)) view.FarTargets.Add(t.Position); else view.Targets.Add(t.Position);
+                }
             }
             else
             {
@@ -120,7 +124,7 @@ namespace Valkyrie.Game.Screens
         private static void DrawTurnOrder(Battle b)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, OrderHeight), Ui.Panel);
-            GUI.Label(new Rect(16, 0, 160, OrderHeight), "Раунд " + b.Round, new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleLeft });
+            GUI.Label(new Rect(16, 0, 160, OrderHeight), "Раунд " + b.Round, Ui.HeaderMiddle);
             float x = 170;
             foreach (BattleUnit u in b.TurnOrder())
             {
@@ -156,7 +160,7 @@ namespace Valkyrie.Game.Screens
                 (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.PlayerColor) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
                 u.DisplayName + " ×" + u.Count + "   " +
                 Ui.Colored("атк " + u.EffectiveAttack + " / защ " + u.EffectiveDefense + " / урон " + u.Def.DamageMin + "–" + u.Def.DamageMax +
-                           " / ход " + u.Def.Move + (u.IsRanged ? " / стрелок" : ""), Ui.Muted);
+                           " / ход " + u.Def.Move + (u.IsRanged ? " / стрелок: дальше " + Battle.LongRange + " клеток урон вдвое меньше" : ""), Ui.Muted);
             GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 28), who, Ui.Label);
             GUI.Label(new Rect(r.x + 14, r.y + 36, r.width - 28, 24),
                 "Мана героя: " + b.HeroMana + "   Мораль: " + b.Morale + (b.MoraleSpeedBonus != 0 ? " (скорость " + (b.MoraleSpeedBonus > 0 ? "+" : "") + b.MoraleSpeedBonus + ")" : "") +
@@ -176,13 +180,22 @@ namespace Valkyrie.Game.Screens
 
             float sx = r.x + 14;
             float sy = y + 52;
+            SpellDef described = null;
+            Vector2 mouse = Event.current.mousePosition;
             foreach (SpellDef sp in b.HeroSpells)
             {
                 bool selected = _selectedSpell == sp.Id;
-                string label = (selected ? "> " : "") + sp.Name + " (" + sp.ManaCost + ")";
-                if (Ui.Btn(new Rect(sx, sy, 300, 40), label, my && b.CanCast(sp))) _selectedSpell = selected ? null : sp.Id;
+                string label = (selected ? "> " : "") + sp.Name + " (" + sp.ManaCost + " маны)";
+                var br = new Rect(sx, sy, 300, 40);
+                if (Ui.Btn(br, label, my && b.CanCast(sp))) _selectedSpell = selected ? null : sp.Id;
+                if (br.Contains(mouse)) described = sp;
                 sx += 310;
             }
+            if (described == null) described = SelectedSpell(b);
+            string hint = described != null
+                ? Ui.Colored(described.Name + ": ", Ui.Accent) + b.SpellDescription(described)
+                : "Наведите мышь на заклинание, чтобы прочитать описание. Герой колдует одно заклинание за раунд, ход отряда при этом не тратится.";
+            GUI.Label(new Rect(r.x + 14, sy + 46, r.width - 28, 24), hint, Ui.Small);
         }
 
         private static void DrawHoverInfo(Battle b, BattleView view)
@@ -195,11 +208,13 @@ namespace Valkyrie.Game.Screens
             BattleUnit a = b.Active;
             if (b.IsPlayerTurn && a != null && t.Side == BattleSide.Enemy)
             {
-                int est = b.EstimateDamage(a, t, b.CanShoot(a));
-                text += "\n" + Ui.Colored("ваш удар ≈ " + est + " урона, убьёт ≈ " + System.Math.Min(t.Count, est / System.Math.Max(1, t.MaxHealth)), Ui.Accent);
+                bool shot = b.CanShoot(a);
+                int est = b.EstimateDamage(a, t, shot);
+                string how = shot ? (Battle.IsLongShot(a, t) ? "выстрел издалека (урон вдвое меньше)" : "выстрел") : (a.IsRanged ? "рукопашная стрелка (урон вдвое меньше)" : "удар");
+                text += "\n" + Ui.Colored(how + " ≈ " + est + " урона, убьёт ≈ " + System.Math.Min(t.Count, est / System.Math.Max(1, t.MaxHealth)), Ui.Accent);
             }
             Vector2 m = Event.current.mousePosition;
-            var r = new Rect(m.x + 18, m.y + 18, 330, 110);
+            var r = new Rect(m.x + 18, m.y + 18, 380, 120);
             Ui.Fill(r, new Color(0, 0, 0, 0.85f));
             GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, r.height - 12), text, Ui.Small);
         }

@@ -28,7 +28,7 @@ namespace Valkyrie.Game.Screens
                 "    " + st.Hero.Name + ", ур. " + st.Hero.Level + " (" + st.Hero.Experience + "/" + s.XpToNextLevel + ")" +
                 "    Лидерство: " + s.LeadershipUsed + "/" + st.Hero.Leadership +
                 "    Мана: " + st.Hero.Mana + "/" + st.Hero.MaxMana;
-            GUI.Label(new Rect(16, 0, Ui.Width - 140, TopBarHeight), text, new GUIStyle(Ui.Label) { alignment = TextAnchor.MiddleLeft });
+            GUI.Label(new Rect(16, 0, Ui.Width - 140, TopBarHeight), text, Ui.LabelMiddle);
             if (Ui.Btn(new Rect(Ui.Width - 120, 10, 108, 36), "Меню")) root.GoToMainMenu();
         }
 

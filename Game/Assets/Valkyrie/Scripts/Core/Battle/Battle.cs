@@ -171,6 +171,16 @@ namespace Valkyrie.Core.Battle
             return false;
         }
 
+        /// <summary>Дальше этой дистанции (в клетках) выстрел наносит половину урона.</summary>
+        public const int LongRange = 5;
+        public const double LongRangeMultiplier = 0.5;
+
+        /// <summary>Выстрел на дальнюю дистанцию: цель дальше LongRange клеток.</summary>
+        public static bool IsLongShot(BattleUnit shooter, BattleUnit target)
+        {
+            return HexCoord.Distance(shooter.Position, target.Position) > LongRange;
+        }
+
         public bool CanShoot(BattleUnit u)
         {
             return u.IsRanged && !HasAdjacentEnemy(u);
@@ -449,6 +459,18 @@ namespace Valkyrie.Core.Battle
             return true;
         }
 
+        /// <summary>Сила заклинания с учётом уровня героя.</summary>
+        public int SpellPower(SpellDef spell)
+        {
+            return spell.Power + spell.PowerPerLevel * (HeroLevel - 1);
+        }
+
+        /// <summary>Описание заклинания с подставленной силой.</summary>
+        public string SpellDescription(SpellDef spell)
+        {
+            return (spell.Description ?? "").Replace("{power}", SpellPower(spell).ToString());
+        }
+
         public bool CanCast(SpellDef spell)
         {
             return IsPlayerTurn && !HeroCastThisRound && spell != null && HeroMana >= spell.ManaCost;
@@ -466,7 +488,7 @@ namespace Valkyrie.Core.Battle
 
             HeroMana -= spell.ManaCost;
             HeroCastThisRound = true;
-            int power = spell.Power + spell.PowerPerLevel * (HeroLevel - 1);
+            int power = SpellPower(spell);
             switch (spell.Effect)
             {
                 case SpellEffect.Damage:
@@ -529,6 +551,8 @@ namespace Valkyrie.Core.Battle
             double avg = (attacker.Def.DamageMin + attacker.Def.DamageMax) / 2.0 * attacker.Count;
             double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
             if (attacker.IsRanged && !ranged) mult *= 0.5;
+            if (ranged && IsLongShot(attacker, defender)) mult *= LongRangeMultiplier;
+            if (ranged && attacker.Def.Has(UnitTags.DoubleShot)) mult *= 2;
             return Math.Max(1, (int)Math.Round(avg * mult));
         }
 
@@ -541,6 +565,7 @@ namespace Valkyrie.Core.Battle
 
             dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
             if (attacker.IsRanged && kind != BattleEventType.Shoot) dmg *= 0.5;         // лучники в рукопашной слабы
+            if (kind == BattleEventType.Shoot && IsLongShot(attacker, defender)) dmg *= LongRangeMultiplier; // дальний выстрел
             if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= 2) dmg *= 1.25; // разбег
 
             crit = attacker.Side == BattleSide.Player && Random.Chance(CritChance);
@@ -573,8 +598,9 @@ namespace Valkyrie.Core.Battle
             if (damageShare < 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
             int killed = defender.TakeDamage(dmg);
             attacker.Kills += killed;
+            string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");
             string result = defender.Def.IsChampion ? ", осталось " + defender.TotalHealth + " здоровья." : ", погибло " + killed + ".";
-            Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + " " + defender.DisplayName + ": " + dmg + " урона" + (crit ? " (крит!)" : "") + result);
+            Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + " " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
             if (!defender.IsAlive)
