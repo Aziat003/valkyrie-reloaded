@@ -6,6 +6,7 @@ Shader "Valkyrie/WorldLit"
     {
         _Color ("Tint", Color) = (1,1,1,1)
         _Glow ("Glow", Range(0,1)) = 0
+        _SeeThrough ("Open view to hero", Range(0,1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -20,11 +21,14 @@ Shader "Valkyrie/WorldLit"
 
         fixed4 _Color;
         half _Glow;
+        half _SeeThrough;
+        float4 _ValkHero; // где герой: деревья между ним и камерой становятся сквозными
 
         struct Input
         {
             float4 color : COLOR;
             float3 worldPos;
+            float4 screenPos;
         };
 
         half4 LightingWrap(SurfaceOutput s, half3 lightDir, half atten)
@@ -45,6 +49,19 @@ Shader "Valkyrie/WorldLit"
 
         void surf(Input IN, inout SurfaceOutput o)
         {
+            #ifndef UNITY_PASS_SHADOWCASTER
+            if (_SeeThrough > 0.5)
+            {
+                float3 toHero = _ValkHero.xyz - _WorldSpaceCameraPos;
+                float3 toPoint = IN.worldPos - _WorldSpaceCameraPos;
+                float along = saturate(dot(toPoint, toHero) / max(0.01, dot(toHero, toHero)));
+                float aside = distance(toPoint, toHero * min(along, 0.92));
+                float solid = saturate((aside - 1.3) / 1.6);
+                float2 cell = floor(IN.screenPos.xy / IN.screenPos.w * _ScreenParams.xy);
+                float grain = frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
+                clip(solid - grain * 0.98 - 0.01);
+            }
+            #endif
             fixed3 c = IN.color.rgb * _Color.rgb;
             o.Albedo = c * (1 - _Glow);
             o.Emission = c * _Glow;

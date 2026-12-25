@@ -236,13 +236,15 @@ namespace Valkyrie.Game
 
         private void DrawToasts()
         {
-            float y = Ui.Height - 60;
+            // В открытом мире низ экрана занят подсказками, поэтому сообщения идут сверху
+            bool top = Screen == ScreenId.World;
+            float y = top ? CommonPanels.TopBarHeight + 14 : Ui.Height - 60;
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
                 var r = new Rect(Ui.Width / 2 - 380, y, 760, 44);
                 Ui.Fill(r, new Color(0, 0, 0, 0.75f));
                 GUI.Label(r, _toasts[i], Ui.Center);
-                y -= 50;
+                y += top ? 50 : -50;
             }
         }
 

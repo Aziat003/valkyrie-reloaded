@@ -251,7 +251,7 @@ namespace Valkyrie.Game.World
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             foreach (Prop p in map.Props)
                 WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z));
-            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Lit);
+            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Forest);
         }
 
         private void BuildGrass(WorldMap map)
@@ -702,6 +702,7 @@ namespace Valkyrie.Game.World
                 _hero.transform.localRotation = Quaternion.Euler(0f, _heading, 0f);
                 _cameraReady = true;
             }
+            Shader.SetGlobalVector("_ValkHero", focus);
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
             // Подтягиваем камеру, если между ней и героем холм
             float dist = _distance;

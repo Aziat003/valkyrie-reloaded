@@ -7,6 +7,7 @@ namespace Valkyrie.Game.World
     public class WorldMaterials
     {
         public readonly Material Lit;
+        public readonly Material Forest;  // деревья: не заслоняют героя от камеры
         public readonly Material Foliage; // двусторонний: трава, флажки
         public readonly Material Glow;    // светится: огонь, глаза, метки
         public readonly Material Water;
@@ -16,6 +17,8 @@ namespace Valkyrie.Game.World
         public WorldMaterials()
         {
             Lit = Make("WorldLit");
+            Forest = Make("WorldLit");
+            Forest.SetFloat("_SeeThrough", 1f);
             Foliage = Make("WorldLit");
             Foliage.SetFloat("_Cull", 0f);
             Glow = Make("WorldLit");

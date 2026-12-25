@@ -233,6 +233,8 @@ namespace Valkyrie.Game.Screens
         private static void Tag(Vector2 g, string line1, string line2)
         {
             float width = Mathf.Max(Ui.Small.CalcSize(new GUIContent(line1)).x, line2 == null ? 0f : Ui.Small.CalcSize(new GUIContent(line2)).x) + 18f;
+            // Под панелями целей и мини-карты подписи не рисуем
+            if (g.y < 240f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
             var r = new Rect(g.x - width / 2, g.y - (line2 == null ? 24 : 46), width, line2 == null ? 26 : 48);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.68f));
             var style = new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
