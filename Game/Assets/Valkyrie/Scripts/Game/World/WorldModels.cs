@@ -1,0 +1,455 @@
+using UnityEngine;
+using Valkyrie.Core.World;
+
+namespace Valkyrie.Game.World
+{
+    /// <summary>Материалы открытого мира. Шейдеры лежат в Resources, чтобы попадать в сборку.</summary>
+    public class WorldMaterials
+    {
+        public readonly Material Lit;
+        public readonly Material Foliage; // двусторонний: трава, флажки
+        public readonly Material Glow;    // светится: огонь, глаза, метки
+        public readonly Material Water;
+        public readonly Material Mist;
+        public readonly Material Sky;
+
+        public WorldMaterials()
+        {
+            Lit = Make("WorldLit");
+            Foliage = Make("WorldLit");
+            Foliage.SetFloat("_Cull", 0f);
+            Glow = Make("WorldLit");
+            Glow.SetFloat("_Glow", 1f);
+            Glow.SetFloat("_Cull", 0f);
+            Water = Make("Water");
+            Mist = Make("Mist");
+            Sky = Make("Sky");
+        }
+
+        private static Material Make(string shaderName)
+        {
+            var shader = Resources.Load<Shader>("ValkyrieShaders/" + shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("[Valkyrie] Не найден шейдер " + shaderName);
+                shader = Shader.Find("Sprites/Default");
+            }
+            return new Material(shader) { name = "Valkyrie " + shaderName };
+        }
+    }
+
+    /// <summary>
+    /// Модели-заглушки из простых тел: деревья, юрты, всадник, нечисть.
+    /// Когда появятся настоящие модели, меняется только этот файл.
+    /// </summary>
+    public static class WorldModels
+    {
+        private static readonly Color Bark = new Color(0.36f, 0.27f, 0.20f);
+        private static readonly Color BirchBark = new Color(0.86f, 0.85f, 0.80f);
+        private static readonly Color LarchA = new Color(0.72f, 0.56f, 0.22f);
+        private static readonly Color LarchB = new Color(0.45f, 0.52f, 0.24f);
+        private static readonly Color BirchLeaf = new Color(0.84f, 0.66f, 0.24f);
+        private static readonly Color Stone = new Color(0.52f, 0.51f, 0.50f);
+        private static readonly Color Wood = new Color(0.47f, 0.35f, 0.24f);
+        private static readonly Color Felt = new Color(0.88f, 0.84f, 0.75f);
+        private static readonly Color Red = new Color(0.66f, 0.22f, 0.17f);
+        private static readonly Color Blue = new Color(0.20f, 0.36f, 0.58f);
+        private static readonly Color Skin = new Color(0.80f, 0.60f, 0.45f);
+
+        private static Color Vary(Color c, float rnd, float amount)
+        {
+            float k = 1f + (rnd - 0.5f) * amount;
+            return new Color(c.r * k, c.g * k, c.b * k);
+        }
+
+        // ------------------------------------------------------------------
+        // Природа: добавляется в общий меш участка
+        // ------------------------------------------------------------------
+
+        public static void AddProp(LowPolyBuilder b, Prop p, float y)
+        {
+            float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
+            b.Transform = Matrix4x4.TRS(new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), Vector3.one * p.Scale);
+            switch (p.Kind)
+            {
+                case PropKind.Larch:
+                {
+                    Color c = Vary(Color.Lerp(LarchB, LarchA, rnd), Mathf.Repeat(rnd * 7f, 1f), 0.25f);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 5, Bark);
+                    b.Sway = 0.35f;
+                    b.SwayFrom = 1f;
+                    b.Cone(new Vector3(0, 1.7f, 0), 1.75f, 0.35f, 2.4f, 7, Vary(c, 0f, 0.2f));
+                    b.Cone(new Vector3(0, 3.5f, 0), 1.35f, 0.25f, 2.2f, 7, c, 0.4f);
+                    b.Sway = 0.7f;
+                    b.Cone(new Vector3(0, 5.2f, 0), 0.95f, 0f, 2.7f, 6, Vary(c, 1f, 0.2f), 0.9f);
+                    break;
+                }
+                case PropKind.Birch:
+                {
+                    Color c = Vary(BirchLeaf, rnd, 0.35f);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 5, BirchBark);
+                    b.Box(new Vector3(0.02f, 1.1f, 0.12f), new Vector3(0.16f, 0.07f, 0.1f), Bark);
+                    b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
+                    b.Sway = 0.5f;
+                    b.SwayFrom = 1f;
+                    b.Ball(new Vector3(0, 4.3f, 0), new Vector3(1.35f, 1.7f, 1.35f), c, 7, 4, 0.16f, (int)p.Rotation);
+                    b.Ball(new Vector3(0.7f, 3.4f, 0.3f), new Vector3(0.85f, 0.8f, 0.85f), Vary(c, 0f, 0.2f), 6, 3, 0.16f, 3);
+                    break;
+                }
+                case PropKind.DeadTree:
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.24f, 0.05f, 4.2f, 5, new Color(0.30f, 0.27f, 0.26f));
+                    break;
+                case PropKind.Bush:
+                    b.Sway = 0.12f;
+                    b.SwayFrom = 0.3f;
+                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), 6, 3, 0.2f, (int)p.Rotation);
+                    break;
+                case PropKind.Rock:
+                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 6, 4, 0.2f, (int)p.Rotation);
+                    break;
+            }
+            b.Sway = 0f;
+            b.SwayFrom = 0f;
+            b.Transform = Matrix4x4.identity;
+        }
+
+        // ------------------------------------------------------------------
+        // Постройки
+        // ------------------------------------------------------------------
+
+        public static void AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
+        {
+            var root = new GameObject(s.Kind.ToString()).transform;
+            root.SetParent(parent, false);
+            float ground = map.GroundHeight(s.Position.X, s.Position.Z);
+            root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
+            root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
+            root.localScale = Vector3.one * s.Scale;
+            var b = new LowPolyBuilder();
+            var cloth = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            switch (s.Kind)
+            {
+                case StructureKind.Yurt:
+                    b.Cone(new Vector3(0, -0.4f, 0), 3.1f, 3.1f, 2.3f, 14, Felt);
+                    b.Cone(new Vector3(0, 1.25f, 0), 3.17f, 3.17f, 0.32f, 14, Red);
+                    b.Cone(new Vector3(0, 1.9f, 0), 3.4f, 0.75f, 1.35f, 14, Vary(Felt, 0f, 0.14f));
+                    b.Cone(new Vector3(0, 3.2f, 0), 0.8f, 0.6f, 0.25f, 10, Wood);
+                    b.Box(new Vector3(0, 0.75f, 3.05f), new Vector3(1.4f, 1.75f, 0.25f), Wood);
+                    b.Box(new Vector3(0, 0.72f, 3.16f), new Vector3(1.05f, 1.45f, 0.14f), Blue);
+                    b.Box(new Vector3(0, 0.72f, 3.24f), new Vector3(0.1f, 1.45f, 0.04f), new Color(0.85f, 0.65f, 0.25f));
+                    break;
+                case StructureKind.Campfire:
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / 7f;
+                        b.Ball(new Vector3(Mathf.Cos(a) * 0.85f, 0.08f, Mathf.Sin(a) * 0.85f), new Vector3(0.24f, 0.2f, 0.24f), Stone, 5, 3, 0.15f, i);
+                    }
+                    for (int i = 0; i < 3; i++)
+                    {
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, i * 60f, 0f));
+                        b.Box(new Vector3(0, 0.14f, 0), new Vector3(1.2f, 0.16f, 0.16f), Bark);
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    glow.Cone(new Vector3(0, 0.15f, 0), 0.42f, 0f, 1.25f, 5, new Color(1f, 0.48f, 0.12f));
+                    glow.Cone(new Vector3(0.12f, 0.15f, 0.1f), 0.24f, 0f, 0.8f, 5, new Color(1f, 0.82f, 0.35f));
+                    break;
+                case StructureKind.Banner:
+                    b.Cone(new Vector3(0, -0.3f, 0), 0.09f, 0.06f, 5.4f, 5, Wood);
+                    b.Ball(new Vector3(0, 5.2f, 0), new Vector3(0.16f, 0.2f, 0.16f), new Color(0.85f, 0.65f, 0.25f), 5, 3);
+                    cloth.Sway = 1.2f;
+                    cloth.SwayFrom = -10f;
+                    cloth.Triangle(new Vector3(0.05f, 4.9f, 0), new Vector3(0.05f, 3.2f, 0), new Vector3(1.9f, 4.3f, 0), Blue);
+                    cloth.Triangle(new Vector3(0.05f, 3.1f, 0), new Vector3(0.05f, 2.4f, 0), new Vector3(1.0f, 2.8f, 0), Felt);
+                    break;
+                case StructureKind.StandingStone:
+                    b.Transform = Matrix4x4.Rotate(Quaternion.Euler(4f, 0f, -5f));
+                    b.Cone(new Vector3(0, -0.5f, 0), 0.75f, 0.42f, 3.6f, 5, Vary(Stone, Mathf.Repeat(s.Rotation * 0.07f, 1f), 0.25f));
+                    b.Cone(new Vector3(0, 1.6f, 0), 0.62f, 0.6f, 0.13f, 5, Blue);
+                    b.Transform = Matrix4x4.identity;
+                    glow.Box(new Vector3(0, 1.1f, 0.60f), new Vector3(0.1f, 0.7f, 0.08f), new Color(0.45f, 0.85f, 0.95f));
+                    break;
+                case StructureKind.Mound:
+                    b.Ball(new Vector3(0, -0.6f, 0), new Vector3(6.4f, 3.6f, 6.4f), new Color(0.42f, 0.40f, 0.24f), 12, 6, 0.05f, 4);
+                    b.Box(new Vector3(-4.9f, 0.9f, -2.6f), new Vector3(0.5f, 2f, 0.5f), Stone);
+                    b.Box(new Vector3(-3.7f, 0.9f, -4.1f), new Vector3(0.5f, 2f, 0.5f), Stone);
+                    b.Transform = Matrix4x4.TRS(new Vector3(-4.3f, 2f, -3.35f), Quaternion.Euler(0f, 51f, 0f), Vector3.one);
+                    b.Box(Vector3.zero, new Vector3(2.7f, 0.4f, 0.7f), Vary(Stone, 0f, 0.3f));
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.Pier:
+                {
+                    // Настил на своей высоте над водой, от берега в озеро
+                    root.localPosition = new Vector3(s.Position.X, 0f, s.Position.Z);
+                    for (int i = 0; i < 12; i++)
+                        b.Box(new Vector3(0, 0.62f, -2.4f + i * 0.95f), new Vector3(2.1f, 0.12f, 0.85f), Vary(Wood, Mathf.Repeat(i * 0.37f, 1f), 0.35f));
+                    for (int i = 0; i < 4; i++)
+                    {
+                        b.Cone(new Vector3(-0.95f, -2.5f, -1.5f + i * 3f), 0.12f, 0.1f, 3.5f, 5, Bark);
+                        b.Cone(new Vector3(0.95f, -2.5f, -1.5f + i * 3f), 0.12f, 0.1f, 3.5f, 5, Bark);
+                    }
+                    break;
+                }
+                case StructureKind.Boat:
+                    root.localPosition = new Vector3(s.Position.X, Mathf.Max(0.02f, ground), s.Position.Z);
+                    b.Box(new Vector3(0, 0.12f, 0), new Vector3(0.9f, 0.12f, 3f), Wood);
+                    b.Transform = Matrix4x4.TRS(new Vector3(0.55f, 0.35f, 0), Quaternion.Euler(0, 0, -20f), Vector3.one);
+                    b.Box(Vector3.zero, new Vector3(0.1f, 0.55f, 3.1f), Vary(Wood, 1f, 0.3f));
+                    b.Transform = Matrix4x4.TRS(new Vector3(-0.55f, 0.35f, 0), Quaternion.Euler(0, 0, 20f), Vector3.one);
+                    b.Box(Vector3.zero, new Vector3(0.1f, 0.55f, 3.1f), Vary(Wood, 1f, 0.3f));
+                    b.Transform = Matrix4x4.TRS(new Vector3(0, 0.38f, 1.65f), Quaternion.Euler(-25f, 45f, 0), Vector3.one);
+                    b.Box(Vector3.zero, new Vector3(0.75f, 0.55f, 0.75f), Vary(Wood, 0f, 0.3f));
+                    b.Transform = Matrix4x4.identity;
+                    b.Box(new Vector3(0, 0.42f, -0.4f), new Vector3(1.1f, 0.07f, 0.35f), Bark);
+                    break;
+                case StructureKind.Cart:
+                    b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, 14f));
+                    b.Box(new Vector3(0, 0.75f, 0), new Vector3(1.6f, 0.15f, 2.6f), new Color(0.25f, 0.20f, 0.17f));
+                    b.Box(new Vector3(0.8f, 1.05f, 0), new Vector3(0.1f, 0.5f, 2.6f), new Color(0.22f, 0.18f, 0.16f));
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(side * 0.95f, 0.55f, side * 0.3f), Quaternion.Euler(0, 0, 90f + side * 8f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.65f, 0.65f, 0.14f, 9, Bark);
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.Monolith:
+                    b.Cone(new Vector3(0, -1f, 0), 2.3f, 1.1f, 15f, 5, new Color(0.22f, 0.21f, 0.26f));
+                    b.Ball(new Vector3(3.4f, 0.2f, 1.5f), new Vector3(1.8f, 1.3f, 1.5f), Stone, 6, 4, 0.2f, 2);
+                    b.Ball(new Vector3(-3.6f, 0.1f, -1f), new Vector3(1.4f, 1.1f, 1.6f), Stone, 6, 4, 0.2f, 5);
+                    glow.Cone(new Vector3(0, 11f, 0), 1.46f, 1.42f, 0.35f, 5, new Color(0.55f, 0.80f, 1f));
+                    glow.Cone(new Vector3(0, 8.4f, 0), 1.68f, 1.64f, 0.22f, 5, new Color(0.40f, 0.62f, 0.95f));
+                    break;
+            }
+            b.ToObject("Модель", root, mats.Lit);
+            if (cloth.VertexCount > 0) cloth.ToObject("Ткань", root, mats.Foliage);
+            if (glow.VertexCount > 0)
+            {
+                GameObject g = glow.ToObject("Свет", root, mats.Glow, false);
+                if (s.Kind == StructureKind.Campfire) g.AddComponent<FlameFlicker>();
+            }
+        }
+
+        public static void AddBridge(WorldMap map, Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            const int planks = 22;
+            float half = WorldMap.BridgeHalfLength;
+            WorldPoint c = map.Def.Bridge;
+            for (int i = 0; i < planks; i++)
+            {
+                float u = (i + 0.5f) / planks;
+                float x = c.X - half + u * half * 2f;
+                b.Box(new Vector3(x, map.BridgeHeight(u) - 0.08f, c.Z), new Vector3(half * 2f / planks * 0.93f, 0.16f, 4.4f), Vary(Wood, Mathf.Repeat(i * 0.37f, 1f), 0.3f));
+                if (i % 4 != 1) continue;
+                for (int side = -1; side <= 1; side += 2)
+                    b.Cone(new Vector3(x, map.BridgeHeight(u) - 3f, c.Z + side * 2.2f), 0.13f, 0.11f, 4f, 5, Bark);
+            }
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = 0; i < 10; i++)
+                {
+                    float u = (i + 0.5f) / 10f, x = c.X - half + u * half * 2f;
+                    float slope = (map.BridgeHeight(u + 0.05f) - map.BridgeHeight(u - 0.05f)) / (half * 0.2f);
+                    b.Transform = Matrix4x4.TRS(new Vector3(x, map.BridgeHeight(u) + 0.9f, c.Z + side * 2.2f), Quaternion.Euler(0, 0, Mathf.Atan(slope) * Mathf.Rad2Deg), Vector3.one);
+                    b.Box(Vector3.zero, new Vector3(half * 0.2f + 0.08f, 0.12f, 0.12f), Wood);
+                }
+            b.Transform = Matrix4x4.identity;
+            b.ToObject("Мост", parent, mats.Lit);
+        }
+
+        public static Transform Loot(LootDef l, Transform parent, WorldMaterials mats)
+        {
+            var root = new GameObject("Находка " + l.Id).transform;
+            root.SetParent(parent, false);
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            if (l.Kind == LootKind.Gold)
+            {
+                b.Box(new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.6f, 0.75f), Wood);
+                b.Box(new Vector3(0, 0.72f, 0), new Vector3(1.16f, 0.2f, 0.8f), Vary(Wood, 0f, 0.4f));
+                glow.Box(new Vector3(0, 0.58f, 0.41f), new Vector3(0.22f, 0.26f, 0.06f), new Color(1f, 0.80f, 0.30f));
+            }
+            else
+            {
+                b.Ball(new Vector3(0, 0.38f, 0), new Vector3(0.45f, 0.5f, 0.45f), new Color(0.70f, 0.58f, 0.38f), 7, 4, 0.08f, 2);
+                b.Ball(new Vector3(0.55f, 0.28f, 0.2f), new Vector3(0.35f, 0.36f, 0.35f), new Color(0.62f, 0.50f, 0.32f), 7, 4, 0.08f, 5);
+                b.Cone(new Vector3(0, 0.78f, 0), 0.12f, 0.2f, 0.2f, 6, Red);
+            }
+            // Огонёк над находкой, чтобы её было видно издалека
+            glow.Ball(new Vector3(0, 2.1f, 0), new Vector3(0.14f, 0.24f, 0.14f), new Color(1f, 0.86f, 0.45f), 4, 2);
+            b.ToObject("Модель", root, mats.Lit);
+            glow.ToObject("Свет", root, mats.Glow, false);
+            return root;
+        }
+
+        // ------------------------------------------------------------------
+        // Фигуры
+        // ------------------------------------------------------------------
+
+        private static Transform Part(string name, Transform parent, Vector3 pivot, LowPolyBuilder b, Material m)
+        {
+            Transform t = b.ToObject(name, parent, m).transform;
+            t.localPosition = pivot;
+            return t;
+        }
+
+        /// <summary>Герой верхом. Смотрит вдоль +Z.</summary>
+        public static RiderFigure Rider(Transform parent, WorldMaterials mats)
+        {
+            var root = new GameObject("Герой").transform;
+            root.SetParent(parent, false);
+            var fig = root.gameObject.AddComponent<RiderFigure>();
+            var coat = new Color(0.52f, 0.33f, 0.20f);
+            var mane = new Color(0.16f, 0.12f, 0.10f);
+            var body = new GameObject("Корпус").transform;
+            body.SetParent(root, false);
+            fig.Body = body;
+
+            var b = new LowPolyBuilder();
+            b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.46f, 0.95f), coat, 8, 6);
+            b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.40f, 0.44f, 0.45f), coat, 7, 4);
+            b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.62f, 0.14f, 0.8f), Red);
+            b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.90f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
+            // Всадник
+            b.Cone(new Vector3(0, 1.75f, -0.05f), 0.36f, 0.27f, 0.8f, 7, Blue);
+            b.Cone(new Vector3(0, 1.98f, -0.05f), 0.36f, 0.34f, 0.12f, 7, new Color(0.85f, 0.65f, 0.25f));
+            b.Ball(new Vector3(0, 2.55f, -0.05f), new Vector3(0.36f, 0.16f, 0.26f), Vary(Blue, 0f, 0.3f), 7, 3);
+            b.Ball(new Vector3(0, 2.86f, -0.02f), new Vector3(0.18f, 0.22f, 0.19f), Skin, 7, 4);
+            b.Cone(new Vector3(0, 2.93f, -0.03f), 0.27f, 0.25f, 0.14f, 8, new Color(0.45f, 0.30f, 0.18f));
+            b.Cone(new Vector3(0, 3.06f, -0.03f), 0.21f, 0.04f, 0.3f, 7, Red);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.43f, 1.45f, 0.08f), Quaternion.Euler(-18f, 0, side * 8f), Vector3.one);
+                b.Box(Vector3.zero, new Vector3(0.18f, 0.75f, 0.24f), new Color(0.25f, 0.22f, 0.24f));
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.36f, 2.28f, 0.17f), Quaternion.Euler(-55f, side * -14f, 0), Vector3.one);
+                b.Box(Vector3.zero, new Vector3(0.15f, 0.62f, 0.16f), Vary(Blue, 0f, 0.2f));
+            }
+            // Копьё с бунчуком
+            b.Transform = Matrix4x4.TRS(new Vector3(0.52f, 1.2f, 0.25f), Quaternion.Euler(-8f, 0, -4f), Vector3.one);
+            b.Cone(Vector3.zero, 0.035f, 0.03f, 3f, 5, Wood);
+            b.Cone(new Vector3(0, 3f, 0), 0.08f, 0f, 0.4f, 4, new Color(0.80f, 0.82f, 0.86f));
+            b.Cone(new Vector3(0, 2.62f, 0), 0.13f, 0.05f, 0.35f, 6, Red);
+            b.Transform = Matrix4x4.identity;
+            Part("Всадник", body, Vector3.zero, b, mats.Lit);
+
+            // Плащ
+            var cloak = new LowPolyBuilder();
+            var top = new Vector3(0, 0, 0);
+            cloak.Triangle(top + new Vector3(-0.28f, 0, 0), top + new Vector3(0.28f, 0, 0), new Vector3(0.48f, -0.95f, -0.45f), Red);
+            cloak.Triangle(top + new Vector3(-0.28f, 0, 0), new Vector3(0.48f, -0.95f, -0.45f), new Vector3(-0.48f, -0.95f, -0.45f), Vary(Red, 0f, 0.2f));
+            fig.Cloak = Part("Плащ", body, new Vector3(0, 2.55f, -0.24f), cloak, mats.Foliage);
+
+            // Шея и голова коня
+            var head = new LowPolyBuilder();
+            head.Transform = Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(38f, 0, 0), Vector3.one);
+            head.Cone(new Vector3(0, -0.15f, 0), 0.31f, 0.19f, 1.05f, 7, coat);
+            head.Box(new Vector3(0, 0.45f, -0.22f), new Vector3(0.09f, 1.0f, 0.2f), mane);
+            head.Transform = Matrix4x4.TRS(new Vector3(0, 0.72f, 0.72f), Quaternion.Euler(112f, 0, 0), Vector3.one);
+            head.Cone(new Vector3(0, -0.22f, 0), 0.21f, 0.12f, 0.75f, 6, coat);
+            head.Transform = Matrix4x4.identity;
+            head.Cone(new Vector3(-0.1f, 0.84f, 0.55f), 0.06f, 0f, 0.24f, 4, coat);
+            head.Cone(new Vector3(0.1f, 0.84f, 0.55f), 0.06f, 0f, 0.24f, 4, coat);
+            fig.Head = Part("Голова", body, new Vector3(0, 1.52f, 0.72f), head, mats.Lit);
+
+            var tail = new LowPolyBuilder();
+            tail.Transform = Matrix4x4.Rotate(Quaternion.Euler(200f, 0, 0));
+            tail.Cone(Vector3.zero, 0.08f, 0.14f, 0.55f, 5, mane);
+            tail.Cone(new Vector3(0, 0.55f, 0), 0.14f, 0.02f, 0.5f, 5, mane);
+            fig.Tail = Part("Хвост", body, new Vector3(0, 1.55f, -1.0f), tail, mats.Lit);
+
+            for (int i = 0; i < 4; i++)
+            {
+                var leg = new LowPolyBuilder();
+                leg.Cone(new Vector3(0, -0.62f, 0), 0.09f, 0.16f, 0.72f, 5, coat);
+                leg.Cone(new Vector3(0, -1.12f, 0), 0.07f, 0.09f, 0.54f, 5, Vary(coat, 0f, 0.4f));
+                leg.Cone(new Vector3(0, -1.2f, 0.02f), 0.11f, 0.08f, 0.13f, 5, mane);
+                fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.24f : 0.24f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
+            }
+            return fig;
+        }
+
+        /// <summary>Человек на ногах (рыбак).</summary>
+        public static Transform Person(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            b.Cone(Vector3.zero, 0.42f, 0.26f, 1.25f, 7, new Color(0.42f, 0.44f, 0.36f));
+            b.Cone(new Vector3(0, 0.62f, 0), 0.38f, 0.37f, 0.1f, 7, Red);
+            b.Ball(new Vector3(0, 1.25f, 0), new Vector3(0.36f, 0.16f, 0.25f), new Color(0.38f, 0.40f, 0.33f), 7, 3);
+            b.Ball(new Vector3(0, 1.56f, 0.02f), new Vector3(0.18f, 0.22f, 0.19f), Skin, 7, 4);
+            b.Cone(new Vector3(0, 1.32f, 0.14f), 0.02f, 0.11f, 0.2f, 5, new Color(0.85f, 0.85f, 0.83f));
+            b.Cone(new Vector3(0, 1.64f, 0), 0.45f, 0.06f, 0.28f, 8, new Color(0.74f, 0.62f, 0.38f));
+            b.Transform = Matrix4x4.TRS(new Vector3(0.42f, 0.7f, 0.2f), Quaternion.Euler(35f, 0, 0), Vector3.one);
+            b.Cone(Vector3.zero, 0.03f, 0.015f, 3.2f, 4, Wood);
+            b.Transform = Matrix4x4.identity;
+            return b.ToObject("Рыбак", parent, mats.Lit).transform;
+        }
+
+        /// <summary>Мракун: сгорбленный, когтистый, с горящими глазами.</summary>
+        public static Transform Darkling(Transform parent, WorldMaterials mats, float rnd)
+        {
+            var root = new GameObject("Мракун").transform;
+            root.SetParent(parent, false);
+            Color hide = Vary(new Color(0.17f, 0.15f, 0.21f), rnd, 0.5f);
+            var b = new LowPolyBuilder();
+            b.Transform = Matrix4x4.TRS(new Vector3(0, 0.55f, -0.1f), Quaternion.Euler(28f, 0, 0), Vector3.one);
+            b.Cone(new Vector3(0, -0.2f, 0), 0.34f, 0.48f, 0.95f, 6, hide);
+            b.Transform = Matrix4x4.identity;
+            b.Ball(new Vector3(0, 1.38f, 0.3f), new Vector3(0.56f, 0.33f, 0.4f), hide, 7, 4, 0.1f, 3);
+            b.Ball(new Vector3(0, 1.45f, 0.72f), new Vector3(0.24f, 0.23f, 0.28f), Vary(hide, 1f, 0.4f), 6, 4);
+            for (int i = 0; i < 4; i++)
+                b.Cone(new Vector3(0, 1.62f - i * 0.17f, 0.12f - i * 0.16f), 0.1f, 0f, 0.34f, 4, new Color(0.42f, 0.36f, 0.40f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Cone(new Vector3(side * 0.13f, 1.6f, 0.66f), 0.06f, 0f, 0.36f, 4, new Color(0.42f, 0.36f, 0.40f));
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.56f, 1.3f, 0.35f), Quaternion.Euler(162f, 0, side * 10f), Vector3.one);
+                b.Cone(Vector3.zero, 0.13f, 0.09f, 0.95f, 5, hide);
+                b.Cone(new Vector3(0, 0.93f, 0), 0.12f, 0f, 0.32f, 4, new Color(0.62f, 0.56f, 0.50f));
+                b.Transform = Matrix4x4.identity;
+                b.Cone(new Vector3(side * 0.2f, 0, -0.05f), 0.11f, 0.15f, 0.6f, 5, hide);
+            }
+            b.ToObject("Модель", root, mats.Lit);
+            var glow = new LowPolyBuilder();
+            glow.Ball(new Vector3(-0.1f, 1.5f, 0.97f), new Vector3(0.05f, 0.04f, 0.04f), new Color(1f, 0.45f, 0.15f), 4, 2);
+            glow.Ball(new Vector3(0.1f, 1.5f, 0.97f), new Vector3(0.05f, 0.04f, 0.04f), new Color(1f, 0.45f, 0.15f), 4, 2);
+            glow.ToObject("Глаза", root, mats.Glow, false);
+            return root;
+        }
+
+        /// <summary>Блазень: высокий, бледный, плывёт над землёй.</summary>
+        public static Transform Haunt(Transform parent, WorldMaterials mats, float rnd)
+        {
+            var root = new GameObject("Блазень").transform;
+            root.SetParent(parent, false);
+            Color veil = Vary(new Color(0.56f, 0.63f, 0.70f), rnd, 0.3f);
+            var b = new LowPolyBuilder();
+            b.Cone(new Vector3(0, 0.5f, 0), 0.12f, 0.42f, 0.7f, 6, Vary(veil, 0f, 0.4f));
+            b.Cone(new Vector3(0, 1.2f, 0), 0.42f, 0.3f, 0.8f, 6, veil);
+            b.Cone(new Vector3(0, 1.95f, -0.03f), 0.31f, 0.05f, 0.6f, 6, Vary(veil, 1f, 0.2f));
+            b.Ball(new Vector3(0, 2.1f, 0.13f), new Vector3(0.17f, 0.21f, 0.16f), new Color(0.07f, 0.08f, 0.12f), 6, 4);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.35f, 1.85f, 0.05f), Quaternion.Euler(125f, side * 15f, 0), Vector3.one);
+                b.Cone(Vector3.zero, 0.09f, 0.17f, 0.8f, 5, veil);
+            }
+            b.Transform = Matrix4x4.identity;
+            b.ToObject("Модель", root, mats.Lit);
+            var glow = new LowPolyBuilder();
+            glow.Ball(new Vector3(-0.07f, 2.13f, 0.28f), new Vector3(0.035f, 0.05f, 0.03f), new Color(0.55f, 0.95f, 1f), 4, 2);
+            glow.Ball(new Vector3(0.07f, 2.13f, 0.28f), new Vector3(0.035f, 0.05f, 0.03f), new Color(0.55f, 0.95f, 1f), 4, 2);
+            glow.ToObject("Глаза", root, mats.Glow, false);
+            return root;
+        }
+    }
+
+    /// <summary>Дрожание пламени.</summary>
+    public class FlameFlicker : MonoBehaviour
+    {
+        private void Update()
+        {
+            float t = Time.time * 9f + transform.position.x * 3f;
+            float s = 1f + 0.14f * Mathf.Sin(t) + 0.09f * Mathf.Sin(t * 2.3f);
+            transform.localScale = new Vector3(1f, s, 1f);
+            transform.localRotation = Quaternion.Euler(0f, t * 6f, 0f);
+        }
+    }
+}

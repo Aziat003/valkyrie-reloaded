@@ -13,7 +13,7 @@ namespace Valkyrie.Game.Screens
             GameSession s = root.Session;
             bool win = s != null && s.IsVictory;
             float cx = Ui.Width / 2;
-            GUI.Label(new Rect(cx - 600, 160, 1200, 70), win ? "Туман над " + Names.Lake + " рассеялся" : "Армия пала", Ui.Title);
+            GUI.Label(new Rect(cx - 600, 160, 1200, 70), win ? "Туман над озером " + Names.Lake + " рассеялся" : "Армия пала", Ui.Title);
             if (s != null)
             {
                 GameState st = s.State;

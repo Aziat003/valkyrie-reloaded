@@ -24,7 +24,7 @@ namespace Valkyrie.Game.Screens
 
             // Озеро — просто пятно для ориентира
             Ui.Fill(new Rect(mapRect.x + mapRect.width * 0.02f, mapRect.y + mapRect.height * 0.78f, mapRect.width * 0.3f, mapRect.height * 0.18f), new Color(0.15f, 0.25f, 0.4f, 0.8f));
-            GUI.Label(new Rect(mapRect.x + mapRect.width * 0.04f, mapRect.y + mapRect.height * 0.84f, 300, 30), Ui.Colored(Names.Lake, new Color(0.6f, 0.75f, 0.95f)), Ui.Body);
+            GUI.Label(new Rect(mapRect.x + mapRect.width * 0.04f, mapRect.y + mapRect.height * 0.84f, 300, 30), Ui.Colored("Озеро " + Names.Lake, new Color(0.6f, 0.75f, 0.95f)), Ui.Body);
 
             // Дороги
             foreach (MapEdgeDef e in s.Content.Edges)
@@ -110,7 +110,7 @@ namespace Valkyrie.Game.Screens
                     if (Ui.Btn(new Rect(bx, by, 300, 48), "В бой: " + enc.Name, s.CanFight, Ui.BigButton)) root.StartBattle(enc.Id);
                     by += 56;
                 }
-                if (n.Type == NodeType.Settlement && Ui.Btn(new Rect(bx, by, 300, 44), "Войти в стойбище")) root.GoToMapOrPlace();
+                if (root.World.HeroIsHere && Ui.Btn(new Rect(bx, by, 300, 44), "Вернуться к озеру")) root.OpenMap();
                 if (n.Type == NodeType.SpiritPlace && Ui.Btn(new Rect(bx, by, 300, 44), "Подойти к месту силы")) root.GoToMapOrPlace();
             }
             else
