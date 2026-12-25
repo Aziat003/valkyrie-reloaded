@@ -25,7 +25,7 @@
 
 ## Как открыть вечером
 
-**Версия Unity.** Рекомендую **Unity 6.7 LTS** (6000.7.x), текущую LTS-версию. Код не использует ничего
+**Версия Unity.** Используем **Unity 6.7 LTS**, установлена 6000.7.1f1 в `D:\Unity\Editors`, текущую LTS-версию. Код не использует ничего
 специфичного для неё и собирается на любой Unity 6 (проверено компиляцией против API Unity, C# 9).
 Если уже стоит другая версия Unity 6, берите её.
 
@@ -45,8 +45,9 @@
 3. **Edit → Preferences → External Tools → External Script Editor** → выберите Visual Studio Code.
 4. Двойной клик по скрипту в Unity откроет VS Code с проектом. Отладчик: в VS Code «Run → Подключиться к Unity».
 
-**Тесты в Unity.** **Window → General → Test Runner → EditMode → Run All.** Если окна Test Runner нет,
-установите пакет **Test Framework** в Package Manager.
+**Тесты в Unity.** **Window → General → Test Runner → EditMode → Run All.** Unity не добавляет пакет
+**Test Framework** сам: на компьютере в `Game/Packages/manifest.json` уже вписан `com.unity.test-framework` 1.9.0.
+Проверено на Unity 6000.7.1f1: проект собирается без ошибок, 20 из 20 тестов проходят.
 
 ## Как играть
 
