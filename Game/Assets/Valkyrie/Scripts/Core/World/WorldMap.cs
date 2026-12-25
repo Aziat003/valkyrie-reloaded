@@ -476,15 +476,17 @@ namespace Valkyrie.Core.World
                     float h = GroundHeight(x, z);
                     if (inland < 7f || h < 0.35f || h > 30f || RoadDistance(x, z) < 4f || RiverDistance(x, z) < 6f) continue;
                     if (NearSomething(x, z)) continue;
+                    float slope = Slope(x, z);
+                    if (slope > 1.1f) continue; // на обрыве деревья и камни висели бы в воздухе
 
                     float forest = Forest(x, z);
                     var p = new Prop { Position = new WorldPoint(x, z), Scale = scale, Rotation = rot };
-                    if (roll < 0.03f + 0.62f * forest && Slope(x, z) < 1.1f)
+                    if (roll < 0.03f + 0.62f * forest)
                     {
                         p.Kind = kindRoll < 0.66f ? PropKind.Larch : kindRoll < 0.93f ? PropKind.Birch : PropKind.DeadTree;
                         p.BlockRadius = 0.35f * scale;
                     }
-                    else if (roll > 0.965f)
+                    else if (roll > 0.965f && slope < 0.8f)
                     {
                         p.Kind = PropKind.Rock;
                         p.BlockRadius = 0.9f * scale;
