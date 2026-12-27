@@ -332,7 +332,7 @@ namespace Valkyrie.Game.World
             var sand = new Color(0.78f, 0.69f, 0.50f);
             // В пади сыро и тенисто: трава зеленее, чем у озера
             bool damp = map.Def.Valleys.Count > 0;
-            var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.62f, 0.55f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
+            var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.52f, 0.47f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
             var forest = new Color(0.34f, 0.37f, 0.20f);
             var rock = new Color(0.50f, 0.47f, 0.45f);
             var dirt = new Color(0.60f, 0.48f, 0.33f);
@@ -344,7 +344,7 @@ namespace Valkyrie.Game.World
                 // В ущелье голая каменная осыпь, в открытой низине трава остаётся травой
                 c = map.Def.Valleys.Count > 0 ? Color.Lerp(c, new Color(0.33f, 0.31f, 0.31f), 0.8f) : Color.Lerp(c, new Color(0.27f, 0.30f, 0.28f), 0.6f);
                 rock = new Color(0.27f, 0.27f, 0.31f);
-                dirt = new Color(0.42f, 0.37f, 0.32f);
+                dirt = new Color(0.54f, 0.46f, 0.37f); // тропа заметна и в тени скал
             }
             float burnt = map.Burnt(x, z);
             if (burnt > 0f)
@@ -523,13 +523,13 @@ namespace Valkyrie.Game.World
                         if (map.Def.Camp != null && map.Def.Camp.Position.DistanceTo(new WorldPoint(x, z)) < 13f) continue;
                     }
                     Color foot = GroundColor(map, x, z) * 0.92f;
-                    Color top = reeds ? new Color(0.72f, 0.66f, 0.38f) : Color.Lerp(foot * 1.25f, new Color(0.80f, 0.70f, 0.38f), 0.45f);
-                    float height = reeds ? 1.5f + size : size;
+                    Color top = reeds ? new Color(0.72f, 0.66f, 0.38f) : Color.Lerp(foot * 1.25f, new Color(0.64f, 0.57f, 0.36f), 0.4f);
+                    float height = reeds ? 1.5f + size : size * 0.72f;
                     LowPolyBuilder b = Chunk(chunks, x, z);
-                    for (int i = 0; i < 3; i++)
+                    for (int i = 0; i < 5; i++)
                     {
-                        float a = turn + i * 1.05f;
-                        var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (reeds ? 0.06f : 0.09f);
+                        float a = turn + i * 1.26f;
+                        var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (reeds ? 0.045f : 0.035f);
                         var at = new Vector3(x + Mathf.Cos(a * 2.3f) * 0.22f, h - 0.05f, z + Mathf.Sin(a * 2.3f) * 0.22f);
                         var lean = new Vector3(Mathf.Cos(a * 3.1f), 0f, Mathf.Sin(a * 3.1f)) * 0.18f;
                         b.Blade(at - side, at + side, at + lean + Vector3.up * height, foot, top, 0.8f);
@@ -614,6 +614,7 @@ namespace Valkyrie.Game.World
                     float shade = Mathf.Clamp((map.GroundHeight(wx - 2f, wz - 2f) - h) * -0.12f, -0.25f, 0.25f);
                     if (h > 0f) c *= 1f - shade;
                     if (map.OnBridge(wx, wz)) c = new Color(0.45f, 0.32f, 0.2f);
+                    c = Color.Lerp(c, new Color(c.grayscale, c.grayscale, c.grayscale), 0.4f) * 0.72f; // в тон приглушённому миру
                     c.a = 1f;
                     pixels[y * n + x] = c;
                 }

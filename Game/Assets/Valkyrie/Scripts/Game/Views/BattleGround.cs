@@ -154,11 +154,11 @@ namespace Valkyrie.Game.Views
         {
             var b = new LowPolyBuilder();
             bool burnt = _land != null && _land.Burnt;
-            for (int i = 0; i < 170; i++)
+            for (int i = 0; i < 420; i++)
             {
                 float x = Mathf.Lerp(_min.x - 12f, _max.x + 12f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 6f, _max.y + 12f, Frac(i * 0.569840f));
                 float away = Outside(x, z);
-                if (away < 0.9f) continue;
+                if (away < 0.9f || Mathf.PerlinNoise(x * 0.17f + 31f, z * 0.17f + 8f) < 0.56f) continue; // купами, а не россыпью
                 float pick = Frac(i * 0.381966f), size = 0.7f + 0.6f * Frac(i * 0.271f);
                 var foot = new Vector3(x, Height(x, z) - 0.05f, z);
                 if (pick < 0.35f)
@@ -176,12 +176,13 @@ namespace Valkyrie.Game.Views
             if (b.VertexCount > 0) b.ToObject("Кромка", parent, mats.Lit);
         }
 
-        private static void Spruce(LowPolyBuilder b, Vector3 foot, float tall, float dark, float turn)
+        private void Spruce(LowPolyBuilder b, Vector3 foot, float tall, float dark, float turn)
         {
             for (int tier = 0; tier < 4; tier++)
             {
                 float w = (0.40f - tier * 0.085f) * (0.7f + tall * 0.3f);
-                b.Cone(foot + Vector3.up * tall * (0.10f + tier * 0.22f), w, w * 0.2f, tall * 0.34f, 9, new Color(0.10f, 0.16f, 0.12f) * (dark + tier * 0.12f), turn + tier);
+                Color needles = _land != null && _land.Burnt ? new Color(0.13f, 0.11f, 0.10f) : new Color(0.10f, 0.16f, 0.12f); // на гари хвоя обуглена
+                b.Cone(foot + Vector3.up * tall * (0.10f + tier * 0.22f), w, w * 0.2f, tall * 0.34f, 9, needles * (dark + tier * 0.12f), turn + tier);
             }
         }
 
@@ -228,7 +229,7 @@ namespace Valkyrie.Game.Views
         private static Texture2D Detail()
         {
             if (_detail != null) return _detail;
-            _detail = new Texture2D(DetailSize, DetailSize, TextureFormat.RGBA32, true, true) { name = "Battle ground detail", wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            _detail = new Texture2D(DetailSize, DetailSize, TextureFormat.RGBA32, true, true) { name = "Battle ground detail", wrapMode = TextureWrapMode.Repeat, anisoLevel = 9 };
             var pixels = new Color32[DetailSize * DetailSize];
             for (int y = 0; y < DetailSize; y++)
                 for (int x = 0; x < DetailSize; x++)

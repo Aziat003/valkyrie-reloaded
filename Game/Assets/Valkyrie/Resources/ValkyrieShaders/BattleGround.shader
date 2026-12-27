@@ -34,10 +34,16 @@ Shader "Valkyrie/BattleGround"
             float2 uv2 = float2(uv.x * 0.83 + uv.y * 0.55, uv.y * 0.83 - uv.x * 0.55) * 0.31;
             fixed4 a = tex2D(_Detail, uv);
             fixed4 b = tex2D(_Detail, uv2);
+            // Мелкий слой только вблизи: издали он дал бы рябь
+            float near = saturate(1.0 - (distance(IN.worldPos, _WorldSpaceCameraPos) - 6.0) / 24.0);
+            fixed4 f = tex2D(_Detail, uv.yx * 3.7);
             float e = 1.0 / 256.0;
             float dx = tex2D(_Detail, uv + float2(e, 0)).a - tex2D(_Detail, uv - float2(e, 0)).a;
             float dz = tex2D(_Detail, uv + float2(0, e)).a - tex2D(_Detail, uv - float2(0, e)).a;
-            o.Albedo = IN.color.rgb * (a.rgb + b.rgb);
+            dx += (tex2D(_Detail, uv.yx * 3.7 + float2(0, e)).a - tex2D(_Detail, uv.yx * 3.7 - float2(0, e)).a) * near;
+            dz += (tex2D(_Detail, uv.yx * 3.7 + float2(e, 0)).a - tex2D(_Detail, uv.yx * 3.7 - float2(e, 0)).a) * near;
+            float grit = lerp(1.0, saturate((f.g - 0.28) * 2.6) * 0.75 + 0.62, near);
+            o.Albedo = IN.color.rgb * (a.rgb + b.rgb) * grit;
             o.Normal = normalize(float3(-dx * _Bump, -dz * _Bump, 1));
             o.Alpha = 1;
         }

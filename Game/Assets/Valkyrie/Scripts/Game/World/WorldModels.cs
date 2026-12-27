@@ -86,13 +86,15 @@ namespace Valkyrie.Game.World
                     Color c = Vary(Color.Lerp(LarchB, LarchA, rnd), Mathf.Repeat(rnd * 7f, 1f), 0.25f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.65f);
                     c = Color.Lerp(c, Snow, 0.75f * snow);
-                    b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 5, Bark);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 7, Bark);
                     b.Sway = 0.35f;
                     b.SwayFrom = 1f;
-                    b.Cone(new Vector3(0, 1.7f, 0), 1.75f, 0.35f, 2.4f, 7, Vary(c, 0f, 0.2f));
-                    b.Cone(new Vector3(0, 3.5f, 0), 1.35f, 0.25f, 2.2f, 7, c, 0.4f);
-                    b.Sway = 0.7f;
-                    b.Cone(new Vector3(0, 5.2f, 0), 0.95f, 0f, 2.7f, 6, Vary(c, 1f, 0.2f), 0.9f);
+                    for (int i = 0; i < 5; i++) // ярусы хвои: нижние темнее, в глубине кроны мало света
+                    {
+                        if (i == 3) b.Sway = 0.7f;
+                        float wide = (1.7f - 0.3f * i) * (0.88f + 0.24f * Mathf.Repeat(rnd * 13f + i * 0.618f, 1f));
+                        b.Cone(new Vector3(0, 1.5f + 1.1f * i, 0), wide, i == 4 ? 0f : wide * 0.18f, i == 4 ? 2.0f : 1.7f, 8, c * (0.68f + 0.09f * i), i * 0.7f);
+                    }
                     break;
                 }
                 case PropKind.Birch:
@@ -100,13 +102,13 @@ namespace Valkyrie.Game.World
                     Color c = Vary(BirchLeaf, rnd, 0.35f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.45f);
                     c = Color.Lerp(c, Snow, 0.6f * snow);
-                    b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 5, BirchBark);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 7, BirchBark);
                     b.Box(new Vector3(0.02f, 1.1f, 0.12f), new Vector3(0.16f, 0.07f, 0.1f), Bark);
                     b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
                     b.Sway = 0.5f;
                     b.SwayFrom = 1f;
-                    b.Ball(new Vector3(0, 4.3f, 0), new Vector3(1.35f, 1.7f, 1.35f), c, 7, 4, 0.16f, (int)p.Rotation);
-                    b.Ball(new Vector3(0.7f, 3.4f, 0.3f), new Vector3(0.85f, 0.8f, 0.85f), Vary(c, 0f, 0.2f), 6, 3, 0.16f, 3);
+                    b.Ball(new Vector3(0, 4.3f, 0), new Vector3(1.35f, 1.7f, 1.35f), c, 9, 6, 0.16f, (int)p.Rotation);
+                    b.Ball(new Vector3(0.7f, 3.4f, 0.3f), new Vector3(0.85f, 0.8f, 0.85f), Vary(c, 0f, 0.3f), 8, 5, 0.16f, 3);
                     break;
                 }
                 case PropKind.DeadTree:
@@ -128,10 +130,10 @@ namespace Valkyrie.Game.World
                 case PropKind.Bush:
                     b.Sway = 0.12f;
                     b.SwayFrom = 0.3f;
-                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Color.Lerp(Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), Snow, 0.7f * snow), 6, 3, 0.2f, (int)p.Rotation);
+                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Color.Lerp(Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), Snow, 0.7f * snow), 8, 5, 0.2f, (int)p.Rotation);
                     break;
                 case PropKind.Rock:
-                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 6, 4, 0.2f, (int)p.Rotation);
+                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 9, 6, 0.14f, (int)p.Rotation);
                     break;
             }
             b.Sway = 0f;

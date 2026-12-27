@@ -402,8 +402,20 @@ namespace Valkyrie.Game.Views
         private Vector2 LabelPoint(BattleUnit u)
         {
             Vector3 at = _stands[u.Id].Root.localPosition;
-            float z = at.z - HexSize * 0.5f;
+            float z = at.z - HexSize * (Crowded(u, at) ? 0.18f : 0.5f);
             return GuiOf(new Vector3(at.x, _ground.Height(at.x, z), z));
+        }
+
+        /// <summary>Ближе к камере вплотную стоит другой отряд: табличка поднимается к своим ногам и не закрывает ему головы.</summary>
+        private bool Crowded(BattleUnit u, Vector3 at)
+        {
+            foreach (BattleUnit other in _battle.Units)
+            {
+                if (other.Id == u.Id || !_shown[other.Id].Alive) continue;
+                Vector3 there = _stands[other.Id].Root.localPosition;
+                if (at.z - there.z > HexSize && at.z - there.z < HexSize * 1.8f && Mathf.Abs(at.x - there.x) < HexSize * 1.1f) return true;
+            }
+            return false;
         }
 
         private static string StatusMark(BattleUnit u)

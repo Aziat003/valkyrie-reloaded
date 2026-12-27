@@ -143,10 +143,10 @@ namespace Valkyrie.Game.Views
             if (u.Def.Id == DefaultContent.SpiritMaster) return 0.62f;
             if (u.Def.Has(UnitTags.Boss)) return 0.8f;
             if (u.Def.Id == DefaultContent.StoneGuard || u.Def.Id == DefaultContent.RootBrute) return 0.75f;
-            if (u.Def.Id == DefaultContent.Drowned) return 1f;
-            if (u.Def.Id == DefaultContent.MistHound) return 1.3f;
-            if (u.Def.Has(UnitTags.Mounted)) return 1f;
-            return u.Def.IsChampion ? 1.5f : 1.3f;
+            if (u.Def.Id == DefaultContent.Drowned) return 0.92f;
+            if (u.Def.Id == DefaultContent.MistHound) return 1.2f;
+            if (u.Def.Has(UnitTags.Mounted)) return 0.92f;
+            return u.Def.IsChampion ? 1.4f : 1.18f;
         }
 
         /// <summary>Сколько фигур стоит за полный отряд.</summary>
