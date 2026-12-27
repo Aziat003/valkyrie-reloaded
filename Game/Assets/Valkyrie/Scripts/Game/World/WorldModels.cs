@@ -180,6 +180,12 @@ namespace Valkyrie.Game.World
                     fire.Cone(new Vector3(0.1f, 0.12f, 0.08f), 0.18f, 0f, 0.42f, 7, new Color(1f, 0.82f, 0.35f));
                     fire.ToObject("Свет", root, mats.Glow, false).AddComponent<FlameFlicker>();
                 }
+                if (s.Kind == StructureKind.StandingStone) // светящаяся борозда на лице камня: половина глубины модели 0,46 м
+                {
+                    var rune = new LowPolyBuilder();
+                    rune.Box(new Vector3(0, 1.1f, 0.46f), new Vector3(0.07f, 0.7f, 0.06f), new Color(0.45f, 0.85f, 0.95f));
+                    rune.ToObject("Свет", root, mats.Glow, false);
+                }
                 return;
             }
             var b = new LowPolyBuilder();
