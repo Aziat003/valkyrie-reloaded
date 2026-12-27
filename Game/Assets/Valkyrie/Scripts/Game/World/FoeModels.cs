@@ -357,7 +357,9 @@ namespace Valkyrie.Game.World
             var b = new LowPolyBuilder();
             var glow = new LowPolyBuilder();
             Color steel = Vary(Steel, rnd, 0.2f);
-            Color cloth = gear == Gear.Medic ? new Color(0.82f, 0.79f, 0.72f) : Cloak;
+            Color cloth = gear == Gear.Medic ? new Color(0.82f, 0.79f, 0.72f)
+                        : gear == Gear.Shield ? new Color(0.20f, 0.22f, 0.28f) : gear == Gear.Warden ? new Color(0.11f, 0.10f, 0.11f) : Cloak;
+            if (gear == Gear.Shield) steel = Vary(new Color(0.40f, 0.44f, 0.52f), rnd, 0.15f); // латники в воронёной стали
             float wide = gear == Gear.Shield ? 1.22f : 1f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -386,8 +388,8 @@ namespace Valkyrie.Game.World
             switch (gear)
             {
                 case Gear.Shield: // щит от земли до подбородка
-                    b.Box(new Vector3(-0.12f, 0.80f, 0.50f), new Vector3(0.86f, 1.40f, 0.09f), Cloak);
-                    b.Box(new Vector3(-0.12f, 0.80f, 0.56f), new Vector3(0.12f, 1.40f, 0.05f), steel);
+                    b.Box(new Vector3(-0.12f, 0.80f, 0.50f), new Vector3(0.86f, 1.40f, 0.09f), new Color(0.24f, 0.27f, 0.34f));
+                    b.Box(new Vector3(-0.12f, 0.80f, 0.56f), new Vector3(0.20f, 1.40f, 0.05f), Cloak);
                     b.Box(new Vector3(-0.12f, 1.48f, 0.53f), new Vector3(0.92f, 0.09f, 0.11f), steel);
                     b.Box(new Vector3(-0.12f, 0.12f, 0.53f), new Vector3(0.92f, 0.09f, 0.11f), steel);
                     b.Ball(new Vector3(-0.12f, 0.86f, 0.58f), new Vector3(0.17f, 0.17f, 0.09f), steel, 7, 4);
@@ -405,7 +407,7 @@ namespace Valkyrie.Game.World
                     Limb(b, new Vector3(0.40f, 0.98f, 0.36f), 40f, 0f, 0.04f, 0.035f, 0.42f, Wood, 5);
                     Limb(b, new Vector3(0.40f, 1.29f, 0.62f), 108f, 12f, 0.030f, 0.022f, 0.75f, Dark, 4);
                     Limb(b, new Vector3(0.55f, 1.07f, 1.30f), 150f, 30f, 0.022f, 0.008f, 0.95f, Dark, 4);
-                    for (int i = 0; i < 3; i++) Limb(b, new Vector3(0, 1.84f, 0.04f - 0.05f * i), -18f - 26f * i, 0f, 0.05f, 0.01f, 0.40f, Cloak, 4);
+                    for (int i = 0; i < 3; i++) Limb(b, new Vector3(0, 1.84f, 0.04f - 0.05f * i), -18f - 26f * i, 0f, 0.08f, 0.01f, 0.72f, Cloak, 6); // высокий красный гребень
                     b.Box(new Vector3(-0.34f, 0.80f, 0.12f), new Vector3(0.18f, 0.05f, 0.18f), Dark);
                     glow.Box(new Vector3(-0.34f, 0.68f, 0.12f), new Vector3(0.13f, 0.18f, 0.13f), new Color(1f, 0.72f, 0.30f));
                     break;

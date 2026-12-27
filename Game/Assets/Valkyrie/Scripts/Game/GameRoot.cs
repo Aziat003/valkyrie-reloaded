@@ -270,6 +270,9 @@ namespace Valkyrie.Game
         {
             Session = session;
             World = null;
+            // Карта общая для всех партий. Если на ней стоят чужие постройки, строим её заново
+            foreach (string id in new List<string>(_maps.Keys))
+                if (_maps[id].Raised.Exists(b => !session.HasBuilding(b))) _maps.Remove(id);
             EnterLand(session.State.CurrentNodeId);
             _worldFoe = null;
         }

@@ -61,6 +61,8 @@ namespace Valkyrie.Game.Views
             get { return _battle != null && (_eventCursor < _battle.Events.Count || _pause > 0f || _walker != null); }
         }
 
+        private readonly HashSet<int> _duel = new HashSet<int>(); // кто сейчас бьёт и кого
+
         /// <summary>Автобой показывается быстрее обычного.</summary>
         [System.NonSerialized] public bool Hurry;
 
@@ -73,6 +75,7 @@ namespace Valkyrie.Game.Views
         private void ResetPlayback()
         {
             _shown.Clear();
+            _duel.Clear();
             _eventCursor = _battle != null ? _battle.Events.Count : 0;
             _shownActive = _battle != null && _battle.Active != null ? _battle.Active.Id : -1;
             _pause = 0f;
@@ -102,7 +105,7 @@ namespace Valkyrie.Game.Views
                 s.Lunge = Mathf.Max(0f, s.Lunge - dt / LungeTime);
             _pause = Mathf.Max(0f, _pause - dt);
             while (_pause <= 0f && _walker == null && _eventCursor < _battle.Events.Count) Show(_battle.Events[_eventCursor++]);
-            if (!Busy) CatchUp();
+            if (!Busy) { _duel.Clear(); CatchUp(); }
         }
 
         /// <summary>Всё показано: сверить числа с правилами. Нужно и для отступления, оно теряет воинов без событий.</summary>
@@ -236,6 +239,8 @@ namespace Valkyrie.Game.Views
             BattleUnit actor = e.ActorId >= 0 ? _battle.Get(e.ActorId) : null;
             BattleUnit target = e.TargetId >= 0 ? _battle.Get(e.TargetId) : null;
             Shown a = actor != null ? _shown[actor.Id] : null, t = target != null ? _shown[target.Id] : null;
+            if (e.Type == BattleEventType.Attack || e.Type == BattleEventType.Shoot) { _duel.Clear(); _duel.Add(actor.Id); _duel.Add(target.Id); }
+            else if (e.Type == BattleEventType.TurnStart || e.Type == BattleEventType.Move) _duel.Clear();
             switch (e.Type)
             {
                 case BattleEventType.TurnStart:

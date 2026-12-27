@@ -32,6 +32,9 @@ namespace Valkyrie.Core.World
         public readonly List<Prop> Props = new List<Prop>();
         public readonly List<HerbSpot> Herbs = new List<HerbSpot>();
 
+        /// <summary>Постройки стойбища, которые уже стоят на этой карте.</summary>
+        public readonly List<string> Raised = new List<string>();
+
         private readonly float[] _heights = new float[CountX * CountZ];
         private readonly float[] _padHeights;
         private readonly List<Blocker>[] _blockers;
@@ -569,7 +572,8 @@ namespace Valkyrie.Core.World
                     if (inland < 7f || h < 0.35f || h > (Def.Peak != null ? 40f : 30f) || RoadDistance(x, z) < 4f || RiverDistance(x, z) < 6f) continue;
                     if (NearSomething(x, z)) continue;
                     float slope = Slope(x, z);
-                    if (slope > 1.1f) continue; // на обрыве деревья и камни висели бы в воздухе
+                    bool outside = x < 0f || z < 0f || x > Def.Size || z > Def.Size;
+                    if (slope > (outside ? 0.75f : 1.1f)) continue; // на обрыве деревья и камни висели бы в воздухе
 
                     float forest = Forest(x, z);
                     var p = new Prop { Position = new WorldPoint(x, z), Scale = scale, Rotation = rot };
@@ -623,6 +627,7 @@ namespace Valkyrie.Core.World
                 if (p.Position.DistanceTo(at) < Math.Max(p.FlattenRadius, p.Radius) + 3f) return true;
             foreach (FoePackDef f in Def.Foes) if (f.Home.DistanceTo(at) < 5f) return true;
             foreach (StructureDef s in Def.Structures) if (s.Position.DistanceTo(at) < s.BlockRadius + 3f) return true;
+            foreach (BlockDef s in Def.Sites) if (s.Position.DistanceTo(at) < s.Radius) return true;
             foreach (LootDef l in Def.Loot) if (l.Position.DistanceTo(at) < 3f) return true;
             if (Def.Opening != null && Def.OpeningView != null && DistanceToPath(new[] { Def.Opening.Value, Def.OpeningView.Value }, x, z) < 5f) return true;
             return false;

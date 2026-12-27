@@ -119,7 +119,7 @@ namespace Valkyrie.Game.Screens
             if (trained != null) parts.Add(trained);
             if (sq.HasTips) parts.Add("наконечники");
             if (sq.HasShields) parts.Add("щиты");
-            if (!sq.IsVeteran) parts.Add("новобранцы, боёв " + sq.BattlesSurvived + " из " + s.Settings.BattlesToVeteran);
+            if (!sq.IsVeteran) parts.Add("новобранцы, боёв " + sq.BattlesSurvived + " из " + s.BattlesToVeteran);
             if (parts.Count == 0) parts.Add("боёв " + sq.BattlesSurvived);
             return string.Join(", ", parts.ToArray());
         }

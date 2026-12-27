@@ -10,7 +10,8 @@ namespace Valkyrie.Game.World
     {
         public readonly Material Lit;
         public readonly Material Forest;  // деревья: не заслоняют героя от камеры
-        public readonly Material Foliage; // двусторонний: трава, флажки
+        public readonly Material Foliage; // двусторонний: плащи, флажки, трава битвы
+        public readonly Material Grass;   // трава мира: у самой камеры не торчит клиньями
         public readonly Material Glow;    // светится: огонь, глаза, метки
         public readonly Material Water;
         public readonly Material Mist;
@@ -23,6 +24,9 @@ namespace Valkyrie.Game.World
             Forest.SetFloat("_SeeThrough", 1f);
             Foliage = Make("WorldLit");
             Foliage.SetFloat("_Cull", 0f);
+            Grass = Make("WorldLit");
+            Grass.SetFloat("_Cull", 0f);
+            Grass.SetFloat("_SeeThrough", 1f);
             Glow = Make("WorldLit");
             Glow.SetFloat("_Glow", 1f);
             Glow.SetFloat("_Cull", 0f);
@@ -107,8 +111,11 @@ namespace Valkyrie.Game.World
                     b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
                     b.Sway = 0.5f;
                     b.SwayFrom = 1f;
-                    b.Ball(new Vector3(0, 4.3f, 0), new Vector3(1.35f, 1.7f, 1.35f), c, 9, 6, 0.16f, (int)p.Rotation);
-                    b.Ball(new Vector3(0.7f, 3.4f, 0.3f), new Vector3(0.85f, 0.8f, 0.85f), Vary(c, 0f, 0.3f), 8, 5, 0.16f, 3);
+                    for (int i = 0; i < 6; i++) // крона из шести прядей, нижние темнее
+                    {
+                        float a = rnd * 6f + i * 2.1f, up = i * 0.42f, off = i == 5 ? 0.1f : 0.62f - 0.05f * i;
+                        b.Ball(new Vector3(Mathf.Cos(a) * off, 3.1f + up, Mathf.Sin(a) * off), new Vector3(0.82f - 0.05f * i, 0.95f, 0.82f - 0.05f * i), c * (0.72f + 0.07f * i), 9, 6, 0.10f, i + (int)p.Rotation);
+                    }
                     break;
                 }
                 case PropKind.DeadTree:
@@ -754,7 +761,10 @@ namespace Valkyrie.Game.World
             root.SetParent(parent, false);
             Color steel = Vary(new Color(0.68f, 0.70f, 0.74f), rnd, 0.2f);
             var dark = new Color(0.31f, 0.32f, 0.37f);
-            var cloak = new Color(0.60f, 0.15f, 0.16f);
+            // Щитники в красном, стрелки в бурой коже с капюшоном: издали их не спутать
+            var red = new Color(0.60f, 0.15f, 0.16f);
+            Color cloak = shooter ? new Color(0.40f, 0.31f, 0.19f) : red;
+            if (shooter) steel = new Color(0.36f, 0.30f, 0.24f);
             var b = new LowPolyBuilder();
             for (int side = -1; side <= 1; side += 2)
             {
@@ -773,8 +783,11 @@ namespace Valkyrie.Game.World
             b.Cone(new Vector3(0, 1.74f, 0), 0.17f, 0.03f, 0.16f, 8, steel);
             if (shooter)
             {
+                b.Cone(new Vector3(0, 1.50f, -0.04f), 0.27f, 0.06f, 0.52f, 9, cloak); // капюшон
+                b.Box(new Vector3(0, 1.36f, 0.24f), new Vector3(0.44f, 0.09f, 0.05f), red);
+                b.Cone(new Vector3(-0.22f, 0.95f, -0.36f), 0.09f, 0.10f, 0.62f, 7, Bark); // колчан
                 b.Box(new Vector3(0.10f, 1.08f, 0.48f), new Vector3(0.07f, 0.07f, 0.62f), Wood);
-                b.Box(new Vector3(0.10f, 1.10f, 0.72f), new Vector3(0.66f, 0.04f, 0.05f), dark);
+                b.Box(new Vector3(0.10f, 1.10f, 0.72f), new Vector3(0.90f, 0.06f, 0.07f), dark);
             }
             else
             {

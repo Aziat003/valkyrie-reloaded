@@ -29,6 +29,27 @@ namespace Valkyrie.Core.World
             foreach (FoePackDef f in map.Def.Foes) if (IsDefeated(f)) game.RecordEncounter(f.EncounterId, true);
         }
 
+        /// <summary>Поставить на карту постройки стойбища, которых на ней ещё нет.</summary>
+        public void RaiseCamp()
+        {
+            if (Def.Sites.Count == 0) return;
+            foreach (string id in Game.State.Settlement.Buildings)
+            {
+                CampBuildingDef b = CampBuildings.Find(id);
+                if (b == null || Map.Raised.Contains(id)) continue;
+                Map.Raised.Add(id);
+                foreach (StructureDef s in CampStructures(b)) if (s.BlockRadius > 0f) Map.AddBlocker(s.Position.X, s.Position.Z, s.BlockRadius);
+            }
+        }
+
+        /// <summary>Из чего состоит постройка, уже в координатах локации.</summary>
+        public IEnumerable<StructureDef> CampStructures(CampBuildingDef b)
+        {
+            WorldPoint at = Def.Sites[b.Site].Position;
+            foreach (StructureDef s in b.Look)
+                yield return new StructureDef { Kind = s.Kind, Position = new WorldPoint(at.X + s.Position.X, at.Z + s.Position.Z), Rotation = s.Rotation, BlockRadius = s.BlockRadius, Scale = s.Scale };
+        }
+
         /// <summary>Места добычи дерева и камня.</summary>
         public List<DepositSpot> Deposits { get { return _deposits ?? (_deposits = DepositField.Place(Map)); } }
         private List<DepositSpot> _deposits;

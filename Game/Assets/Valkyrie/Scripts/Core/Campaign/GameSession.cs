@@ -552,7 +552,7 @@ namespace Valkyrie.Core.Campaign
                     sr.Destroyed = true;
                     if (sq.IsVeteran)
                     {
-                        moraleDelta += Settings.MoraleVeteranLost;
+                        moraleDelta += HasBuilding(CampBuildings.Memory) ? 0 : Settings.MoraleVeteranLost;
                         State.FallenVeterans.Add(sq.VeteranName);
                         State.FallenVeterans.AddRange(sq.JoinedVeterans);
                         report.Messages.Add(sq.VeteranName + " пали. Армия скорбит.");
@@ -565,7 +565,7 @@ namespace Valkyrie.Core.Campaign
                 else if (won)
                 {
                     sq.BattlesSurvived++;
-                    if (!sq.IsVeteran && sq.BattlesSurvived >= Settings.BattlesToVeteran)
+                    if (!sq.IsVeteran && sq.BattlesSurvived >= BattlesToVeteran)
                     {
                         sq.IsVeteran = true;
                         sq.VeteranName = MakeVeteranName(sq);
@@ -603,7 +603,11 @@ namespace Valkyrie.Core.Campaign
                 Crafting.WorkDaysUsed = 0; // стало спокойнее, люди снова выходят на работу
 
                 MapNodeDef node = CurrentNode;
+                int cleared = ClearedBattles;
                 if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
+                if (ClearedBattles > cleared && Array.IndexOf(CampBuildings.NeedCleared, ClearedBattles) >= 0)
+                    report.Messages.Add("Люди вернулись в отбитую землю. В стойбище можно поставить новую постройку.");
+                HealersAtWork(report.Messages);
                 UnlockRecruits(report.Messages);
                 ApplyEffects(enc.OnVictory, report.Messages);
             }
@@ -655,6 +659,9 @@ namespace Valkyrie.Core.Campaign
             foreach (NodeState n in State.Nodes) if (n.Id == nodeId) return n.Cleared;
             return false;
         }
+
+        /// <summary>После скольких побед отряд становится ветеранским.</summary>
+        public int BattlesToVeteran { get { return Settings.BattlesToVeteran - (HasBuilding(CampBuildings.Drill) ? 1 : 0); } }
 
         public int MilitaryDiscountPercent
         {

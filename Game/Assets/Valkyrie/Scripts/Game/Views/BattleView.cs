@@ -130,11 +130,11 @@ namespace Valkyrie.Game.Views
             if (full == 1) return Vector3.zero;
             if (wide)
             {
-                float gap = 0.82f;
+                float gap = 0.68f;
                 return full == 2 ? new Vector3((i - 0.5f) * gap, 0f, 0f) : i == 0 ? new Vector3(0f, 0f, 0.25f) : new Vector3(i == 1 ? -gap : gap, 0f, -0.25f);
             }
             if (full == 2) return new Vector3((i - 0.5f) * 0.9f, 0f, 0f);
-            Vector3[] five = { new Vector3(0f, 0f, 0.05f), new Vector3(-0.72f, 0f, 0.5f), new Vector3(0.72f, 0f, 0.5f), new Vector3(-0.62f, 0f, -0.6f), new Vector3(0.62f, 0f, -0.6f) };
+            Vector3[] five = { new Vector3(0f, 0f, 0.58f), new Vector3(-0.52f, 0f, 0.12f), new Vector3(0.52f, 0f, 0.12f), new Vector3(-0.32f, 0f, -0.58f), new Vector3(0.32f, 0f, -0.58f) };
             return five[i];
         }
 
@@ -441,10 +441,12 @@ namespace Valkyrie.Game.Views
                 float half = Ui.SmallCenter.CalcSize(new GUIContent(plate)).x / 2f + 5f;
                 var countRect = new Rect(g.x - half, g.y - 10, half * 2f, 20);
                 Color side = u.Id == _shownActive ? Ui.Active * 0.55f : (u.Side == BattleSide.Player ? Ui.PlayerColor : Ui.EnemyColor) * 0.55f;
-                side.a = 0.92f;
-                Ui.Fill(new Rect(countRect.x - 2, countRect.y - 2, countRect.width + 4, countRect.height + 4), u.IsVeteran ? Ui.Accent : new Color(0.03f, 0.03f, 0.04f, 0.9f));
+                // Пока идёт удар, таблички остальных отрядов гаснут: видно, кто кого бьёт
+                float strong = _duel.Count == 0 || _duel.Contains(u.Id) ? 1f : 0.3f;
+                side.a = 0.92f * strong;
+                Ui.Fill(new Rect(countRect.x - 2, countRect.y - 2, countRect.width + 4, countRect.height + 4), (u.IsVeteran ? Ui.Accent : new Color(0.03f, 0.03f, 0.04f, 0.9f)) * new Color(1f, 1f, 1f, strong));
                 Ui.Fill(countRect, side);
-                GUI.Label(countRect, Ui.Colored(plate, Color.white), Ui.SmallCenter);
+                GUI.Label(countRect, Ui.Colored(plate, new Color(1f, 1f, 1f, 0.3f + 0.7f * strong)), Ui.SmallCenter);
                 string mark = StatusMark(u);
                 if (mark.Length == 0) continue;
                 float w = Ui.SmallCenter.CalcSize(new GUIContent(mark)).x + 8f;

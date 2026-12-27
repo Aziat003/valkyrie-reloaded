@@ -59,6 +59,7 @@ namespace Valkyrie.Core.Campaign
         public int ShamanPoints;
         public List<RecruitSlot> Recruits = new List<RecruitSlot>();
         public List<Mentor> Mentors = new List<Mentor>();
+        public List<string> Buildings = new List<string>(); // id из CampBuildings
         public string GovernorId = ""; // герой отряда, оставленный управляющим; пусто — никого
     }
 

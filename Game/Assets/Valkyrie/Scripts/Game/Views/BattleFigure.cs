@@ -66,7 +66,7 @@ namespace Valkyrie.Game.Views
         {
             int slot = System.Array.IndexOf(skin.sharedMaterials, mats.Lit);
             if (slot < 0) return;
-            Color tint = u.Def.Id == DefaultContent.Haunt ? new Color(0.56f, 0.62f, 0.72f)
+            Color tint = u.Def.Id == DefaultContent.RegulMedic ? new Color(0.70f, 0.72f, 0.74f) : u.Def.Id == DefaultContent.Haunt ? new Color(0.56f, 0.62f, 0.72f)
                        : u.Def.Has(UnitTags.Mounted) ? new Color(0.72f, 0.74f, 0.80f) : new Color(0.90f, 0.90f, 0.94f);
             var block = new MaterialPropertyBlock();
             block.SetColor("_Color", tint);
@@ -145,8 +145,8 @@ namespace Valkyrie.Game.Views
             if (u.Def.Id == DefaultContent.StoneGuard || u.Def.Id == DefaultContent.RootBrute) return 0.75f;
             if (u.Def.Id == DefaultContent.Drowned) return 0.92f;
             if (u.Def.Id == DefaultContent.MistHound) return 1.2f;
-            if (u.Def.Has(UnitTags.Mounted)) return 0.92f;
-            return u.Def.IsChampion ? 1.4f : 1.18f;
+            if (u.Def.Has(UnitTags.Mounted)) return 0.86f;
+            return u.Def.IsChampion ? 1.4f : 1.14f;
         }
 
         /// <summary>Сколько фигур стоит за полный отряд.</summary>

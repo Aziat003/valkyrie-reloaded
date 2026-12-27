@@ -30,6 +30,31 @@ namespace Valkyrie.Tests
             RunCampaigns(true);
         }
 
+        /// <summary>С постройками легче, но ни один набор не должен решать кампанию за игрока.</summary>
+        [Test]
+        public void Bot_WithCampBuildings_IsNotWorse_ButStillPaysInBlood()
+        {
+            GameContent content = DefaultContent.Create();
+            string[][] sets = { null, new[] { CampBuildings.Healer, CampBuildings.Circle, CampBuildings.Stable }, new[] { CampBuildings.Drill, CampBuildings.Watch, CampBuildings.Memory } };
+            var wins = new int[sets.Length];
+            var killed = new int[sets.Length];
+            for (int i = 0; i < sets.Length; i++)
+            {
+                for (uint seed = 1; seed <= 20; seed++)
+                {
+                    string summary;
+                    if (PlayCampaign(content, seed, out summary, false, sets[i])) wins[i]++;
+                    killed[i] += int.Parse(summary.Split(new[] { "погибло воинов " }, System.StringSplitOptions.None)[1].Split(',')[0]);
+                }
+                TestContext.WriteLine((sets[i] == null ? "без построек" : string.Join("+", sets[i])) + ": побед " + wins[i] + "/20, погибло в среднем " + killed[i] / 20);
+            }
+            for (int i = 1; i < sets.Length; i++)
+            {
+                Assert.GreaterOrEqual(wins[i], wins[0] - 1);
+                Assert.Greater(killed[i], killed[0] / 3, "Набор построек почти убирает потери: игра станет пустой");
+            }
+        }
+
         private static void RunCampaigns(bool duels)
         {
             GameContent content = DefaultContent.Create();
@@ -47,7 +72,7 @@ namespace Valkyrie.Tests
             Assert.GreaterOrEqual(wins, runs / 2, "Срез слишком сложный для бота: проверьте баланс");
         }
 
-        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool duels = false)
+        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool duels = false, string[] camp = null)
         {
             GameSession s = GameSession.NewGame(content, seed);
             MarkEvent(s, EventTrigger.NewGame, null);
@@ -59,7 +84,7 @@ namespace Valkyrie.Tests
                 if (next == null) break;
                 if (!s.Travel(next).Success) { summary = "не смог пройти в " + next; return false; }
                 MarkEvent(s, EventTrigger.EnterNode, next);
-                if (s.InSettlement) { VisitChampions(s); VisitCamp(s); WaitForRecruits(s); }
+                if (s.InSettlement) { VisitChampions(s); VisitCamp(s); WaitForRecruits(s); BuildCamp(s, camp); }
                 PromoteChampions(s, seed);
                 if (s.CurrentNodeHasBattle)
                 {
@@ -74,6 +99,7 @@ namespace Valkyrie.Tests
                         string node = s.State.CurrentNodeId;
                         s.ReturnToSettlement();
                         Resupply(s, seed);
+                        BuildCamp(s, camp);
                         s.State.CurrentNodeId = node;
                     }
                     Battle b = Fight(s, s.CurrentNode.EncounterId, duels);
@@ -90,6 +116,12 @@ namespace Valkyrie.Tests
             foreach (ChampionState ch in s.State.Champions)
                 summary += ", " + s.ChampionTitle(ch) + " (опыт " + ch.Experience + ", убито " + ch.Kills + (ch.IsDown ? ", пал" : "") + ")";
             return s.IsVictory;
+        }
+
+        private static void BuildCamp(GameSession s, string[] camp)
+        {
+            string msg;
+            if (camp != null) foreach (string id in camp) s.Build(id, out msg);
         }
 
         /// <summary>Полная остановка в стойбище: герои, лечение, отдых, найм.</summary>

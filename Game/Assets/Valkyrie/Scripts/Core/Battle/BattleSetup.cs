@@ -25,7 +25,11 @@ namespace Valkyrie.Core.Battle
                 AllowRetreat = encounter.AllowRetreat,
                 HeroLevel = state.Hero.Level,
                 HeroMana = state.Hero.Mana,
-                Morale = state.Morale
+                Morale = state.Morale,
+                FirstSpellFree = state.Settlement.Buildings.Contains(CampBuildings.Circle),
+                PlayerFirst = state.Settlement.Buildings.Contains(CampBuildings.Watch),
+                SafeRetreat = state.Settlement.Buildings.Contains(CampBuildings.Stable),
+                Fearless = state.Settlement.Buildings.Contains(CampBuildings.Memory)
             };
             battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen && string.IsNullOrEmpty(skirmish.ChampionId);
             foreach (string spellId in state.Hero.Spells)

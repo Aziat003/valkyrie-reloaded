@@ -278,7 +278,7 @@ namespace Valkyrie.Game.Screens
                 SpellDef sp = b.HeroSpells[i];
                 bool selected = _selectedSpell == sp.Id;
                 var br = new Rect(sx, sy, width, 52);
-                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b> (" + sp.ManaCost + "\u00a0маны)", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
+                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b> (" + (b.SpellCost(sp) == 0 ? "даром" : sp.ManaCost + "\u00a0маны") + ")", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
                 if (selected) Ui.Fill(new Rect(br.x, br.yMax - 4, br.width, 4), Ui.Accent);
                 if (br.Contains(mouse)) described = sp;
                 sx += width + gap;

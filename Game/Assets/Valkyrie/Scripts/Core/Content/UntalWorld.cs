@@ -158,6 +158,11 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Banner, camp.X + 21f, camp.Z - 9f, 0f, 0.3f);
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
 
+            // Места, где вырастут постройки игрока: см. CampBuildings
+            w.Sites.Add(new BlockDef(74f, 181f, 8f));
+            w.Sites.Add(new BlockDef(116f, 134f, 8f));
+            w.Sites.Add(new BlockDef(122f, 164f, 8f));
+
             // Зимние срубы за кругом юрт, коновязь у дороги и загон для скота
             w.Build(StructureKind.LogHouse, 106f, 166f, 235f, 3.4f);
             w.Build(StructureKind.LogHouse, 59f, 146f, 75f, 3.4f);

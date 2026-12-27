@@ -166,6 +166,7 @@ namespace Valkyrie.Core.World
         public readonly List<FoePackDef> Foes = new List<FoePackDef>();
         public readonly List<LootDef> Loot = new List<LootDef>();
         public readonly List<StructureDef> Structures = new List<StructureDef>();
+        public readonly List<BlockDef> Sites = new List<BlockDef>(); // места под будущие постройки: деревья там не растут
         public readonly List<BlockDef> Blocks = new List<BlockDef>();
         public readonly List<WorldPoint[]> Roads = new List<WorldPoint[]>();
         public WorldPoint[] River;

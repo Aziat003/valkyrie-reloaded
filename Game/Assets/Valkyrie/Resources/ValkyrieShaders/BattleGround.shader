@@ -43,7 +43,10 @@ Shader "Valkyrie/BattleGround"
             dx += (tex2D(_Detail, uv.yx * 3.7 + float2(0, e)).a - tex2D(_Detail, uv.yx * 3.7 - float2(0, e)).a) * near;
             dz += (tex2D(_Detail, uv.yx * 3.7 + float2(e, 0)).a - tex2D(_Detail, uv.yx * 3.7 - float2(e, 0)).a) * near;
             float grit = lerp(1.0, saturate((f.g - 0.28) * 2.6) * 0.75 + 0.62, near);
-            o.Albedo = IN.color.rgb * (a.rgb + b.rgb) * grit;
+            // На светлом песке и снегу та же крупа смотрелась бы слишком резко
+            float pale = saturate(dot(IN.color.rgb, float3(0.3, 0.59, 0.11)) * 2.0 - 0.75) * 0.65;
+            grit = lerp(grit, 1.0, pale);
+            o.Albedo = IN.color.rgb * lerp(a.rgb + b.rgb, float3(0.95, 0.95, 0.95), pale * 0.5) * grit;
             o.Normal = normalize(float3(-dx * _Bump, -dz * _Bump, 1));
             o.Alpha = 1;
         }

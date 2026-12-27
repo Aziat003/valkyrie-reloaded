@@ -68,6 +68,12 @@ namespace Valkyrie.Core.Battle
 
         public string EncounterId;
         public bool AllowRetreat = true;
+
+        // Что дают постройки стойбища
+        public bool FirstSpellFree;        // ещё не потраченное даровое заклинание
+        public bool PlayerFirst;           // в первом раунде свои ходят раньше врагов
+        public bool SafeRetreat;           // отступление без потерь
+        public bool Fearless;              // страх не отнимает ход
         public int Round;
         public BattleOutcome Outcome = BattleOutcome.InProgress;
 
@@ -109,7 +115,7 @@ namespace Valkyrie.Core.Battle
         }
 
         public double CritChance { get { return Morale >= 75 ? 0.10 : (Morale >= 60 ? 0.05 : 0.0); } }
-        public double PanicChance { get { return Morale < 15 ? 0.20 : (Morale < 30 ? 0.10 : 0.0); } }
+        public double PanicChance { get { return Fearless ? 0.0 : Morale < 15 ? 0.20 : (Morale < 30 ? 0.10 : 0.0); } }
 
         // ------------------------------------------------------------------
         // Запросы
@@ -320,6 +326,7 @@ namespace Valkyrie.Core.Battle
             foreach (BattleUnit u in Units) if (u.IsAlive) alive.Add(u);
             alive.Sort((a, b) =>
             {
+                if (PlayerFirst && Round == 1 && a.Side != b.Side) return a.Side == BattleSide.Player ? -1 : 1;
                 int s = EffectiveSpeed(b).CompareTo(EffectiveSpeed(a));
                 if (s != 0) return s;
                 if (a.Side != b.Side) return a.Side == BattleSide.Player ? -1 : 1;
@@ -530,9 +537,12 @@ namespace Valkyrie.Core.Battle
             return (spell.Description ?? "").Replace("{power}", SpellPower(spell).ToString());
         }
 
+        /// <summary>Сколько маны возьмёт заклинание сейчас.</summary>
+        public int SpellCost(SpellDef spell) { return FirstSpellFree ? 0 : spell.ManaCost; }
+
         public bool CanCast(SpellDef spell)
         {
-            return IsPlayerTurn && !HeroIsDown && !HeroCastThisRound && spell != null && HeroMana >= spell.ManaCost;
+            return IsPlayerTurn && !HeroIsDown && !HeroCastThisRound && spell != null && HeroMana >= SpellCost(spell);
         }
 
         /// <summary>Заклинание героя. Не тратит ход отряда, но только одно за раунд.</summary>
@@ -546,7 +556,8 @@ namespace Valkyrie.Core.Battle
             if (spell.Target == SpellTarget.Ally && targetIsEnemy) return false;
             if (!SpellWorksOn(spell, target)) return false;
 
-            HeroMana -= spell.ManaCost;
+            HeroMana -= SpellCost(spell);
+            FirstSpellFree = false;
             HeroCastThisRound = true;
             int power = SpellPower(spell);
             switch (spell.Effect)
@@ -620,7 +631,7 @@ namespace Valkyrie.Core.Battle
         public bool Retreat()
         {
             if (!AllowRetreat || Outcome != BattleOutcome.InProgress) return false;
-            foreach (BattleUnit u in Alive(BattleSide.Player))
+            if (!SafeRetreat) foreach (BattleUnit u in Alive(BattleSide.Player))
             {
                 if (u.Def.IsChampion) continue; // герой прикрывает отход и уходит живым
                 int lost = Math.Max(1, u.Count / 5);

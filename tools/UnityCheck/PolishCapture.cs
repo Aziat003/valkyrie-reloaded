@@ -7,6 +7,7 @@ using System.IO;
 using UnityEngine;
 using Valkyrie.Core.Audio;
 using Valkyrie.Core.Battle;
+using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
@@ -158,6 +159,37 @@ public class PolishCapture : MonoBehaviour
             R.WorldView.SyncHero();
             R.WorldView.Face(v.Item4);
             yield return Wait(0.8f); yield return Shot("12_" + v.Item1 + "_" + v.Item2);
+        }
+        // Постройки стойбища: окно выбора и оба набора на месте
+        foreach (string land in new[] { "shore", "hollow", "burnt", "ford", "wolf" }) R.Session.NodeState(land).Cleared = true;
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        object camp = typeof(GameRoot).GetField("_settlement", flags).GetValue(R);
+        for (int set = 0; set < 2; set++)
+        {
+            R.Session.State.Settlement.Buildings.Clear();
+            typeof(GameRoot).GetMethod("SetSession", flags).Invoke(R, new object[] { R.Session });
+            R.Session.State.CurrentNodeId = "camp";
+            place.Invoke(R, new object[] { "camp", null });
+            R.EnterCamp(R.World.Def.Place(UntalWorld.PlaceCamp));
+            for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
+            yield return Wait(0.3f); yield return Shot("13_camp_" + set);
+            foreach (CampBuildingDef made in CampBuildings.All.FindAll(x => CampBuildings.All.IndexOf(x) % 2 == set))
+            {
+                string msg;
+                Check("build " + made.Id, R.Session.Build(made.Id, out msg));
+                R.WorldView.RaiseCamp();
+            }
+            camp.GetType().GetField("_building", flags).SetValue(camp, true);
+            yield return Wait(0.3f); yield return Shot("13_buildings_" + set);
+            camp.GetType().GetField("_building", flags).SetValue(camp, false);
+            R.OpenMap();
+            foreach (var site in R.World.Def.Sites)
+            {
+                R.World.HeroPosition = R.World.Map.NearestStand(new Valkyrie.Core.World.WorldPoint(site.Position.X, site.Position.Z - 10f));
+                R.WorldView.SyncHero();
+                R.WorldView.Face(0f);
+                yield return Wait(0.8f); yield return Shot("14_site_" + set + "_" + site.Position.X);
+            }
         }
         Debug.Log("CAP ERRORS " + errors);
         Debug.Log("CAP DONE");

@@ -122,6 +122,7 @@ namespace Valkyrie.Game.World
             World = world;
             _camera = cam;
             if (!sameMap) BuildScene();
+            RaiseCamp();
             if (_motor == null || !sameMap) _motor = new HeroMotor(world.Map) { Heading = 200f };
             BuildActors();
             SyncHero();
@@ -288,9 +289,21 @@ namespace Valkyrie.Game.World
             Destroy(root.gameObject);
         }
 
+        private readonly HashSet<string> _raised = new HashSet<string>();
+
+        /// <summary>Показать постройки стойбища, поставленные игроком.</summary>
+        public void RaiseCamp()
+        {
+            World.RaiseCamp();
+            foreach (string id in World.Map.Raised)
+                if (_raised.Add(id))
+                    foreach (StructureDef s in World.CampStructures(CampBuildings.Find(id))) WorldModels.AddStructure(s, World.Map, _scene, _mats);
+        }
+
         private void BuildScene()
         {
             Discard(_scene);
+            _raised.Clear();
             if (_mats == null) _mats = new WorldMaterials();
             _scene = new GameObject("Локация").transform;
             _scene.SetParent(transform, false);
@@ -535,7 +548,7 @@ namespace Valkyrie.Game.World
                         b.Blade(at - side, at + side, at + lean + Vector3.up * height, foot, top, 0.8f);
                     }
                 }
-            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Трава", _scene, _mats.Foliage, false);
+            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Трава", _scene, _mats.Grass, false);
         }
 
         private void BuildMist(WorldMap map)
