@@ -161,7 +161,7 @@ namespace Valkyrie.Game.Screens
                 if (Ui.Btn(b, label, can, style)) s.SetGovernor(governs ? "" : ch.Id, out msg);
                 if (!can && b.Contains(Event.current.mousePosition)) hint = Ui.Colored(reason, Ui.Bad);
             }
-            GUI.Label(new Rect(x + 252, y + 56, w - 252, 40), hint, Ui.Small);
+            GUI.Label(new Rect(x + 252, y + 58, w - 252, 40), hint, Ui.Small);
             if (msg == null) return;
             Deselect();
             root.Toast(msg);

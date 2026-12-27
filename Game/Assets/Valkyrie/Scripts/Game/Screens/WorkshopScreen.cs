@@ -183,13 +183,14 @@ namespace Valkyrie.Game.Screens
             y += 28;
             Squad chosen = s.State.Army.Find(q => q.Uid == _squadUid && !q.IsAway) ?? s.State.Army.Find(q => !q.IsAway);
             float rowHeight = s.State.Army.Count > 6 ? 38 : 48; // четыре ряда занимают почти столько же, сколько три
+            var squadButton = new GUIStyle(SmallButton) { fontSize = 13, padding = new RectOffset(4, 4, 2, 2) }; // имена ветеранов длинные
             for (int i = 0; i < s.State.Army.Count; i++)
             {
                 Squad sq = s.State.Army[i];
                 var b = new Rect(x + i % 2 * (half + 8), y + i / 2 * rowHeight, half, rowHeight - 6);
                 if (sq == chosen) Ui.Fill(new Rect(b.x - 2, b.y - 2, b.width + 4, b.height + 4), Ui.Accent);
                 string label = s.SquadName(sq) + ": " + (sq.IsAway ? "в походе " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн." : sq.Count.ToString());
-                if (Ui.Btn(b, label, !sq.IsAway, SmallButton)) _squadUid = sq.Uid;
+                if (Ui.Btn(b, label, !sq.IsAway, squadButton)) _squadUid = sq.Uid;
             }
             y += (s.State.Army.Count + 1) / 2 * rowHeight + 6;
 

@@ -280,7 +280,12 @@ namespace Valkyrie.Game.Views
                 Ui.Fill(countRect, new Color(0, 0, 0, 0.6f));
                 GUI.Label(countRect, u.Def.IsChampion ? u.TotalHealth.ToString() : u.Count.ToString(), Ui.Center);
                 if (u.AttackBuff > 0) GUI.Label(new Rect(g.x + 14, g.y - 30, 40, 20), Ui.Colored("+" + u.AttackBuff, Ui.Good), Ui.Small);
-                if (u.IsDefending) GUI.Label(new Rect(g.x - 50, g.y - 30, 40, 20), Ui.Colored("щит", Ui.Accent), Ui.Small);
+                if (u.IsDefending)
+                {
+                    var shield = new Rect(g.x - 52, g.y - 34, 34, 20);
+                    Ui.Fill(shield, new Color(0, 0, 0, 0.7f)); // иначе жёлтое слово теряется на кольце ветеранов
+                    GUI.Label(shield, Ui.Colored("щит", Ui.Accent), Ui.SmallCenter);
+                }
             }
             if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
             // Свежие числа стоят у отряда, прежние поднимаются над ними и не ложатся друг на друга

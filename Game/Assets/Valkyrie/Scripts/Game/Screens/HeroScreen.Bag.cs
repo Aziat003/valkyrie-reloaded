@@ -108,15 +108,16 @@ namespace Valkyrie.Game.Screens
             if (army.Count == 0) { GUI.Label(r, "Отрядов нет.", Ui.Body); return null; }
             Squad chosen = s.FindSquad(_squad) ?? army[0];
             float h = Mathf.Min(62f, (r.height - (army.Count - 1) * 6) / army.Count);
+            bool tight = h < 58f; // семь отрядов: строки ближе друг к другу
             for (int i = 0; i < army.Count; i++)
             {
                 Squad sq = army[i];
                 var row = new Rect(r.x, r.y + i * (h + 6), r.width, h);
                 Ui.Fill(row, Ui.PanelLight);
                 if (sq == chosen) Ui.Fill(new Rect(row.x, row.y, 4, row.height), Ui.Accent);
-                GUI.Label(new Rect(row.x + 14, row.y + 4, row.width - 20, 26), s.SquadName(sq) + Ui.Colored("  ×" + sq.Count, Ui.Muted), Ui.Label);
+                GUI.Label(new Rect(row.x + 14, row.y + (tight ? 0 : 4), row.width - 20, 26), s.SquadName(sq) + Ui.Colored("  ×" + sq.Count, Ui.Muted), Ui.Label);
                 string arms = sq.HasTips && sq.HasShields ? "наконечники, щиты" : sq.HasTips ? "наконечники" : sq.HasShields ? "щиты" : null;
-                GUI.Label(new Rect(row.x + 14, row.y + 31, row.width - 20, 24), arms != null ? Ui.Colored(arms, Ui.Good) : "вооружение обычное", Ui.Small);
+                GUI.Label(new Rect(row.x + 14, row.y + (tight ? 21 : 31), row.width - 20, 24), arms != null ? Ui.Colored(arms, Ui.Good) : "вооружение обычное", Ui.Small);
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none)) _squad = sq.Uid;
             }
             return chosen;
