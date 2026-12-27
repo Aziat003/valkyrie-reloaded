@@ -165,6 +165,9 @@ namespace Valkyrie.Game.World
             var root = new GameObject(s.Kind.ToString()).transform;
             root.SetParent(parent, false);
             float ground = map.GroundHeight(s.Position.X, s.Position.Z);
+            if (s.Kind == StructureKind.LogHouse) // сруб садится по самому низкому углу
+                for (int i = 0; i < 4; i++)
+                    ground = Mathf.Min(ground, map.GroundHeight(s.Position.X + ((i & 1) == 0 ? -2.4f : 2.4f), s.Position.Z + ((i & 2) == 0 ? -2.4f : 2.4f)) + 0.15f);
             if (s.Kind == StructureKind.Fence) ground -= 0.12f; // на склоне столбы не висят в воздухе
             root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
             root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
@@ -617,6 +620,7 @@ namespace Valkyrie.Game.World
             var b = new LowPolyBuilder();
             b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.46f, 0.95f), coat, 8, 6);
             b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.40f, 0.44f, 0.45f), coat, 7, 4);
+            b.Ball(new Vector3(0, 1.36f, 0.62f), new Vector3(0.38f, 0.46f, 0.42f), coat, 9, 6); // грудь закрывает низ шеи
             b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.62f, 0.14f, 0.8f), Red);
             b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.90f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
             Part("Конь", body, Vector3.zero, b, mats.Lit);

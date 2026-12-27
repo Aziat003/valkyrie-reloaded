@@ -83,10 +83,11 @@ namespace Valkyrie.Game.Screens
                 y += 28;
             }
 
-            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, 320, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
-            if (Ui.Btn(new Rect(left.x + 350, left.yMax - 64, 380, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
-            string build = s.CanBuildSomething ? Ui.Colored("Постройки: можно строить", Ui.Good) : "Постройки";
-            if (Ui.Btn(new Rect(left.x + 746, left.yMax - 64, 380, 50), build, true, Ui.BigButton)) _building = true;
+            float bw = (left.width - 52) / 3f; // три кнопки поровну при любой ширине экрана
+            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, bw, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
+            if (Ui.Btn(new Rect(left.x + 26 + bw, left.yMax - 64, bw, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
+            string build = s.CanBuildSomething ? Ui.Colored("Построить новое", Ui.Good) : "Постройки";
+            if (Ui.Btn(new Rect(left.x + 38 + bw * 2f, left.yMax - 64, bw, 50), build, true, Ui.BigButton)) _building = true;
 
             // --- Армия с кнопками лечения и наставничества ---
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, top, sideW, Ui.Height - top - 16), (sq, row) =>
