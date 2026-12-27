@@ -21,7 +21,7 @@ namespace Valkyrie.Game.Screens
         private static readonly Color WoodDot = new Color(0.80f, 0.55f, 0.30f);
         private static readonly Color StoneDot = new Color(0.62f, 0.76f, 0.86f);
 
-        private static readonly Color HorseDot = new Color(0.95f, 0.62f, 0.22f);
+        private static readonly Color HorseDot = new Color(0.82f, 0.55f, 1f);
 
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
         private bool _help = true;
@@ -410,7 +410,7 @@ namespace Valkyrie.Game.Screens
             StoryGoal goal = StoryGoal.Current(root.Session);
             if (goal != null && goal.Locate(root.Session, w.Def).Target != null) Dot(map, w, goal.Target.Value, 13f, Ui.Good);
 
-            if (!view.Mounted) Dot(map, w, view.HorsePoint, 8f, HorseDot);
+            if (!view.Mounted) Dot(map, w, view.HorsePoint, 11f, HorseDot);
             Vector2 hero = Dot(map, w, view.HeroPoint, 9f, Color.white);
             float a = view.HeroHeading * Mathf.Deg2Rad;
             Ui.Line(hero, hero + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * 14f, 3f, Color.white);
