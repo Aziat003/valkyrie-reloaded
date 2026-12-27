@@ -67,6 +67,69 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Melee_PlayerChoosesTheCellToStrikeFrom()
+        {
+            GameContent content = DefaultContent.Create();
+            for (int side = 0; side < 6; side++)
+            {
+                var b = new Battle(new HexGrid(9, 9), new GameRandom(7));
+                BattleUnit rider = Fighter(content, DefaultContent.Rider, 1, BattleSide.Player, HexCoord.FromOffset(2, 4));
+                BattleUnit foe = Fighter(content, DefaultContent.Darkling, 2, BattleSide.Enemy, HexCoord.FromOffset(4, 4));
+                rider.Def = new UnitDef { Health = 22, Move = 8, DamageMin = 1, DamageMax = 1, Tags = UnitTags.Mounted };
+                b.Units.Add(rider);
+                b.Units.Add(foe);
+                b.Start();
+                Assert.AreEqual(6, b.MeleeCells(rider, foe).Count);
+
+                var layout = new HexLayout(1, 0, 0);
+                double cx, cy, x, y;
+                layout.ToPoint(foe.Position, out cx, out cy);
+                HexCoord wanted = default(HexCoord);
+                int i = 0;
+                foreach (HexCoord n in foe.Position.Neighbors()) if (i++ == side) wanted = n;
+                layout.ToPoint(wanted, out x, out y);
+
+                HexCoord from;
+                Assert.IsTrue(b.TryPickMeleeFrom(rider, foe, (x - cx) * 0.4, (y - cy) * 0.4, out from));
+                Assert.AreEqual(wanted, from, "сторона " + side);
+                bool runUp = b.HasRunUp(rider, from);
+                Assert.AreEqual(b.ReachableFor(rider)[from] >= 2, runUp);
+                Assert.IsTrue(b.MeleeAttack(foe.Id, from));
+                Assert.AreEqual(wanted, rider.Position);
+            }
+        }
+
+        [Test]
+        public void Melee_BlockedSideFallsBackToTheClosestFreeCell()
+        {
+            GameContent content = DefaultContent.Create();
+            var b = new Battle(new HexGrid(9, 9), new GameRandom(7));
+            BattleUnit u = Fighter(content, DefaultContent.Spearman, 1, BattleSide.Player, HexCoord.FromOffset(3, 4));
+            BattleUnit foe = Fighter(content, DefaultContent.Darkling, 2, BattleSide.Enemy, HexCoord.FromOffset(4, 4));
+            BattleUnit friend = Fighter(content, DefaultContent.Darkling, 3, BattleSide.Enemy, HexCoord.FromOffset(5, 4));
+            b.Units.Add(u);
+            b.Units.Add(foe);
+            b.Units.Add(friend);
+            b.Start();
+            HexCoord from;
+            Assert.IsTrue(b.TryPickMeleeFrom(u, foe, 0.05, 0, out from));
+            Assert.AreEqual(u.Position, from, "у центра удар без лишних шагов");
+            Assert.IsTrue(b.TryPickMeleeFrom(u, foe, 0.8, 0.1, out from)); // справа стоит другой враг
+            Assert.AreNotEqual(friend.Position, from);
+            Assert.IsTrue(b.MeleeCells(u, foe).ContainsKey(from));
+            BattleUnit far = Fighter(content, DefaultContent.Darkling, 4, BattleSide.Enemy, HexCoord.FromOffset(8, 8));
+            b.Units.Add(far);
+            Assert.IsFalse(b.TryPickMeleeFrom(u, far, 0.5, 0, out from), "далеко, не дойти");
+        }
+
+        private static BattleUnit Fighter(GameContent content, string unit, int id, BattleSide side, HexCoord at)
+        {
+            UnitDef d = content.Unit(unit);
+            return new BattleUnit { Id = id, Def = d, Side = side, DisplayName = d.Name, Count = 10, StartCount = 10, MaxHealth = d.Health, TopHealth = d.Health,
+                Attack = d.Attack, Defense = d.Defense, Speed = side == BattleSide.Player ? 10 : 1, Position = at };
+        }
+
+        [Test]
         public void Shoot_NotAllowedWhenEnemyAdjacent()
         {
             GameContent content = DefaultContent.Create();

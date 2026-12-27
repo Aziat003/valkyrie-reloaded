@@ -37,6 +37,8 @@ namespace Valkyrie.Game.Views
         public Rect ScreenArea = new Rect(20, 70, 1200, 640);
 
         [System.NonSerialized] public HexCoord? Hovered;
+        /// <summary>Клетка, с которой отряд ударит наведённого врага.</summary>
+        [System.NonSerialized] public HexCoord? StrikeFrom;
         [System.NonSerialized] public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> FarTargets = new HashSet<HexCoord>(); // цели для выстрела издалека (урон вдвое меньше)
@@ -98,6 +100,7 @@ namespace Valkyrie.Game.Views
             Targets.Clear();
             FarTargets.Clear();
             Hovered = null;
+            StrikeFrom = null;
             _battle = null;
         }
 
@@ -194,6 +197,7 @@ namespace Valkyrie.Game.Views
                 if (FarTargets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.65f, 0.25f), 0.55f);
                 if (active != null && active.Position == h) c = Color.Lerp(c, Ui.Accent, 0.6f);
                 if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, Color.white, 0.25f);
+                if (StrikeFrom.HasValue && StrikeFrom.Value == h) c = Color.Lerp(c, Ui.Accent, 0.85f);
                 Color old;
                 if (_cellColors.TryGetValue(h, out old) && old == c) continue;
                 _cellColors[h] = c;
@@ -209,17 +213,39 @@ namespace Valkyrie.Game.Views
         {
             hex = default(HexCoord);
             if (_battle == null || _camera == null) return false;
-            var screen = new Vector3(guiPos.x * Ui.Scale, Screen.height - guiPos.y * Ui.Scale, 10f);
-            Vector3 w = _camera.ScreenToWorldPoint(screen);
-            Vector3 local = transform.InverseTransformPoint(w);
+            Vector3 local = LocalAtGui(guiPos);
             hex = _layout.FromPoint(local.x, local.y);
             return _battle.Grid.InBounds(hex);
+        }
+
+        private Vector3 LocalAtGui(Vector2 guiPos)
+        {
+            var screen = new Vector3(guiPos.x * Ui.Scale, Screen.height - guiPos.y * Ui.Scale, 10f);
+            return transform.InverseTransformPoint(_camera.ScreenToWorldPoint(screen));
+        }
+
+        /// <summary>Куда от центра клетки смотрит курсор, в долях её радиуса (ось Y вверх).</summary>
+        public Vector2 OffsetInCell(Vector2 guiPos, HexCoord hex)
+        {
+            Vector3 d = LocalAtGui(guiPos) - World(hex);
+            return new Vector2(d.x, d.y) / HexSize;
         }
 
         public Vector2 GuiOf(Vector3 localWorld)
         {
             Vector3 s = _camera.WorldToScreenPoint(transform.TransformPoint(localWorld));
             return new Vector2(s.x / Ui.Scale, (Screen.height - s.y) / Ui.Scale);
+        }
+
+        /// <summary>Стрелка от клетки удара к врагу: видно, где встанет отряд и куда ударит.</summary>
+        private void DrawStrikeArrow(HexCoord from, HexCoord to)
+        {
+            Vector2 a = GuiOf(World(from)), b = GuiOf(World(to));
+            Vector2 along = (b - a).normalized, side = new Vector2(-along.y, along.x);
+            Vector2 tail = Vector2.Lerp(a, b, 0.3f), tip = Vector2.Lerp(a, b, 0.68f);
+            Ui.Line(tail, tip, 7f, Ui.Accent);
+            Ui.Line(tip - along * 16f + side * 13f, tip, 6f, Ui.Accent);
+            Ui.Line(tip - along * 16f - side * 13f, tip, 6f, Ui.Accent);
         }
 
         /// <summary>Подписи над фишками и всплывающие цифры. Вызывать из OnGUI.</summary>
@@ -239,6 +265,7 @@ namespace Valkyrie.Game.Views
                 if (u.AttackBuff > 0) GUI.Label(new Rect(g.x + 14, g.y - 30, 40, 20), Ui.Colored("+" + u.AttackBuff, Ui.Good), Ui.Small);
                 if (u.IsDefending) GUI.Label(new Rect(g.x - 50, g.y - 30, 40, 20), Ui.Colored("щит", Ui.Accent), Ui.Small);
             }
+            if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
             foreach (Popup p in _popups)
             {
                 Vector2 g = GuiOf(p.World);
