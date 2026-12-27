@@ -85,12 +85,11 @@ namespace Valkyrie.Game.Screens
             // --- Армия с кнопками лечения и наставничества ---
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, top, sideW, Ui.Height - top - 16), (sq, row) =>
             {
-                if (sq.IsAway) return;
-                float bx = row.xMax - 170;
+                float by = row.yMax - 30;
                 if (sq.Wounded > 0)
                 {
                     int cost = s.HealCost(sq);
-                    if (Ui.Btn(new Rect(bx, row.y + 4, 160, 26), "Лечить " + cost + " зол.", s.State.Gold >= cost))
+                    if (Ui.Btn(new Rect(row.x + 8, by, 160, 26), "Лечить " + cost + " зол.", s.State.Gold >= cost))
                     {
                         string msg;
                         s.Heal(sq, out msg);
@@ -98,7 +97,7 @@ namespace Valkyrie.Game.Screens
                         root.Save();
                     }
                 }
-                if (sq.IsVeteran && Ui.Btn(new Rect(bx, row.y + 34, 160, 26), "Оставить наставником", true, new GUIStyle(Ui.Button) { fontSize = 14, wordWrap = false, padding = new RectOffset(2, 2, 2, 2) })) _confirmMentor = sq;
+                if (sq.IsVeteran && Ui.Btn(new Rect(row.xMax - 178, by, 170, 26), "Оставить наставником", true, new GUIStyle(Ui.Button) { fontSize = 14, wordWrap = false, padding = new RectOffset(2, 2, 2, 2) })) _confirmMentor = sq;
             });
 
             GUI.enabled = true;

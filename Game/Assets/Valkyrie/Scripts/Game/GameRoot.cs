@@ -326,10 +326,12 @@ namespace Valkyrie.Game
             else if (Screen == ScreenId.Champions) { x = 20; w = 352; y = Ui.Height - 264; }
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
-                var r = new Rect(x, y, w, 44);
+                // Длинное сообщение растёт от своего края экрана внутрь
+                float h = Mathf.Max(44f, Ui.Center.CalcHeight(new GUIContent(_toasts[i]), w - 24) + 12f);
+                var r = new Rect(x, top ? y : y + 44 - h, w, h);
                 Ui.Fill(r, new Color(0, 0, 0, 0.75f));
-                GUI.Label(r, _toasts[i], Ui.Center);
-                y += top ? 50 : -50;
+                GUI.Label(new Rect(r.x + 12, r.y, r.width - 24, r.height), _toasts[i], Ui.Center);
+                y += top ? h + 6 : -h - 6;
             }
         }
 

@@ -36,6 +36,7 @@ namespace Valkyrie.Game.World
         private float _air;
 
         private static readonly Color Skin = new Color(0.83f, 0.62f, 0.48f);
+        private static readonly Color NeckShade = new Color(0.70f, 0.51f, 0.39f); // темнее лица, чтобы читался подбородок
         private static readonly Color Linen = new Color(0.60f, 0.55f, 0.46f); // поддёвка под любой одеждой
 
         // ------------------------------------------------------------------
@@ -51,7 +52,7 @@ namespace Valkyrie.Game.World
 
             f.Hips = Bone("Таз", root.transform, new Vector3(0f, HipHeight, 0f));
             f.Torso = Bone("Торс", f.Hips, new Vector3(0f, 0.08f, 0f));
-            f.Head = Bone("Голова", f.Torso, new Vector3(0f, look.Female ? 0.50f : 0.475f, 0f));
+            f.Head = Bone("Голова", f.Torso, new Vector3(0f, look.Female ? 0.50f : 0.485f, 0f));
 
             var b = new LowPolyBuilder();
             Flat(b, 0.72f);
@@ -64,7 +65,7 @@ namespace Valkyrie.Game.World
             b.Cone(new Vector3(0, 0.27f, 0), 0.175f, 0.12f, 0.15f, 9, Linen);
             b.Transform = Matrix4x4.identity;
             if (look.Female) b.Cone(new Vector3(0, 0.38f, 0), 0.062f, 0.052f, 0.17f, 8, Skin);
-            else b.Cone(new Vector3(0, 0.37f, 0), 0.088f, 0.070f, 0.18f, 8, Skin);
+            else b.Cone(new Vector3(0, 0.37f, -0.008f), 0.080f, 0.055f, 0.165f, 8, NeckShade);
             Attach(b, f.Torso, mats);
 
             BuildHead(f, mats, look.Hair, look.Female);
@@ -116,9 +117,14 @@ namespace Valkyrie.Game.World
             b.Box(new Vector3(0, 0.072f, 0.102f), new Vector3(0.038f, 0.009f, 0.012f), new Color(0.66f, 0.36f, 0.31f));
             for (int side = -1; side <= 1; side += 2)
             {
-                b.Box(new Vector3(side * 0.036f, 0.148f, 0.101f), new Vector3(0.026f, 0.014f, 0.012f), new Color(0.12f, 0.10f, 0.10f));
-                b.Box(new Vector3(side * 0.037f, 0.172f, 0.100f), new Vector3(female ? 0.036f : 0.046f, female ? 0.008f : 0.015f, 0.014f), Hair);
+                // У мужской головы глаза и брови повёрнуты по скуле, чтобы сбоку не торчали перед лицом
+                float turn = female ? 0f : side * 24f;
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.036f, 0.148f, female ? 0.101f : 0.096f), Quaternion.Euler(0f, turn, 0f), Vector3.one);
+                b.Box(Vector3.zero, new Vector3(0.026f, 0.014f, 0.012f), new Color(0.12f, 0.10f, 0.10f));
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.037f, 0.172f, female ? 0.100f : 0.093f), Quaternion.Euler(0f, turn, 0f), Vector3.one);
+                b.Box(Vector3.zero, new Vector3(female ? 0.036f : 0.042f, female ? 0.008f : 0.013f, 0.014f), Hair);
             }
+            b.Transform = Matrix4x4.identity;
             // Волосы: шапка сзади, пробор, пряди у лица
             b.Ball(new Vector3(0, 0.165f, -0.018f), new Vector3(0.102f, 0.118f, 0.108f), Hair, 9, 6);
             if (female)
@@ -126,6 +132,7 @@ namespace Valkyrie.Game.World
                 b.Box(new Vector3(-0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
                 b.Box(new Vector3(0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
             }
+            else b.Ball(new Vector3(0, 0.215f, 0.005f), new Vector3(0.088f, 0.064f, 0.090f), Hair, 9, 6); // надо лбом
             Attach(b, f.Head, mats);
 
             f.Braid = Bone("Коса", f.Head, new Vector3(0f, 0.10f, -0.105f));

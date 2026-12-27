@@ -95,8 +95,8 @@ namespace Valkyrie.Core.Content
             w.Places.Add(new PlaceDef
             {
                 Id = PlaceGrave, Kind = PlaceKind.Landmark, Name = "Могила хана",
-                Position = Shore(100, 14), Radius = 5f, FlattenRadius = 4f,
-                Description = "Хан " + Names.Father + " лежит под камнями там, где стоял. Лицом к воде."
+                Position = P(96, 123), Radius = 9f, FlattenRadius = 4f, // видна с места старта
+                Description = "Хан " + Names.Father + " лежит под камнями, лицом к озеру."
             });
             w.Places.Add(new PlaceDef
             {
@@ -155,6 +155,7 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Banner, camp.X + 21f, camp.Z - 9f, 0f, 0.3f);
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
 
+            w.Build(StructureKind.BurntYurt, 83f, 123f, 40f, 3.5f); // крайняя, ближе всех к воде
             WorldPoint grave = w.Place(PlaceGrave).Position;
             w.Build(StructureKind.Grave, grave.X, grave.Z - 2.8f, 0f, 1.3f);
 

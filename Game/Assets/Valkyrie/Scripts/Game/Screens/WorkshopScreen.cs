@@ -55,10 +55,10 @@ namespace Valkyrie.Game.Screens
                 int have = s.Crafting.Store.FindAll(id => id == w.Id).Count;
                 float textW = row.width - 150;
                 GUI.Label(new Rect(row.x + 10, row.y + 1, textW, 24), "<b>" + Ui.Colored(w.Name, Ui.Accent) + "</b>" + (have > 0 ? Ui.Colored("  в запасе: " + have, Ui.Good) : ""), Ui.Label);
-                GUI.Label(new Rect(row.x + 10, row.y + 23, row.width - 20, 22), Bonus(w), OneLine);
+                GUI.Label(new Rect(row.x + 10, row.y + (row.height - 22) * 0.5f, row.width - 20, 22), Bonus(w), OneLine);
                 string cost = Cost("дерево ", w.Wood, s.Crafting.Wood) + "   " + Cost("камень ", w.Stone, s.Crafting.Stone) + "   " + Cost("золото ", w.Gold, s.State.Gold)
                             + (s.State.BattlesWon < w.MinBattlesWon ? Ui.Colored("   побед " + s.State.BattlesWon + " из " + w.MinBattlesWon, Ui.Bad) : "");
-                GUI.Label(new Rect(row.x + 10, row.y + 43, row.width - 20, 22), cost, OneLine);
+                GUI.Label(new Rect(row.x + 10, row.yMax - 24, row.width - 20, 22), cost, OneLine);
                 if (Ui.Btn(new Rect(row.xMax - 128, row.y + 6, 120, 34), "Сделать", can)) { s.Craft(w.Id, out msg); Say(root, msg); }
                 y += step;
             }

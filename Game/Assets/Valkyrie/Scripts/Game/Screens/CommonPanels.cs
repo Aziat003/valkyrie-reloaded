@@ -50,7 +50,9 @@ namespace Valkyrie.Game.Screens
             foreach (Squad sq in s.State.Army.ToArray())
             {
                 UnitDef def = s.Content.Unit(sq.UnitId);
-                var row = new Rect(area.x + 10, y, area.width - 20, 64);
+                // Кнопкам отряда нужна своя строка, иначе они закрывают текст
+                bool buttons = extraButtons != null && !sq.IsAway && (sq.Wounded > 0 || sq.IsVeteran);
+                var row = new Rect(area.x + 10, y, area.width - 20, buttons ? 88 : 64);
                 Ui.Fill(row, Ui.PanelLight);
                 string name = s.SquadName(sq);
                 if (sq.IsVeteran) name = Ui.Colored("Ветераны: " + name, Ui.Accent);
@@ -62,8 +64,8 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(row.x + 8, row.y + 4, row.width - 16, 26), name, Ui.Label);
                 GUI.Label(new Rect(row.x + 8, row.y + 32, row.width - 16, 26),
                     line2 + "   " + (sq.IsAway ? "" : Ui.Colored("атк " + def.Attack + Plus(sq.HasTips, ItemContent.SquadAttackBonus) + " / защ " + def.Defense + Plus(sq.HasShields, ItemContent.SquadDefenseBonus) + " / зд " + def.Health, Ui.Muted)), Ui.Small);
-                if (extraButtons != null) extraButtons(sq, row);
-                y += 70;
+                if (buttons) extraButtons(sq, row);
+                y += row.height + 6;
             }
             if (s.State.Army.Count == 0)
             {
