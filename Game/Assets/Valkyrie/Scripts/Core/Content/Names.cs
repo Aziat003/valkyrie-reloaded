@@ -84,6 +84,19 @@ namespace Valkyrie.Core.Content
         public const string HerbRedroot = "Рудокорень";
         public const string HerbHoneycup = "Медовка";
 
+        // --- Оружие ---
+        public const string WeaponSpear0 = "Походное копьё";
+        public const string WeaponSpear1 = "Копьё Седой Хвои";
+        public const string WeaponSpear2 = "Жало рассвета";
+        public const string WeaponSword0 = "Походный меч";
+        public const string WeaponSword1 = "Клинок Трёх Костров";
+        public const string WeaponSword2 = "Зуб Хребта";
+        public const string WeaponStaff0 = "Берёзовый посох";
+        public const string WeaponStaff1 = "Посох глубокой воды";
+        public const string WeaponStaff2 = "Громовая ветвь";
+        public const string WeaponBow1 = "Лиственничный лук";
+        public const string WeaponBow2 = "Лук дальнего берега";
+
         // --- Заклинания героя ---
         public const string SpellSkyWrath = "Гнев неба";
         public const string SpellAncestors = "Благословение предков";

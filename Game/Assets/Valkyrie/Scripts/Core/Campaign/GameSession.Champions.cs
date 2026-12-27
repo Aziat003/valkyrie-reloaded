@@ -143,6 +143,7 @@ namespace Valkyrie.Core.Campaign
             {
                 if (rank.Id != rankId) continue;
                 ch.RankId = rankId;
+                DropUnfitWeapon(ch);
                 message = ChampionName(ch) + ": новое звание «" + rank.Title.For(ch.IsFemale) + "».";
                 return true;
             }

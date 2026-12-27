@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
 using Valkyrie.Core.Skirmish;
@@ -35,7 +36,7 @@ namespace Valkyrie.Core.Battle
 
             int nextId = 1;
             var playerSquads = new List<Squad>();
-            foreach (Squad sq in state.Army) if (sq.Count > 0) playerSquads.Add(sq);
+            foreach (Squad sq in state.Army) if (sq.IsReady) playerSquads.Add(sq);
 
             var champions = new List<ChampionState>();
             foreach (ChampionState ch in state.Champions) if (!ch.IsDown) champions.Add(ch);
@@ -82,6 +83,8 @@ namespace Valkyrie.Core.Battle
                 ChampionState ch = champions[i];
                 UnitDef def = content.Unit(ch.RankId);
                 string name = content.Champion(ch.Id).Name.For(ch.IsFemale);
+                WeaponDef weapon;
+                if (string.IsNullOrEmpty(ch.WeaponId) || !content.Weapons.TryGetValue(ch.WeaponId, out weapon)) weapon = new WeaponDef();
                 battle.Units.Add(new BattleUnit
                 {
                     Id = nextId++,
@@ -95,8 +98,8 @@ namespace Valkyrie.Core.Battle
                     StartCount = 1,
                     MaxHealth = def.Health,
                     TopHealth = def.Health,
-                    Attack = def.Attack + state.Hero.AttackBonus,
-                    Defense = def.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
+                    Attack = def.Attack + weapon.Attack + state.Hero.AttackBonus,
+                    Defense = def.Defense + weapon.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
                     Speed = def.Speed,
                     Position = HexCoord.FromOffset(def.IsRanged ? 0 : 1, playerRows[playerSquads.Count + i])
                 });

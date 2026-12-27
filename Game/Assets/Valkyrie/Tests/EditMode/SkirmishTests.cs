@@ -51,7 +51,7 @@ namespace Valkyrie.Tests
                 if (f != null)
                 {
                     input = Toward(k.HeroPosition, f.Position);
-                    if (f.Position.DistanceTo(k.HeroPosition) < 2.3f)
+                    if (f.Position.DistanceTo(k.HeroPosition) < (k.Style.IsRanged ? 10f : k.Style.Reach - 0.4f))
                     {
                         input.MoveX = input.MoveZ = 0f;
                         input.Attack = i % 8 == 0;
@@ -226,6 +226,50 @@ namespace Valkyrie.Tests
                 Play(k, true, 3);
                 Assert.AreNotEqual(SkirmishOutcome.InProgress, k.Outcome, enc + ": бой не должен застревать");
             }
+        }
+
+        /// <summary>Ни одно походное оружие не должно быть заведомо лучшим или бесполезным.</summary>
+        [Test]
+        public void Balance_StarterWeaponsAreComparable()
+        {
+            foreach (string enc in new[] { "e_shore", "e_hollow", "e_burnt", "e_ford" })
+                foreach (string weapon in new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff0, WeaponContent.Spear2 })
+                {
+                    int n = 0;
+                    float time = 0, share = 0;
+                    const int runs = 40;
+                    int level = enc == "e_shore" ? 1 : 3;
+                    for (uint seed = 1; seed <= runs; seed++)
+                    {
+                        _s = GameSession.NewGame(_content, seed);
+                        while (_s.State.Hero.Level < level) _s.AddHeroExperience(_s.XpToNextLevel - _s.State.Hero.Experience);
+                        _s.State.Hero.WeaponId = weapon;
+                        Skirmish k = Start(enc);
+                        Play(k, true, seed);
+                        if (k.Outcome == SkirmishOutcome.Cleared) n++;
+                        time += k.Elapsed;
+                        share += k.Slain / (float)k.VanguardSize;
+                    }
+                    TestContext.WriteLine("оружие " + enc + " " + weapon + ": побед " + n + "/" + runs + ", сражено " + (100 * share / runs).ToString("0") + "%, " + (time / runs).ToString("0") + " с");
+                    Assert.Greater(share / runs, 0.55f, enc + " " + weapon);
+                    if (enc == "e_shore") Assert.Greater(n, runs / 2, weapon);
+                }
+        }
+
+        [Test]
+        public void Staff_HitsFromAfar()
+        {
+            _s.State.Hero.WeaponId = WeaponContent.Staff0;
+            Skirmish k = Start();
+            SkirmishFoe f = Nearest(k);
+            float d = f.Position.DistanceTo(k.HeroPosition);
+            Assert.Greater(d, 5f);
+            SkirmishInput input = Toward(k.HeroPosition, f.Position);
+            input.MoveX = input.MoveZ = 0f;
+            input.Attack = true;
+            k.Step(Dt, input);
+            for (int i = 0; i < 90; i++) k.Step(Dt, new SkirmishInput());
+            Assert.IsTrue(k.Events.Exists(e => e.Type == SkirmishEventType.BoltHit));
         }
 
         /// <summary>Баланс: умелая игра на первой стае чаще приносит победу, а к броду новичку одному рано.</summary>

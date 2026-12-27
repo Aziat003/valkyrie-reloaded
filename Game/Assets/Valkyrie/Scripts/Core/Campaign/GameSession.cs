@@ -139,7 +139,7 @@ namespace Valkyrie.Core.Campaign
 
         public int TotalUnits
         {
-            get { int n = 0; foreach (Squad s in State.Army) n += s.Count; return n; }
+            get { int n = 0; foreach (Squad s in State.Army) if (!s.IsAway) n += s.Count; return n; }
         }
 
         public int LeadershipUsed
@@ -210,7 +210,7 @@ namespace Valkyrie.Core.Campaign
             // Новобранцы вливаются в обычный отряд того же типа, но не в ветеранский
             foreach (Squad s in State.Army)
             {
-                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained)
+                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained && !s.IsAway)
                 {
                     s.Count += count;
                     return s;
@@ -310,7 +310,7 @@ namespace Valkyrie.Core.Campaign
             }
             MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
             int need = edge.Days * ProvisionsPerDay;
-            State.Day += edge.Days;
+            PassDays(edge.Days);
             if (State.Provisions >= need)
             {
                 State.Provisions -= need;
@@ -567,6 +567,7 @@ namespace Valkyrie.Core.Campaign
                 State.Gold += enc.RewardGold;
                 State.Provisions += enc.RewardProvisions;
                 State.BattlesWon++;
+                Crafting.WorkDaysUsed = 0; // стало спокойнее, люди снова выходят на работу
 
                 MapNodeDef node = CurrentNode;
                 if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
@@ -655,6 +656,7 @@ namespace Valkyrie.Core.Campaign
         {
             message = null;
             if (!InSettlement) { message = "Лечить можно только в стойбище."; return false; }
+            if (sq.IsAway) { message = "Отряд в походе."; return false; }
             if (sq.Wounded <= 0) { message = "Раненых нет."; return false; }
             int cost = HealCost(sq);
             if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
@@ -680,7 +682,7 @@ namespace Valkyrie.Core.Campaign
         /// <summary>Отдых в стойбище: день проходит, мана и мораль восстанавливаются, приходят новобранцы.</summary>
         public void Rest(out string message)
         {
-            State.Day++;
+            PassDays(1);
             State.Hero.Mana = State.Hero.MaxMana;
             ChangeMorale(Settings.MoraleRest);
             foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
@@ -692,6 +694,7 @@ namespace Valkyrie.Core.Campaign
         {
             message = null;
             if (!InSettlement) { message = "Наставников оставляют только в стойбище."; return false; }
+            if (sq.IsAway) { message = "Отряд в походе."; return false; }
             if (!sq.IsVeteran) { message = "Наставниками могут стать только ветераны."; return false; }
             State.Settlement.Mentors.Add(new Mentor { Name = sq.VeteranName, UnitId = sq.UnitId, Count = sq.Count + sq.Wounded });
             State.Army.Remove(sq);

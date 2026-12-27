@@ -339,11 +339,11 @@ namespace Valkyrie.Game.Skirmishes
                 case HeroAction.Attack:
                 {
                     bool finisher = k.ComboStep == 2;
-                    float u = Mathf.Clamp01(k.ActionTime / (finisher ? Skirmish.FinisherTime : Skirmish.AttackTime));
+                    float u = Mathf.Clamp01(k.ActionTime / (finisher ? k.Style.FinisherTime : k.Style.AttackTime));
                     // Замах — первая четверть, удар — до половины, дальше возврат
                     float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
                     float side = k.ComboStep == 1 ? -1f : 1f;
-                    if (_trailPending && k.ActionTime >= (finisher ? Skirmish.FinisherHitAt : Skirmish.AttackHitAt) - 0.05f)
+                    if (_trailPending && k.ActionTime >= (finisher ? k.Style.FinisherHitAt : k.Style.AttackHitAt) - 0.05f)
                     {
                         _trailPending = false;
                         ShowTrail(k.ComboStep);

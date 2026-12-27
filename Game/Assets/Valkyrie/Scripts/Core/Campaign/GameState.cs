@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Util;
 using Valkyrie.Core.World;
 
@@ -21,6 +22,11 @@ namespace Valkyrie.Core.Campaign
         public string VeteranName;   // «Сотня Аргана Стойкого»
         public bool Trained;         // обучен наставником: +атака
         public int Kills;
+        public string AwayTo;        // в походе за материалами: куда ушли
+        public int AwayUntilDay;
+
+        public bool IsAway { get { return AwayUntilDay > 0; } }
+        public bool IsReady { get { return Count > 0 && !IsAway; } }
     }
 
     /// <summary>Ветеран, оставленный в стойбище наставником.</summary>
@@ -61,6 +67,7 @@ namespace Valkyrie.Core.Campaign
         public int AttackBonus;   // прибавляется к атаке всех отрядов
         public int DefenseBonus;
         public List<string> Spells = new List<string>();
+        public string WeaponId;     // пусто — походное копьё
         public int InjuredUntilDay; // ранен в личном бою: до этого дня один не выходит
     }
 
@@ -73,6 +80,7 @@ namespace Valkyrie.Core.Campaign
         public bool IsFemale;    // облик: влияет только на имя, звание и портрет
         public int Experience;   // весь накопленный опыт
         public int Kills;
+        public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
     }
 
@@ -112,6 +120,7 @@ namespace Valkyrie.Core.Campaign
         public int BattlesWon;
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();
+        public CraftingState Crafting = new CraftingState();
         public WorldState World = new WorldState(); // открытый мир у озера
     }
 }

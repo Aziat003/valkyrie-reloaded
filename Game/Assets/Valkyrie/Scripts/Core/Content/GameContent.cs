@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 
@@ -21,6 +22,9 @@ namespace Valkyrie.Core.Content
 
         public readonly List<ChampionDef> Champions = new List<ChampionDef>();
         public readonly Dictionary<string, ChampionRankDef> Ranks = new Dictionary<string, ChampionRankDef>();
+
+        public readonly Dictionary<string, WeaponDef> Weapons = new Dictionary<string, WeaponDef>();
+        public readonly List<ExpeditionDef> Expeditions = new List<ExpeditionDef>();
 
         public CampaignSettings Settings = new CampaignSettings();
 
@@ -62,6 +66,13 @@ namespace Valkyrie.Core.Content
         {
             ChampionRankDef def;
             if (!Ranks.TryGetValue(id, out def)) throw new KeyNotFoundException("Нет звания с id '" + id + "'");
+            return def;
+        }
+
+        public WeaponDef Weapon(string id)
+        {
+            WeaponDef def;
+            if (!Weapons.TryGetValue(id, out def)) throw new KeyNotFoundException("Нет оружия с id '" + id + "'");
             return def;
         }
 
@@ -226,5 +237,8 @@ namespace Valkyrie.Core.Content
 
         // Личный бой героя перед битвой
         public SkirmishSettings Skirmish = new SkirmishSettings();
+
+        // Добыча и мастерская
+        public CraftingSettings Crafting = new CraftingSettings();
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 
 namespace Valkyrie.Core.World
@@ -20,6 +21,10 @@ namespace Valkyrie.Core.World
             Game = game;
             Map = map;
         }
+
+        /// <summary>Места добычи дерева и камня.</summary>
+        public List<DepositSpot> Deposits { get { return _deposits ?? (_deposits = DepositField.Place(Map)); } }
+        private List<DepositSpot> _deposits;
 
         public WorldDef Def { get { return Map.Def; } }
         public WorldState State { get { return Game.State.World; } }
@@ -110,7 +115,7 @@ namespace Valkyrie.Core.World
         {
             double enemy = 0, mine = 0;
             foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count);
-            foreach (Squad s in Game.State.Army) mine += Power(s.UnitId, s.Count);
+            foreach (Squad s in Game.State.Army) if (s.IsReady) mine += Power(s.UnitId, s.Count);
             foreach (ChampionState ch in Game.State.Champions) if (!ch.IsDown) mine += Power(ch.RankId, 1);
             return mine <= 0 ? 99 : enemy / mine;
         }
@@ -164,6 +169,24 @@ namespace Valkyrie.Core.World
         // Травы
         // ------------------------------------------------------------------
 
+        public bool DepositIsFull(int index)
+        {
+            DepositPick p = Game.Crafting.Deposits.Find(x => x.Index == index && x.World == Def.Id);
+            return p == null || Game.State.Day - p.Day >= Game.Settings.Crafting.DepositRegrowDays;
+        }
+
+        /// <summary>Забрать всё с места добычи одним действием. null — здесь уже пусто.</summary>
+        public string Mine(int index)
+        {
+            if (!DepositIsFull(index)) return null;
+            MaterialKind kind = Deposits[index].Material;
+            int amount = Game.Settings.Crafting.DepositYield;
+            Game.AddMaterial(kind, amount);
+            Game.Crafting.Deposits.RemoveAll(x => x.Index == index && x.World == Def.Id);
+            Game.Crafting.Deposits.Add(new DepositPick { World = Def.Id, Index = index, Day = Game.State.Day });
+            return GameSession.MaterialName(kind) + " +" + amount + ". Здесь снова будет что взять через " + Game.Settings.Crafting.DepositRegrowDays + " дн.";
+        }
+
         public const int HerbRegrowDays = 3;
 
         public static string HerbName(HerbKind kind)
@@ -198,7 +221,7 @@ namespace Valkyrie.Core.World
             }
             else if (kind == HerbKind.Redroot)
             {
-                Squad hurt = Game.State.Army.Find(s => s.Wounded > 0);
+                Squad hurt = Game.State.Army.Find(s => s.Wounded > 0 && !s.IsAway);
                 if (hurt == null) { message = "Раненых нет. " + Names.HerbRedroot + " пригодится после боя."; return false; }
                 hurt.Wounded--;
                 hurt.Count++;

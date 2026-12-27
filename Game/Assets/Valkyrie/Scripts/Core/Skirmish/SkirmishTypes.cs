@@ -54,6 +54,7 @@ namespace Valkyrie.Core.Skirmish
         Parried,
         Dodged,
         Wave,
+        BoltHit,
         End
     }
 
@@ -64,6 +65,17 @@ namespace Valkyrie.Core.Skirmish
         public int FoeId;
         public int Amount;
         public WorldPoint Position;
+    }
+
+    /// <summary>Летящий заряд посоха.</summary>
+    public class SkirmishBolt
+    {
+        public int TargetId = -1;  // слегка доворачивает за этим врагом
+        public WorldPoint Position;
+        public float Heading;
+        public float Left;   // сколько метров ещё пролетит
+        public float Damage;
+        public bool Big;     // третий выстрел: взрывается
     }
 
     public class SkirmishFoe

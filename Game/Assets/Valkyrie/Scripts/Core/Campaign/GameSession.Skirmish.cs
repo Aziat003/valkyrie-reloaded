@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.Util;
@@ -83,6 +84,10 @@ namespace Valkyrie.Core.Campaign
             sk.HeroDamage = (s.HeroDamage + s.HeroDamagePerLevel * (h.Level - 1) + s.HeroDamagePerAttack * h.AttackBonus)
                             * (1f + s.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f);
             sk.WaveDamage = (s.WaveDamage + s.WaveDamagePerLevel * (h.Level - 1)) * (1f + s.ShamanWavePercent * State.Settlement.ShamanPoints / 100f);
+            WeaponDef weapon = HeroWeapon;
+            sk.Style = WeaponStyle.For(weapon.Kind);
+            sk.HeroDamage *= sk.Style.DamageScale * (1f + weapon.DamagePercent / 100f);
+            sk.WaveDamage *= sk.Style.WaveScale * (1f + weapon.DamagePercent / 200f); // волну оружие усиливает вполовину
             sk.Mana = h.Mana;
             return sk;
         }
