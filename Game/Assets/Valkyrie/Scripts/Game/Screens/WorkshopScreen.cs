@@ -92,13 +92,12 @@ namespace Valkyrie.Game.Screens
 
             List<WeaponDef> best = s.HeroBestWeapons();
             WeaponDef own = s.HeroWeapon;
-            var row = new Rect(area.x + 10, y, area.width - 20, 154);
+            var row = new Rect(area.x + 10, y, area.width - 20, 102 + 52 * Rows(best.Count));
             Ui.Fill(row, Ui.PanelLight);
             GUI.Label(new Rect(row.x + 10, row.y + 4, row.width - 20, 26), s.State.Hero.Name + ": " + Ui.Colored(own.Name, Ui.Accent), Ui.Label);
             GUI.Label(new Rect(row.x + 10, row.y + 32, row.width - 20, 64), SkirmishScreen.HeroWeaponText(s, own) + " Для личного боя, сменить можно и перед ним.", Ui.Small);
-            float bw = (row.width - 20 - 8 * (best.Count - 1)) / best.Count;
             for (int i = 0; i < best.Count; i++)
-                if (Ui.Btn(new Rect(row.x + 10 + i * (bw + 8), row.y + 100, bw, 46), best[i].Name, best[i] != own, SmallButton) && s.EquipHero(best[i].Id, out msg)) Say(root, msg);
+                if (Ui.Btn(Cell(row, 100, i, best.Count, 1000f), best[i].Name, best[i] != own, SmallButton) && s.EquipHero(best[i].Id, out msg)) Say(root, msg);
             y += row.height + 10;
 
             if (s.State.Champions.Count == 0)
@@ -112,21 +111,29 @@ namespace Valkyrie.Game.Screens
                     WeaponDef w = s.Content.Weapon(id);
                     if (s.WeaponFits(ch.Id, ch.RankId, w.Kind) && !fits.Contains(w) && w != has) fits.Add(w);
                 }
-                row = new Rect(area.x + 10, y, area.width - 20, 126);
+                int n = fits.Count + (has != null ? 1 : 0);
+                row = new Rect(area.x + 10, y, area.width - 20, 74 + 52 * Rows(n));
                 Ui.Fill(row, Ui.PanelLight);
                 GUI.Label(new Rect(row.x + 10, row.y + 4, row.width - 20, 26), s.ChampionName(ch) + ": " + (has != null ? Ui.Colored(has.Name, Ui.Accent) : "обычное оружие"), Ui.Label);
                 GUI.Label(new Rect(row.x + 10, row.y + 32, row.width - 20, 40), has != null ? "Атака +" + has.Attack + (has.Defense > 0 ? ", защита +" + has.Defense : "") + " в битве на гексах."
                     : fits.Count == 0 ? "Подойдёт: " + Kinds(s, ch) + ". В запасе такого нет." : "Подойдёт: " + Kinds(s, ch) + ".", Ui.Small);
-                int n = fits.Count + (has != null ? 1 : 0);
-                float w3 = Mathf.Min(200f, (row.width - 20 - 8 * Mathf.Max(0, n - 1)) / Mathf.Max(1, n)), x = row.x + 10;
-                foreach (WeaponDef w in fits)
-                {
-                    if (Ui.Btn(new Rect(x, row.y + 74, w3, 44), w.Name, true, SmallButton) && s.EquipChampion(ch, w.Id, out msg)) Say(root, msg);
-                    x += w3 + 8;
-                }
-                if (has != null && Ui.Btn(new Rect(x, row.y + 74, w3, 44), "Забрать в запас", true, SmallButton) && s.EquipChampion(ch, null, out msg)) Say(root, msg);
+                for (int i = 0; i < fits.Count; i++)
+                    if (Ui.Btn(Cell(row, 74, i, n, 200f), fits[i].Name, true, SmallButton) && s.EquipChampion(ch, fits[i].Id, out msg)) Say(root, msg);
+                if (has != null && Ui.Btn(Cell(row, 74, fits.Count, n, 200f), "Забрать в запас", true, SmallButton) && s.EquipChampion(ch, null, out msg)) Say(root, msg);
                 y += row.height + 10;
             }
+        }
+
+        private const int InRow = 3; // больше в ряд не помещаются длинные названия
+
+        private static int Rows(int count) { return Mathf.Max(1, (count + InRow - 1) / InRow); }
+
+        /// <summary>Место кнопки оружия: до трёх в ряд, остальные ниже.</summary>
+        private static Rect Cell(Rect row, float top, int i, int count, float maxWidth)
+        {
+            int cols = Mathf.Clamp(count, 1, InRow);
+            float w = Mathf.Min(maxWidth, (row.width - 20 - 8 * (cols - 1)) / cols);
+            return new Rect(row.x + 10 + i % cols * (w + 8), row.y + top + i / cols * 52, w, 44);
         }
 
         private static GUIStyle SmallButton { get { return new GUIStyle(Ui.Button) { fontSize = 15, padding = new RectOffset(6, 6, 2, 2) }; } }

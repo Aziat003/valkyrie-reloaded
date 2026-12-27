@@ -95,6 +95,8 @@ public class MergeCapture : MonoBehaviour
         // Полный рюкзак в стойбище
         s.State.Gold = 3000; s.State.BattlesWon = 6; s.State.Hero.Leadership = 400; s.Crafting.Wood = s.Crafting.Stone = 150;
         s.ReturnToSettlement();
+        WorldPoint far = R.World.HeroPosition; // вооружение отрядов делают только у юрт
+        R.World.HeroPosition = R.World.Def.Place(UntalWorld.PlaceCamp).Position;
         foreach (var def in s.Content.Champions) if (s.FindChampion(def.Id) == null) s.RecruitChampion(def.Id, def.FemaleByDefault, out msg);
         foreach (string id in new[] { ItemContent.Skyleaf, ItemContent.Redroot, ItemContent.Honeycup }) s.AddItem(id, 9);
         foreach (string id in new[] { ItemContent.BrewMana, ItemContent.BrewSalve, ItemContent.BrewHealth, ItemContent.BrewHealth, ItemContent.MakeArrows, ItemContent.Tips, ItemContent.Shields }) { s.Make(id, s.State.Army[0], out msg); Debug.Log("CAP " + msg); }
@@ -116,6 +118,7 @@ public class MergeCapture : MonoBehaviour
         archer.RankId = ChampionContent.Hunter; archer.IsFemale = true;
 
         // Открытый мир со спутниками: пешком, верхом, после смены героя
+        R.World.HeroPosition = far;
         R.ReturnToLake();
         for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
         yield return Wait(1f); yield return Shot("07_party_" + R.Screen);

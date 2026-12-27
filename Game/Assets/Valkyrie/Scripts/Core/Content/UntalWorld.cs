@@ -156,7 +156,7 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
 
             WorldPoint grave = w.Place(PlaceGrave).Position;
-            w.Build(StructureKind.Grave, grave.X, grave.Z, 0f, 1.3f);
+            w.Build(StructureKind.Grave, grave.X, grave.Z - 2.8f, 0f, 1.3f);
 
             w.Pier = P(fisher.X + 5f, WorldMap.ShoreZ(fisher.X + 5f));
             w.Build(StructureKind.Pier, w.Pier.X, w.Pier.Z, 180f, 0f);

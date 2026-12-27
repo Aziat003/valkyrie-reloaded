@@ -169,7 +169,7 @@ namespace Valkyrie.Game.Screens
         {
             bool choice = !view.Started && view.Weapons.Count > 1;
             if (choice) ChooseWeapon(view);
-            Rect r = Window(choice ? 1080 : 800, choice ? 632 : 486, view.Started ? "Пауза" : FighterName(root, k.ChampionId) + " против передового отряда");
+            Rect r = Window(choice ? (view.Weapons.Count > 4 ? 1240 : 1080) : 800, choice ? 632 : 486, view.Started ? "Пауза" : FighterName(root, k.ChampionId) + " против передового отряда");
             SkirmishSettings s = k.Settings;
             string text =
                 "Навстречу выйдут " + Ui.Colored(k.VanguardSize.ToString(), Ui.Bad) + " врагов. Кого сразите, тот не выйдет на битву.\n\n" +
@@ -215,7 +215,7 @@ namespace Valkyrie.Game.Screens
                 var card = new Rect(r.x + i * (w + gap), r.y + 30, w, r.height - 30);
                 if (on) Ui.Fill(new Rect(card.x - 3, card.y - 3, card.width + 6, card.height + 6), Ui.Accent);
                 bool click = Ui.Btn(card, "");
-                GUI.Label(new Rect(card.x + 10, card.y + 6, w - 20, 26), Ui.Colored((i + 1) + ". " + d.Name, on ? Ui.Accent : Color.white), Ui.Label);
+                GUI.Label(new Rect(card.x + 10, card.y + 6, w - 20, 26), Ui.Colored((i + 1) + ". " + d.Name, on ? Ui.Accent : Color.white), new GUIStyle(Ui.Label) { fontSize = 16, wordWrap = false });
                 GUI.Label(new Rect(card.x + 10, card.y + 34, w - 20, card.height - 38), HeroWeaponText(root.Session, d), Ui.Small);
                 if (click) view.WantWeapon(i);
             }
@@ -224,9 +224,9 @@ namespace Valkyrie.Game.Screens
         /// <summary>Как этим видом оружия дерутся и насколько оно сильнее походного.</summary>
         public static string HeroWeaponText(GameSession s, WeaponDef w)
         {
-            foreach (WeaponDef basic in s.Content.Weapons.Values)
-                if (basic.Kind == w.Kind && basic.Tier == 0) return basic.Description + (w.DamagePercent > 0 ? Ui.Colored(" Урон +" + w.DamagePercent + "%.", Ui.Good) : "");
-            return w.Description;
+            WeaponDef basic = w; // самое простое оружие того же вида: у топора походного нет
+            foreach (WeaponDef d in s.Content.Weapons.Values) if (d.Kind == w.Kind && d.Tier < basic.Tier) basic = d;
+            return basic.Description + (w.DamagePercent > 0 ? Ui.Colored(" Урон +" + w.DamagePercent + "%.", Ui.Good) : "");
         }
 
         private static void DrawResult(GameRoot root, Skirmish k)
