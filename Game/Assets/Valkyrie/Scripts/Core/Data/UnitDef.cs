@@ -6,7 +6,8 @@ namespace Valkyrie.Core.Data
     {
         Player,   // армия героя
         Dark,     // нечисть
-        Spirit    // духи-хозяева мест
+        Spirit,   // духи-хозяева мест
+        Regul     // Регулы империи Ливар
     }
 
     [Flags]
@@ -53,15 +54,21 @@ namespace Valkyrie.Core.Data
         public int RecruitCost = 10;   // золото за одно существо
         public int ExperienceValue = 5; // опыт за убийство одного существа
 
-        // Умения (пока есть только у героев отряда, но работают для любого юнита)
+        // Умения. Лечение у героя отряда — на весь ход, у обычного отряда — за каждого живого воина.
         public int AuraAttack;     // прибавка к атаке союзников на соседних клетках
         public int AuraDefense;    // прибавка к защите союзников на соседних клетках
         public int Mending;        // в начале своего хода лечит самого пострадавшего союзника
         public int Regeneration;   // в начале своего хода восстанавливает себе здоровье
 
+        /// <summary>Сколько здоровья отряд из count воинов вернёт за ход умением силы power.</summary>
+        public int HealingPower(int power, int count) { return IsChampion ? power : power * count; }
+
         public bool Has(UnitTags tag) { return (Tags & tag) == tag; }
         public bool IsRanged { get { return Has(UnitTags.Ranged); } }
         public bool IsChampion { get { return Has(UnitTags.Champion); } }
+
+        /// <summary>На поле он один: журнал говорит о нём в единственном числе.</summary>
+        public bool IsSingle { get { return IsChampion || Has(UnitTags.Boss); } }
 
         /// <summary>Описания особых умений для игрока, по одному на строку. Обычные отряды без умений дают пустой список.</summary>
         public System.Collections.Generic.List<string> AbilityLines()
@@ -74,8 +81,8 @@ namespace Valkyrie.Core.Data
             if (Has(UnitTags.Cleave)) list.Add("Бьёт и остальных врагов рядом с собой (половина урона)");
             if (Has(UnitTags.NoRetaliation)) list.Add("Враг не отвечает на удар");
             if (Has(UnitTags.AlwaysRetaliates)) list.Add("Отвечает на каждый удар врага");
-            if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья, может поднять павших (" + MendingPerBattle + " раз за бой)");
-            if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья");
+            if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья" + (IsChampion ? "" : " за каждого своего воина") + ", может поднять павших (" + MendingPerBattle + " раз за бой)");
+            if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья" + (IsChampion ? "" : " за каждого живого, может поднять павших"));
             if (AuraDefense > 0) list.Add("Соседним отрядам +" + AuraDefense + " к защите");
             if (AuraAttack > 0) list.Add("Соседним отрядам +" + AuraAttack + " к атаке");
             return list;

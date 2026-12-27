@@ -15,6 +15,9 @@ namespace Valkyrie.Game.Views
     {
         public const float HexSize = 0.5f;
 
+        private const int MaxPopupRows = 3;   // выше стопка чисел закрывала бы соседние отряды
+        private const float PopupTop = 72f;   // над этой высотой стоит очередь ходов
+
         private class Popup
         {
             public Vector3 World;
@@ -29,6 +32,7 @@ namespace Valkyrie.Game.Views
         private readonly Dictionary<HexCoord, Color> _cellColors = new Dictionary<HexCoord, Color>();
         private readonly Dictionary<int, Transform> _tokens = new Dictionary<int, Transform>();
         private readonly List<Popup> _popups = new List<Popup>();
+        private readonly List<Rect> _popupRects = new List<Rect>();
         private int _eventCursor;
         private Camera _camera;
         private Vector2 _gridMin, _gridMax;
@@ -37,6 +41,8 @@ namespace Valkyrie.Game.Views
         public Rect ScreenArea = new Rect(20, 70, 1200, 640);
 
         [System.NonSerialized] public HexCoord? Hovered;
+        /// <summary>Клетка, с которой отряд ударит наведённого врага.</summary>
+        [System.NonSerialized] public HexCoord? StrikeFrom;
         [System.NonSerialized] public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> FarTargets = new HashSet<HexCoord>(); // цели для выстрела издалека (урон вдвое меньше)
@@ -98,6 +104,7 @@ namespace Valkyrie.Game.Views
             Targets.Clear();
             FarTargets.Clear();
             Hovered = null;
+            StrikeFrom = null;
             _battle = null;
         }
 
@@ -159,6 +166,12 @@ namespace Valkyrie.Game.Views
             }
         }
 
+        private bool OverlapsPopup(Rect r)
+        {
+            foreach (Rect other in _popupRects) if (r.Overlaps(other)) return true;
+            return false;
+        }
+
         private void ReadEvents()
         {
             while (_eventCursor < _battle.Events.Count)
@@ -194,6 +207,7 @@ namespace Valkyrie.Game.Views
                 if (FarTargets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.65f, 0.25f), 0.55f);
                 if (active != null && active.Position == h) c = Color.Lerp(c, Ui.Accent, 0.6f);
                 if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, Color.white, 0.25f);
+                if (StrikeFrom.HasValue && StrikeFrom.Value == h) c = Color.Lerp(c, Ui.Accent, 0.85f);
                 Color old;
                 if (_cellColors.TryGetValue(h, out old) && old == c) continue;
                 _cellColors[h] = c;
@@ -209,17 +223,39 @@ namespace Valkyrie.Game.Views
         {
             hex = default(HexCoord);
             if (_battle == null || _camera == null) return false;
-            var screen = new Vector3(guiPos.x * Ui.Scale, Screen.height - guiPos.y * Ui.Scale, 10f);
-            Vector3 w = _camera.ScreenToWorldPoint(screen);
-            Vector3 local = transform.InverseTransformPoint(w);
+            Vector3 local = LocalAtGui(guiPos);
             hex = _layout.FromPoint(local.x, local.y);
             return _battle.Grid.InBounds(hex);
+        }
+
+        private Vector3 LocalAtGui(Vector2 guiPos)
+        {
+            var screen = new Vector3(guiPos.x * Ui.Scale, Screen.height - guiPos.y * Ui.Scale, 10f);
+            return transform.InverseTransformPoint(_camera.ScreenToWorldPoint(screen));
+        }
+
+        /// <summary>Куда от центра клетки смотрит курсор, в долях её радиуса (ось Y вверх).</summary>
+        public Vector2 OffsetInCell(Vector2 guiPos, HexCoord hex)
+        {
+            Vector3 d = LocalAtGui(guiPos) - World(hex);
+            return new Vector2(d.x, d.y) / HexSize;
         }
 
         public Vector2 GuiOf(Vector3 localWorld)
         {
             Vector3 s = _camera.WorldToScreenPoint(transform.TransformPoint(localWorld));
             return new Vector2(s.x / Ui.Scale, (Screen.height - s.y) / Ui.Scale);
+        }
+
+        /// <summary>Стрелка от клетки удара к врагу: видно, где встанет отряд и куда ударит.</summary>
+        private void DrawStrikeArrow(HexCoord from, HexCoord to)
+        {
+            Vector2 a = GuiOf(World(from)), b = GuiOf(World(to));
+            Vector2 along = (b - a).normalized, side = new Vector2(-along.y, along.x);
+            Vector2 tail = Vector2.Lerp(a, b, 0.3f), tip = Vector2.Lerp(a, b, 0.68f);
+            Ui.Line(tail, tip, 9f, Ui.Accent);
+            Ui.Line(tip - along * 21f + side * 17f, tip, 8f, Ui.Accent);
+            Ui.Line(tip - along * 21f - side * 17f, tip, 8f, Ui.Accent);
         }
 
         /// <summary>Подписи над фишками и всплывающие цифры. Вызывать из OnGUI.</summary>
@@ -239,12 +275,25 @@ namespace Valkyrie.Game.Views
                 if (u.AttackBuff > 0) GUI.Label(new Rect(g.x + 14, g.y - 30, 40, 20), Ui.Colored("+" + u.AttackBuff, Ui.Good), Ui.Small);
                 if (u.IsDefending) GUI.Label(new Rect(g.x - 50, g.y - 30, 40, 20), Ui.Colored("щит", Ui.Accent), Ui.Small);
             }
-            foreach (Popup p in _popups)
+            if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
+            // Свежие числа стоят у отряда, прежние поднимаются над ними и не ложатся друг на друга
+            _popupRects.Clear();
+            for (int i = _popups.Count - 1; i >= 0; i--)
             {
+                Popup p = _popups[i];
                 Vector2 g = GuiOf(p.World);
                 float a = Mathf.Clamp01(1.4f - p.Age);
-                GUI.Label(new Rect(g.x - 80, g.y - 50 - p.Age * 40f, 160, 26),
-                    "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
+                float width = Ui.Center.CalcSize(new GUIContent("<b>" + p.Text + "</b>")).x + 8f;
+                var r = new Rect(g.x - width / 2f, Mathf.Max(PopupTop, g.y - 50 - p.Age * 40f), width, 26);
+                bool free = !OverlapsPopup(r);
+                for (int step = 1; step < MaxPopupRows && !free; step++)
+                {
+                    r.y -= r.height + 1f;
+                    free = !OverlapsPopup(r);
+                }
+                if (!free || r.y < PopupTop) continue; // стопка полна: старое число уступает место свежим
+                _popupRects.Add(r);
+                GUI.Label(r, "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
             }
         }
     }

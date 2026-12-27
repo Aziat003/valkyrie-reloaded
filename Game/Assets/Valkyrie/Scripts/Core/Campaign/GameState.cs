@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
+using Valkyrie.Core.Data;
 using Valkyrie.Core.Util;
+using Valkyrie.Core.World;
 
 namespace Valkyrie.Core.Campaign
 {
@@ -20,6 +23,13 @@ namespace Valkyrie.Core.Campaign
         public string VeteranName;   // «Сотня Аргана Стойкого»
         public bool Trained;         // обучен наставником: +атака
         public int Kills;
+        public bool HasTips;         // наконечники: +атака
+        public bool HasShields;      // щиты: +защита
+        public string AwayTo;        // в походе за материалами: куда ушли
+        public int AwayUntilDay;
+
+        public bool IsAway { get { return AwayUntilDay > 0; } }
+        public bool IsReady { get { return Count > 0 && !IsAway; } }
     }
 
     /// <summary>Ветеран, оставленный в стойбище наставником.</summary>
@@ -48,6 +58,14 @@ namespace Valkyrie.Core.Campaign
         public List<Mentor> Mentors = new List<Mentor>();
     }
 
+    /// <summary>До какой ступени было улучшено оружие, пока его не делали в мастерской.</summary>
+    [Serializable]
+    public class GearLevel
+    {
+        public string GearId;
+        public int Level;
+    }
+
     [Serializable]
     public class HeroState
     {
@@ -60,6 +78,13 @@ namespace Valkyrie.Core.Campaign
         public int AttackBonus;   // прибавляется к атаке всех отрядов
         public int DefenseBonus;
         public List<string> Spells = new List<string>();
+        public List<string> Perks = new List<string>(); // изученные умения
+        public List<string> Gear = new List<string>();  // доспехи и обереги, что есть; оружие лежит в CraftingState.Store
+        public string WeaponId;     // пусто — походное копьё
+        public string ArmorId;
+        public string CharmId = "";
+        public List<GearLevel> WeaponLevels = new List<GearLevel>(); // только для старых сохранений: ступени стали оружием мастерской
+        public int InjuredUntilDay; // ранен в личном бою: до этого дня один не выходит
     }
 
     /// <summary>Герой отряда в армии. Описание и дерево званий лежат в GameContent.</summary>
@@ -68,10 +93,26 @@ namespace Valkyrie.Core.Campaign
     {
         public string Id;
         public string RankId;    // текущее звание
-        public bool IsFemale;    // облик: влияет только на имя, звание и портрет
         public int Experience;   // весь накопленный опыт
         public int Kills;
+        public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
+    }
+
+    /// <summary>Строка журнала: что случилось и в какой день.</summary>
+    [Serializable]
+    public class JournalEntry
+    {
+        public int Day;
+        public string Text;
+    }
+
+    /// <summary>Враг, которого уже встречали.</summary>
+    [Serializable]
+    public class BestiaryEntry
+    {
+        public string UnitId;
+        public int Slain;
     }
 
     [Serializable]
@@ -107,8 +148,16 @@ namespace Valkyrie.Core.Campaign
         public List<NodeState> Nodes = new List<NodeState>();
         public List<string> Flags = new List<string>();
         public List<string> FiredEvents = new List<string>();
+        public int LastEventDay;      // день последнего события
         public int BattlesWon;
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();
+        public CraftingState Crafting = new CraftingState();
+        public string ActiveChampionId = ""; // за кого играют; пусто — предводитель
+        public List<JournalEntry> Journal = new List<JournalEntry>();
+        public List<BestiaryEntry> Bestiary = new List<BestiaryEntry>();
+        public List<ItemAmount> Bag = new List<ItemAmount>(); // рюкзак
+        public bool BagReady;                // начальные стрелы уже выданы
+        public WorldState World = new WorldState(); // открытый мир у озера
     }
 }

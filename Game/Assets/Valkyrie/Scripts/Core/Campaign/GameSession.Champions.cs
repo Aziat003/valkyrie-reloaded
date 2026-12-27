@@ -34,12 +34,12 @@ namespace Valkyrie.Core.Campaign
             return null;
         }
 
-        public string ChampionName(ChampionState ch) { return Content.Champion(ch.Id).Name.For(ch.IsFemale); }
+        public string ChampionName(ChampionState ch) { return Content.Champion(ch.Id).Name; }
 
         /// <summary>Имя и звание: «Варгат, рубака».</summary>
         public string ChampionTitle(ChampionState ch)
         {
-            return ChampionName(ch) + ", " + Content.Rank(ch.RankId).Title.For(ch.IsFemale).ToLowerInvariant();
+            return ChampionName(ch) + ", " + Content.Rank(ch.RankId).Title.ToLowerInvariant();
         }
 
         /// <summary>Есть ли герой, который может выйти в бой.</summary>
@@ -66,31 +66,45 @@ namespace Valkyrie.Core.Campaign
         // Приход в армию
         // ------------------------------------------------------------------
 
+        /// <summary>Герой уже встретился: бой там, где он ждал, выигран.</summary>
+        public bool ChampionMet(ChampionDef def) { return FindChampion(def.Id) != null || NodeState(def.NodeId).Cleared; }
+
+        /// <summary>Герой встретился, но в войско ещё не вступил: не хватило лидерства или бой был до появления сцены.</summary>
+        public bool ChampionWaits(ChampionDef def) { return FindChampion(def.Id) == null && ChampionMet(def); }
+
         public bool CanRecruitChampion(string championId, out string reason)
         {
             ChampionDef def = Content.Champion(championId);
             reason = null;
             if (FindChampion(championId) != null) reason = "Уже в армии.";
-            else if (ClearedBattles < def.MinClearedBattles) reason = "Придёт в стойбище, когда побед на карте станет " + def.MinClearedBattles + " (сейчас " + ClearedBattles + ").";
-            else if (!InSettlement) reason = "Позвать можно только в стойбище.";
+            else if (!ChampionMet(def)) reason = "Этот герой ещё не встретился.";
+            else if (!InSettlement) reason = "Ждёт в стойбище.";
             else if (LeadershipFree < def.LeadershipCost) reason = "Не хватает лидерства: нужно " + def.LeadershipCost + ", свободно " + LeadershipFree + ".";
-            else if (State.Gold < def.RecruitCost) reason = "Не хватает золота: нужно " + def.RecruitCost + ".";
             return reason == null;
         }
 
         public bool RecruitChampion(string championId, out string message)
         {
-            return RecruitChampion(championId, Content.Champion(championId).FemaleByDefault, out message);
+            if (!CanRecruitChampion(championId, out message)) return false;
+            message = AddChampion(Content.Champion(championId));
+            return true;
         }
 
-        public bool RecruitChampion(string championId, bool female, out string message)
+        /// <summary>Вступление по сюжету, прямо на месте встречи. Если лидерства мало, герой ждёт у костров.</summary>
+        private string JoinChampion(string championId)
         {
-            if (!CanRecruitChampion(championId, out message)) return false;
             ChampionDef def = Content.Champion(championId);
-            State.Gold -= def.RecruitCost;
-            State.Champions.Add(new ChampionState { Id = championId, RankId = def.RootRankId, IsFemale = female });
-            message = def.Name.For(female) + " теперь в вашей армии.";
-            return true;
+            if (FindChampion(championId) != null) return def.Name + " уже в войске.";
+            if (LeadershipFree < def.LeadershipCost) return def.Name + " ждёт в стойбище: сейчас не хватает лидерства.";
+            return AddChampion(def);
+        }
+
+        private string AddChampion(ChampionDef def)
+        {
+            State.Champions.Add(new ChampionState { Id = def.Id, RankId = def.RootRankId });
+            string message = def.Name + " теперь в войске.";
+            Log(message);
+            return message;
         }
 
         // ------------------------------------------------------------------
@@ -143,7 +157,9 @@ namespace Valkyrie.Core.Campaign
             {
                 if (rank.Id != rankId) continue;
                 ch.RankId = rankId;
-                message = ChampionName(ch) + ": новое звание «" + rank.Title.For(ch.IsFemale) + "».";
+                DropUnfitWeapon(ch);
+                message = ChampionName(ch) + ": новое звание «" + rank.Title + "».";
+                Log(message);
                 return true;
             }
             message = "Это звание сейчас недоступно.";

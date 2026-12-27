@@ -41,7 +41,7 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(row, Ui.PanelLight);
                 string mentor = s.HasMentorFor(slot.UnitId) ? Ui.Colored("  наставник: новобранцы обучены", Ui.Good) : "";
                 GUI.Label(new Rect(row.x + 10, row.y + 4, row.width - 360, 24), def.NamePlural + "  " + Ui.Colored(s.RecruitPrice(slot.UnitId) + " зол., лидерство " + def.LeadershipCost, Ui.Muted) + mentor, Ui.Label);
-                GUI.Label(new Rect(row.x + 10, row.y + 26, row.width - 360, 24), "Желающих: " + slot.Available + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health + " / ход " + def.Move + (def.IsRanged ? " / стрелок" : ""), Ui.Small);
+                GUI.Label(new Rect(row.x + 10, row.y + 26, row.width - 360, 24), "Желающих: " + slot.Available + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health + " / ход " + def.Move + (def.IsRanged ? " / стрелок" : "") + "   " + Ui.Colored(HeroContent.RecruitNote(def.Id), Ui.Accent), Ui.Small);
                 float bx = row.xMax - 340;
                 if (Ui.Btn(new Rect(bx, row.y + 8, 100, 36), "+1", max >= 1)) Recruit(root, slot.UnitId, 1);
                 if (Ui.Btn(new Rect(bx + 110, row.y + 8, 100, 36), "+5", max >= 5)) Recruit(root, slot.UnitId, 5);
@@ -79,16 +79,17 @@ namespace Valkyrie.Game.Screens
                 y += 28;
             }
 
-            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, 320, 50), "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
+            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, 320, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
+            if (Ui.Btn(new Rect(left.x + 350, left.yMax - 64, 380, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
 
             // --- Армия с кнопками лечения и наставничества ---
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, top, sideW, Ui.Height - top - 16), (sq, row) =>
             {
-                float bx = row.xMax - 170;
+                float by = row.yMax - 30;
                 if (sq.Wounded > 0)
                 {
                     int cost = s.HealCost(sq);
-                    if (Ui.Btn(new Rect(bx, row.y + 4, 160, 26), "Лечить " + cost + " зол.", s.State.Gold >= cost))
+                    if (Ui.Btn(new Rect(row.x + 8, by, 160, 26), "Лечить " + cost + " зол.", s.State.Gold >= cost))
                     {
                         string msg;
                         s.Heal(sq, out msg);
@@ -96,7 +97,7 @@ namespace Valkyrie.Game.Screens
                         root.Save();
                     }
                 }
-                if (sq.IsVeteran && Ui.Btn(new Rect(bx, row.y + 34, 160, 26), "Оставить наставником")) _confirmMentor = sq;
+                if (sq.IsVeteran && Ui.Btn(new Rect(row.xMax - 178, by, 170, 26), "Оставить наставником", true, new GUIStyle(Ui.Button) { fontSize = 14, wordWrap = false, padding = new RectOffset(2, 2, 2, 2) })) _confirmMentor = sq;
             });
 
             GUI.enabled = true;

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Game.UI;
 
@@ -15,7 +16,6 @@ namespace Valkyrie.Game.Screens
 
         private string _selected;
         private ChampionRankDef _confirm;
-        private readonly Dictionary<string, bool> _looks = new Dictionary<string, bool>(); // облик героев, которых ещё не позвали
 
         /// <summary>Вызывать при открытии: сначала показываем героя, которому пора выбрать звание.</summary>
         public void Open(GameSession s)
@@ -23,29 +23,34 @@ namespace Valkyrie.Game.Screens
             _confirm = null;
             foreach (ChampionState ch in s.State.Champions)
                 if (s.AvailablePromotions(ch).Count > 0) { _selected = ch.Id; return; }
-            if (_selected == null) _selected = s.Content.Champions[0].Id;
+            if (_selected != null && s.ChampionMet(s.Content.Champion(_selected))) return;
+            ChampionDef met = s.Content.Champions.Find(s.ChampionMet);
+            _selected = met != null ? met.Id : null;
         }
 
         public void Draw(GameRoot root)
         {
             GameSession s = root.Session;
+            if (_confirm == null && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Event.current.Use(); root.CloseChampions(); return; }
             GUI.enabled = _confirm == null;
             CommonPanels.TopBar(root);
             float top = CommonPanels.TopBarHeight + 16;
             DrawList(root, new Rect(16, top, ListWidth, Ui.Height - top - 16));
-            DrawTree(root, new Rect(ListWidth + 32, top, Ui.Width - ListWidth - 48, Ui.Height - top - 16));
+            var right = new Rect(ListWidth + 32, top, Ui.Width - ListWidth - 48, Ui.Height - top - 16);
+            if (_selected != null) DrawTree(root, right);
+            else DrawNobody(right);
             GUI.enabled = true;
             if (_confirm != null) DrawConfirm(root);
         }
 
-        private bool IsFemale(ChampionDef def, ChampionState ch)
-        {
-            if (ch != null) return ch.IsFemale;
-            bool female;
-            return _looks.TryGetValue(def.Id, out female) ? female : def.FemaleByDefault;
-        }
-
         // ------------------------------------------------------------------
+
+        private static void DrawNobody(Rect area)
+        {
+            Ui.PanelBox(area);
+            GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 32), "Пока никого", Ui.Header);
+            GUI.Label(new Rect(area.x + 14, area.y + 44, area.width - 28, 60), "Герои не ждут у костров. Они встречаются в пути, и слухи слева подскажут, где искать.", Ui.Body);
+        }
 
         private void DrawList(GameRoot root, Rect area)
         {
@@ -61,24 +66,44 @@ namespace Valkyrie.Game.Screens
                 var row = new Rect(area.x + 10, y, area.width - 20, 84);
                 bool selected = _selected == def.Id;
                 Ui.Fill(row, Ui.PanelLight);
+                if (!s.ChampionMet(def))
+                {
+                    GUI.Label(new Rect(row.x + 14, row.y + 4, row.width - 28, 24), def.IsFemale ? "Ещё не встретилась" : "Ещё не встретился", Ui.Label);
+                    GUI.Label(new Rect(row.x + 14, row.y + 28, row.width - 28, 54), def.Rumor, Ui.Small);
+                    y += 92;
+                    continue;
+                }
                 if (selected) Ui.Fill(new Rect(row.x, row.y, 4, row.height), Ui.Accent);
-                bool female = IsFemale(def, ch);
-                string name = def.Name.For(female);
                 ChampionRankDef rank = s.Content.Rank(ch != null ? ch.RankId : def.RootRankId);
-                ChampionPortraits.Draw(new Rect(row.x + 10, row.y + 6, 56, 72), s.Content, def, rank.Id, female);
+                ChampionPortraits.Draw(new Rect(row.x + 10, row.y + 6, 56, 72), s.Content, def, rank.Id);
                 float tx = row.x + 78, tw = row.width - 88;
-                GUI.Label(new Rect(tx, row.y + 6, tw, 26), name, Ui.Label);
-                GUI.Label(new Rect(tx, row.y + 32, tw, 22), rank.Title.For(female), Ui.Small);
+                GUI.Label(new Rect(tx, row.y + 6, tw, 26), def.Name, Ui.Label);
+                GUI.Label(new Rect(tx, row.y + 32, tw, 22), rank.Title, Ui.Small);
                 GUI.Label(new Rect(tx, row.y + 56, tw, 22), ListStatus(s, ch), Ui.Small);
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none)) _selected = def.Id;
                 y += 92;
             }
+            DrawPlayAs(root, new Rect(area.x + 14, area.yMax - 180, area.width - 28, 100));
             if (Ui.Btn(new Rect(area.x + 14, area.yMax - 64, area.width - 28, 50), "Назад", true, Ui.BigButton)) root.CloseChampions();
+        }
+
+        /// <summary>За кого играть в открытом мире и кто выходит в личный бой.</summary>
+        private void DrawPlayAs(GameRoot root, Rect r)
+        {
+            GameSession s = root.Session;
+            string msg = null;
+            ChampionState ch = _selected != null ? s.FindChampion(_selected) : null, active = s.ActiveChampion;
+            GUI.Label(new Rect(r.x, r.y - 26, r.width, 24), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good), Ui.Label);
+            if (_selected != null && Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name, ch != null && !ch.IsDown && ch != active)) s.SetActive(_selected, out msg);
+            if (Ui.Btn(new Rect(r.x, r.y + 50, r.width, 44), "Играть за: " + s.State.Hero.Name, active != null)) s.SetActive("", out msg);
+            if (msg == null) return;
+            root.Toast(msg);
+            root.Save();
         }
 
         private static string ListStatus(GameSession s, ChampionState ch)
         {
-            if (ch == null) return "Не в армии";
+            if (ch == null) return Ui.Colored("Ждёт в стойбище", Ui.Accent);
             if (s.AvailablePromotions(ch).Count > 0) return Ui.Colored("Доступно новое звание!", Ui.Accent);
             if (ch.IsDown) return Ui.Colored("Нужно лечение", Ui.Bad);
             return Ui.Colored("В строю", Ui.Good) + ", опыт " + ch.Experience;
@@ -92,7 +117,7 @@ namespace Valkyrie.Game.Screens
             ChampionDef def = s.Content.Champion(_selected);
             ChampionState ch = s.FindChampion(def.Id);
             Ui.PanelBox(area);
-            GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 380, 32), def.Name.For(IsFemale(def, ch)), Ui.Header);
+            GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 380, 32), def.Name, Ui.Header);
             GUI.Label(new Rect(area.x + 14, area.y + 44, area.width - 380, 44), def.Story, Ui.Body);
             DrawAction(root, def, ch, new Rect(area.xMax - 354, area.y + 12, 340, 100));
 
@@ -102,7 +127,7 @@ namespace Valkyrie.Game.Screens
             float gapY = Mathf.Max(12f, area.yMax - treeTop - CardHeight * 2 - 14);
             ChampionRankDef rootRank = s.Content.Rank(def.RootRankId);
             var rootCard = new Rect(area.x + 14, treeTop + CardHeight + gapY, CardWidth, CardHeight);
-            DrawPortrait(root, def, ch, new Rect(rootCard.x, treeTop, CardWidth, CardHeight));
+            ChampionPortraits.Draw(new Rect(rootCard.x, treeTop, CardWidth, CardHeight), s.Content, def, ch != null ? ch.RankId : def.RootRankId);
 
             Rect? taken = null; // выбранную ветку рисуем последней, чтобы закрытая её не перекрывала
             for (int i = 0; i < rootRank.Next.Count; i++)
@@ -122,18 +147,6 @@ namespace Valkyrie.Game.Screens
             }
             if (taken.HasValue) Connect(rootCard, taken.Value, ChampionRankStatus.Passed);
             DrawCard(root, def, ch, rootRank, rootCard);
-        }
-
-        private void DrawPortrait(GameRoot root, ChampionDef def, ChampionState ch, Rect r)
-        {
-            bool female = IsFemale(def, ch);
-            var picture = new Rect(r.x, r.y, r.width, r.height - 48);
-            ChampionPortraits.Draw(picture, root.Session.Content, def, ch != null ? ch.RankId : def.RootRankId, female);
-            // Облик ни на что не влияет, поэтому менять его можно когда угодно
-            if (!Ui.Btn(new Rect(r.x, r.yMax - 40, r.width, 40), female ? "Облик: женский (сменить)" : "Облик: мужской (сменить)")) return;
-            if (ch == null) { _looks[def.Id] = !female; return; }
-            ch.IsFemale = !female;
-            root.Save();
         }
 
         private static void Connect(Rect from, Rect to, ChampionRankStatus status)
@@ -159,9 +172,9 @@ namespace Valkyrie.Game.Screens
             {
                 string reason;
                 bool can = s.CanRecruitChampion(def.Id, out reason);
-                if (Ui.Btn(new Rect(r.x, r.y, r.width, 46), "Позвать (" + def.RecruitCost + " зол., лидерство " + def.LeadershipCost + ")", can))
+                if (Ui.Btn(new Rect(r.x, r.y, r.width, 46), "Взять в войско (лидерство " + def.LeadershipCost + ")", can))
                 {
-                    s.RecruitChampion(def.Id, IsFemale(def, ch), out msg);
+                    s.RecruitChampion(def.Id, out msg);
                     root.Toast(msg);
                     root.Save();
                 }
@@ -180,6 +193,8 @@ namespace Valkyrie.Game.Screens
                 if (!s.InSettlement) GUI.Label(new Rect(r.x, r.y + 52, r.width, 24), "Лечить можно только в стойбище.", Ui.Small);
                 return;
             }
+            WeaponDef weapon = s.ChampionWeapon(ch);
+            GUI.Label(new Rect(r.x, r.y + 76, r.width, 24), "Оружие: " + (weapon != null ? Ui.Colored(weapon.Name, Ui.Accent) : "обычное, лучшее делают в мастерской"), Ui.Small);
             GUI.Label(new Rect(r.x, r.y, r.width, 26), "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, Ui.Label);
             List<string> next = s.Content.Rank(ch.RankId).Next;
             if (next.Count == 0)
@@ -209,7 +224,7 @@ namespace Valkyrie.Game.Screens
             float w = r.width - 24;
             float x = r.x + 12;
             float y = r.y + 8;
-            GUI.Label(new Rect(x, y, w, 26), Ui.Colored(rank.Title.For(IsFemale(def, ch)), closed ? Ui.Muted : Ui.Accent), Ui.Label);
+            GUI.Label(new Rect(x, y, w, 26), Ui.Colored(rank.Title, closed ? Ui.Muted : Ui.Accent), Ui.Label);
             y += 28;
             y = Text(x, y, w, rank.Description);
             y = Text(x, y, w, Ui.Colored("Здоровье " + unit.Health + "   Атака " + unit.Attack + "   Защита " + unit.Defense + "\nУрон " + unit.DamageMin + "–" + unit.DamageMax +
@@ -265,7 +280,7 @@ namespace Valkyrie.Game.Screens
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.6f));
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 16, r.width - 40, 110),
-                s.ChampionName(ch) + ": звание «" + _confirm.Title.For(ch.IsFemale) + "»?\n" + _confirm.Description +
+                s.ChampionName(ch) + ": звание «" + _confirm.Title + "»?\n" + _confirm.Description +
                 "\nВыбор навсегда: другой путь закроется.", Ui.Body);
             if (Ui.Btn(new Rect(r.x + 20, r.yMax - 64, 330, 48), "Выбрать"))
             {

@@ -3,6 +3,7 @@ using UnityEngine;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.World;
 using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
@@ -24,7 +25,7 @@ namespace Valkyrie.Game.Screens
 
             // Озеро — просто пятно для ориентира
             Ui.Fill(new Rect(mapRect.x + mapRect.width * 0.02f, mapRect.y + mapRect.height * 0.78f, mapRect.width * 0.3f, mapRect.height * 0.18f), new Color(0.15f, 0.25f, 0.4f, 0.8f));
-            GUI.Label(new Rect(mapRect.x + mapRect.width * 0.04f, mapRect.y + mapRect.height * 0.84f, 300, 30), Ui.Colored(Names.Lake, new Color(0.6f, 0.75f, 0.95f)), Ui.Body);
+            GUI.Label(new Rect(mapRect.x + mapRect.width * 0.04f, mapRect.y + mapRect.height * 0.84f, 300, 30), Ui.Colored("Озеро " + Names.Lake, new Color(0.6f, 0.75f, 0.95f)), Ui.Body);
 
             // Дороги
             foreach (MapEdgeDef e in s.Content.Edges)
@@ -61,6 +62,18 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(captionRect, new Color(0, 0, 0, 0.7f)); // подложка, чтобы подпись не сливалась с дорогами
                 GUI.Label(captionRect, caption, Ui.SmallCenter);
             }
+
+            StoryGoal goal = StoryGoal.Current(s);
+            if (goal != null)
+            {
+                string text = "Цель: " + goal.Text;
+                var line = new Rect(mapRect.x + 10, mapRect.y + 44, Ui.Label.CalcSize(new GUIContent(text)).x + 24, 32);
+                Ui.Fill(line, new Color(0, 0, 0, 0.7f));
+                GUI.Label(new Rect(line.x + 12, line.y + 4, line.width, 26), Ui.Colored(text, Ui.Accent), Ui.Label);
+            }
+
+            // Остальные земли пока открываются картой. Отсюда всегда можно вернуться к игре от третьего лица
+            if (Ui.Btn(new Rect(mapRect.xMax - 350, mapRect.y + 10, 336, 48), root.World.HeroIsHere ? root.World.Def.BackLabel : "К берегу " + Names.LakeGenitive, true, Ui.BigButton)) root.ReturnToLake();
 
             if (_selected == null || !s.Content.Nodes.ContainsKey(_selected)) _selected = s.State.CurrentNodeId;
             DrawNodeInfo(root, new Rect(16, mapRect.yMax + 12, mapRect.width, Ui.Height - mapRect.yMax - 28));
@@ -114,8 +127,9 @@ namespace Valkyrie.Game.Screens
                     EncounterDef enc = s.Content.Encounter(n.EncounterId);
                     if (Ui.Btn(new Rect(bx, by, 300, 48), "В бой: " + enc.Name, s.CanFight, Ui.BigButton)) root.StartBattle(enc.Id);
                     by += 56;
+                    if (root.Screen == ScreenId.Map && SkirmishScreen.AloneButton(root, new Rect(bx, by, 300, 44), enc.Id)) { root.StartSkirmish(enc.Id); return; }
+                    by += 52;
                 }
-                if (n.Type == NodeType.Settlement && Ui.Btn(new Rect(bx, by, 300, 44), "Войти в стойбище")) root.GoToMapOrPlace();
                 if (n.Type == NodeType.SpiritPlace && Ui.Btn(new Rect(bx, by, 300, 44), "Подойти к месту силы")) root.GoToMapOrPlace();
             }
             else
@@ -144,7 +158,7 @@ namespace Valkyrie.Game.Screens
                 }
             }
             if (n.InSpiritLands)
-                parts.Add(s.HasFlag(s.Settings.BlessingFlag) ? Ui.Colored("Земли духа: благословение действует.", Ui.Good) : "Земли " + Names.SpiritMaster + ".");
+                parts.Add(s.HasFlag(s.Settings.BlessingFlag) ? Ui.Colored("Земли духа: благословение действует.", Ui.Good) : "Земли " + Names.SpiritMasterGenitive + ".");
             return parts.Count == 0 ? "" : "\n" + string.Join("  ", parts.ToArray());
         }
     }

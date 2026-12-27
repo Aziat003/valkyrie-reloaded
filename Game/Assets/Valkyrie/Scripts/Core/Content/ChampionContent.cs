@@ -44,8 +44,9 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, RecruitCost = 80, MinClearedBattles = 0,
-                Story = "Лучший боец стойбища. Решает, стать щитом для своих или идти первым в гущу врагов."
+                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, NodeId = "shore",
+                Rumor = "Ночью в тумане на берегу кто-то кричит и бьёт в щит.",
+                Story = "Последний из дружины хана. Решает, стать щитом для своих или идти первым в гущу врагов."
             });
             Rank(c, 0, Names.RankDuelist, "Начальное звание. Крепкий боец ближнего боя.",
                 new UnitDef { Id = Duelist, Level = 1, Health = 90, Attack = 7, Defense = 7, DamageMin = 8, DamageMax = 12, Speed = 5, Move = 3 }, Shieldbearer, Slasher);
@@ -67,8 +68,9 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Archer, Name = Names.ChampionArcher, FemaleByDefault = true, RootRankId = Hunter, RecruitCost = 90, MinClearedBattles = 1,
-                Story = "Знает все тропы у озера. Может остаться с луком или пересесть в седло."
+                Id = Archer, Name = Names.ChampionArcher, IsFemale = true, RootRankId = Hunter, NodeId = "hollow",
+                Rumor = "В Кривой Пади находят мракунов с одной стрелой в глазу. Чьи стрелы, никто не знает.",
+                Story = "Охотница, что шла по следу колонны одна. Может остаться с луком или пересесть в седло."
             });
             Rank(c, 0, Names.RankHunter, "Начальное звание. Стреляет издалека, в рукопашной бьёт вполсилы.",
                 new UnitDef { Id = Hunter, Level = 1, Health = 60, Attack = 6, Defense = 3, DamageMin = 7, DamageMax = 10, Speed = 6, Move = 3,
@@ -91,8 +93,9 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Healer, Name = Names.ChampionHealer, FemaleByDefault = true, RootRankId = Herbalist, RecruitCost = 90, MinClearedBattles = 2,
-                Story = "Учится у шаманки и лечить, и звать грозу. Всерьёз освоить можно что-то одно."
+                Id = Healer, Name = Names.ChampionHealer, IsFemale = true, RootRankId = Herbalist, NodeId = "ford",
+                Rumor = "Говорят, у брода Регулы держат пленную лекарку.",
+                Story = "Лечила раненых по обе стороны. Умеет и лечить, и звать грозу. Всерьёз освоить можно что-то одно."
             });
             Rank(c, 0, Names.RankHerbalist, "Начальное звание. Лечит своих, бьёт слабо.",
                 new UnitDef { Id = Herbalist, Level = 1, Health = 55, Attack = 5, Defense = 3, DamageMin = 5, DamageMax = 8, Speed = 5, Move = 3,
@@ -111,12 +114,12 @@ namespace Valkyrie.Core.Content
                     Tags = UnitTags.Ranged | UnitTags.Splash });
         }
 
-        private static void Rank(GameContent c, int xp, GenderedName title, string description, UnitDef unit, params string[] next)
+        private static void Rank(GameContent c, int xp, string title, string description, UnitDef unit, params string[] next)
         {
             unit.Faction = Faction.Player;
             unit.Tags |= UnitTags.Champion;
-            unit.Name = title.Male; // имя и звание с учётом облика подставляет BattleSetup
-            unit.NamePlural = title.Male;
+            unit.Name = title; // имя героя и звание подставляет BattleSetup
+            unit.NamePlural = title;
             unit.ShortName = "Гер";
             unit.LeadershipCost = 0; // лидерство берётся за героя (ChampionDef), а не за звание
             unit.RecruitCost = 0;

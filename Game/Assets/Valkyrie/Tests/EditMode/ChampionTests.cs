@@ -24,6 +24,7 @@ namespace Valkyrie.Tests
         private ChampionState Recruit(string id)
         {
             string msg;
+            _s.NodeState(_content.Champion(id).NodeId).Cleared = true;
             Assert.IsTrue(_s.RecruitChampion(id, out msg), msg);
             return _s.FindChampion(id);
         }
@@ -45,30 +46,91 @@ namespace Valkyrie.Tests
             {
                 ChampionRankDef root = _content.Rank(def.RootRankId);
                 Assert.AreEqual(0, root.ExperienceRequired);
-                Assert.AreEqual(2, root.Next.Count, def.Name.Male);
+                Assert.AreEqual(2, root.Next.Count, def.Name);
                 foreach (string id in root.Next)
                 {
                     ChampionRankDef second = _content.Rank(id);
-                    Assert.AreEqual(1, second.Next.Count, second.Title.Male);
+                    Assert.AreEqual(1, second.Next.Count, second.Title);
                     ChampionRankDef last = _content.Rank(second.Next[0]);
                     Assert.Greater(last.ExperienceRequired, second.ExperienceRequired);
                     Assert.IsEmpty(last.Next);
-                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title.Male);
+                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title);
                 }
             }
         }
 
         [Test]
-        public void Recruit_CostsGoldAndLeadership_OnlyOnce()
+        public void Recruit_CostsOnlyLeadership_OnlyOnce()
         {
             int gold = _s.State.Gold, used = _s.LeadershipUsed;
             Recruit(ChampionContent.Warrior);
             ChampionDef def = _content.Champion(ChampionContent.Warrior);
-            Assert.AreEqual(gold - def.RecruitCost, _s.State.Gold);
+            Assert.AreEqual(gold, _s.State.Gold);
             Assert.AreEqual(used + def.LeadershipCost, _s.LeadershipUsed);
             string msg;
             Assert.IsFalse(_s.RecruitChampion(ChampionContent.Warrior, out msg));
-            Assert.IsFalse(_s.RecruitChampion(ChampionContent.Healer, out msg), "Знахарка приходит только после двух побед");
+            Assert.IsFalse(_s.RecruitChampion(ChampionContent.Healer, out msg), "Лекарка ещё в плену у брода");
+        }
+
+        [Test]
+        public void OldSave_WithoutTheScene_CanStillTakeTheHero()
+        {
+            string reason;
+            Assert.IsFalse(_s.CanRecruitChampion(ChampionContent.Archer, out reason));
+            _s.State.BattlesWon = 5; // одних побед мало, герой ждёт в своём месте
+            Assert.IsFalse(_s.CanRecruitChampion(ChampionContent.Archer, out reason));
+            _s.NodeState("hollow").Cleared = true;
+            Assert.IsTrue(_s.CanRecruitChampion(ChampionContent.Archer, out reason), reason);
+        }
+
+        /// <summary>Каждого героя встречают после его боя, и он вступает при любом ответе.</summary>
+        [TestCase(ChampionContent.Warrior)]
+        [TestCase(ChampionContent.Archer)]
+        [TestCase(ChampionContent.Healer)]
+        public void Champion_JoinsAfterHisBattle_WhateverTheAnswer(string id)
+        {
+            string encounter = _content.Node(_content.Champion(id).NodeId).EncounterId;
+            for (int answer = 0; answer < 2; answer++)
+            {
+                GameSession s = GameSession.NewGame(_content, 7);
+                int gold = s.State.Gold;
+                s.ApplyChoice(s.NextEvent(EventTrigger.AfterBattle, encounter), answer);
+                Assert.NotNull(s.FindChampion(id));
+                Assert.AreEqual(gold, s.State.Gold);
+                Assert.IsNull(s.NextEvent(EventTrigger.AfterBattle, encounter));
+            }
+        }
+
+        [Test]
+        public void OldSave_WithHiredHero_SkipsTheMeeting()
+        {
+            Recruit(ChampionContent.Warrior);
+            Assert.IsNull(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"));
+        }
+
+        [Test]
+        public void Champion_WaitsInCamp_WhenLeadershipIsShort()
+        {
+            _s.State.Hero.Leadership = _s.LeadershipUsed;
+            _s.NodeState("shore").Cleared = true;
+            _s.ApplyChoice(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"), 0);
+            ChampionDef def = _content.Champion(ChampionContent.Warrior);
+            Assert.IsTrue(_s.ChampionWaits(def));
+            _s.State.Hero.Leadership += def.LeadershipCost;
+            string msg;
+            Assert.IsTrue(_s.RecruitChampion(def.Id, out msg), msg);
+        }
+
+        /// <summary>Настороженный герой позже сам говорит, поверил ли он, а доверившийся сразу молчит.</summary>
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        public void WaryChampion_SpeaksAgain_AfterTheColumnIsFreed(int answer, bool speaks)
+        {
+            _s.ApplyChoice(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"), answer);
+            _s.NodeState("ravine").Cleared = true;
+            StoryEventDef trust = _content.Events.Find(e => e.Id == "trust_warrior");
+            _s.State.Day = _s.State.LastEventDay + 1;
+            Assert.AreEqual(speaks, _s.Meets(trust.Requirement));
         }
 
         [Test]
@@ -118,18 +180,19 @@ namespace Valkyrie.Tests
         }
 
         [Test]
-        public void Look_ChangesNameAndTitle_ButNotStats()
+        public void EachHeroHasOneSexSetByStory()
         {
-            string msg;
-            Assert.IsTrue(_s.RecruitChampion(ChampionContent.Warrior, true, out msg), msg);
-            ChampionState ch = _s.FindChampion(ChampionContent.Warrior);
+            Assert.IsFalse(_content.Champion(ChampionContent.Warrior).IsFemale);
+            Assert.IsTrue(_content.Champion(ChampionContent.Archer).IsFemale);
+            Assert.IsTrue(_content.Champion(ChampionContent.Healer).IsFemale);
+
+            // Облик не хранится в сохранении, поэтому старое сохранение с другим обликом откроется с правильным
+            Assert.IsNull(typeof(ChampionState).GetField("IsFemale"));
+
+            ChampionState ch = Recruit(ChampionContent.Warrior);
             BattleUnit u = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
-            Assert.AreEqual(Names.ChampionWarrior.Female, u.DisplayName);
-            Assert.AreEqual(Names.RankDuelist.Female, u.ChampionRank);
-            ch.IsFemale = false;
-            BattleUnit m = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
-            Assert.AreEqual(Names.ChampionWarrior.Male, m.DisplayName);
-            Assert.AreEqual(u.TotalHealth, m.TotalHealth);
+            Assert.AreEqual(Names.ChampionWarrior, u.DisplayName);
+            Assert.AreEqual(Names.RankDuelist, u.ChampionRank);
         }
 
         [Test]

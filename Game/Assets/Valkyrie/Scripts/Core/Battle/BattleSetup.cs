@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
+using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.Util;
 
 namespace Valkyrie.Core.Battle
@@ -13,7 +15,7 @@ namespace Valkyrie.Core.Battle
         public const int Columns = 11;
         public const int Rows = 8;
 
-        public static Battle Create(GameContent content, GameState state, EncounterDef encounter, bool spiritBlessingActive)
+        public static Battle Create(GameContent content, GameState state, EncounterDef encounter, bool spiritBlessingActive, SkirmishResult skirmish = null)
         {
             CampaignSettings s = content.Settings;
             var rng = new GameRandom(state.Random.NextUInt());
@@ -25,6 +27,7 @@ namespace Valkyrie.Core.Battle
                 HeroMana = state.Hero.Mana,
                 Morale = state.Morale
             };
+            battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen && string.IsNullOrEmpty(skirmish.ChampionId);
             foreach (string spellId in state.Hero.Spells)
             {
                 SpellDef sp;
@@ -33,7 +36,7 @@ namespace Valkyrie.Core.Battle
 
             int nextId = 1;
             var playerSquads = new List<Squad>();
-            foreach (Squad sq in state.Army) if (sq.Count > 0) playerSquads.Add(sq);
+            foreach (Squad sq in state.Army) if (sq.IsReady) playerSquads.Add(sq);
 
             var champions = new List<ChampionState>();
             foreach (ChampionState ch in state.Champions) if (!ch.IsDown) champions.Add(ch);
@@ -53,6 +56,8 @@ namespace Valkyrie.Core.Battle
                     hp += hp * s.VeteranHealthBonusPercent / 100;
                 }
                 if (sq.Trained) atk += s.MentorTrainedAttackBonus;
+                if (sq.HasTips) atk += ItemContent.SquadAttackBonus;
+                if (sq.HasShields) dfn += ItemContent.SquadDefenseBonus;
                 if (spiritBlessingActive) dfn += s.BlessingDefense;
 
                 int col = def.IsRanged ? 0 : 1;
@@ -79,7 +84,9 @@ namespace Valkyrie.Core.Battle
             {
                 ChampionState ch = champions[i];
                 UnitDef def = content.Unit(ch.RankId);
-                string name = content.Champion(ch.Id).Name.For(ch.IsFemale);
+                string name = content.Champion(ch.Id).Name;
+                WeaponDef weapon;
+                if (string.IsNullOrEmpty(ch.WeaponId) || !content.Weapons.TryGetValue(ch.WeaponId, out weapon)) weapon = new WeaponDef();
                 battle.Units.Add(new BattleUnit
                 {
                     Id = nextId++,
@@ -87,14 +94,14 @@ namespace Valkyrie.Core.Battle
                     Side = BattleSide.Player,
                     DisplayName = name,
                     ShortLabel = name.Substring(0, 3),
-                    ChampionRank = content.Rank(ch.RankId).Title.For(ch.IsFemale),
+                    ChampionRank = content.Rank(ch.RankId).Title,
                     ChampionId = ch.Id,
                     Count = 1,
                     StartCount = 1,
                     MaxHealth = def.Health,
                     TopHealth = def.Health,
-                    Attack = def.Attack + state.Hero.AttackBonus,
-                    Defense = def.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
+                    Attack = def.Attack + weapon.Attack + state.Hero.AttackBonus,
+                    Defense = def.Defense + weapon.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
                     Speed = def.Speed,
                     Position = HexCoord.FromOffset(def.IsRanged ? 0 : 1, playerRows[playerSquads.Count + i])
                 });
@@ -105,6 +112,13 @@ namespace Valkyrie.Core.Battle
             {
                 EnemyStackDef e = encounter.Enemies[i];
                 UnitDef def = content.Unit(e.UnitId);
+                int count = e.Count;
+                if (skirmish != null)
+                {
+                    count -= skirmish.LossesByStack[i];
+                    battle.SkirmishExperience += skirmish.LossesByStack[i] * def.ExperienceValue;
+                }
+                if (count <= 0) continue;
                 int col = def.IsRanged || def.Has(UnitTags.Boss) ? Columns - 1 : Columns - 2;
                 battle.Units.Add(new BattleUnit
                 {
@@ -112,11 +126,11 @@ namespace Valkyrie.Core.Battle
                     Def = def,
                     Side = BattleSide.Enemy,
                     DisplayName = def.NamePlural,
-                    Count = e.Count,
-                    StartCount = e.Count,
+                    Count = count,
+                    StartCount = count,
                     MaxHealth = def.Health,
                     TopHealth = def.Health,
-                    Attack = def.Attack,
+                    Attack = def.Attack + (battle.HeroIsDown ? s.Skirmish.FallenEnemyAttackBonus : 0),
                     Defense = def.Defense,
                     Speed = def.Speed,
                     Position = HexCoord.FromOffset(col, enemyRows[i])

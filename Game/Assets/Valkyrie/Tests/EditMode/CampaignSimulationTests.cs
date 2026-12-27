@@ -4,6 +4,7 @@ using Valkyrie.Core.Battle;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
 
 namespace Valkyrie.Tests
 {
@@ -15,20 +16,21 @@ namespace Valkyrie.Tests
     {
         private static readonly string[] Route = { "shore", "camp", "hollow", "camp", "shore", "burnt", "ford", "camp", "hollow", "ford", "wolf", "ford", "ravine", "lair" };
 
-        /// <summary>Та же кампания с героями: каждый третий прогон идёт по первой ветке, по второй или по смешанной.</summary>
+        /// <summary>Герои отряда приходят сами и без платы, поэтому бот берёт их всегда: каждый третий прогон идёт по первой ветке, по второй или по смешанной.</summary>
         [Test]
         public void Bot_WithChampions_CanFinishCampaign_OnMostSeeds()
-        {
-            RunCampaigns(true);
-        }
-
-        [Test]
-        public void Bot_CanFinishCampaign_OnMostSeeds()
         {
             RunCampaigns(false);
         }
 
-        private static void RunCampaigns(bool champions)
+        /// <summary>То же, но перед каждой битвой предводитель выходит один и перебивает передовой отряд.</summary>
+        [Test]
+        public void Bot_WithTheLeadersDuels_CanFinishCampaign_OnMostSeeds()
+        {
+            RunCampaigns(true);
+        }
+
+        private static void RunCampaigns(bool duels)
         {
             GameContent content = DefaultContent.Create();
             int wins = 0;
@@ -37,7 +39,7 @@ namespace Valkyrie.Tests
             for (uint seed = 1; seed <= runs; seed++)
             {
                 string summary;
-                if (PlayCampaign(content, seed, out summary, champions)) wins++;
+                if (PlayCampaign(content, seed, out summary, duels)) wins++;
                 lines.Add("seed " + seed + ": " + summary);
             }
             TestContext.WriteLine("Побед бота: " + wins + "/" + runs);
@@ -45,10 +47,11 @@ namespace Valkyrie.Tests
             Assert.GreaterOrEqual(wins, runs / 2, "Срез слишком сложный для бота: проверьте баланс");
         }
 
-        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool champions = false)
+        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool duels = false)
         {
             GameSession s = GameSession.NewGame(content, seed);
             MarkEvent(s, EventTrigger.NewGame, null);
+            var packs = new HashSet<string>();
             int battles = 0, killed = 0, retreats = 0;
             for (int guard = 0; guard < 200 && !s.IsVictory && !s.IsDefeat; guard++)
             {
@@ -56,11 +59,24 @@ namespace Valkyrie.Tests
                 if (next == null) break;
                 if (!s.Travel(next).Success) { summary = "не смог пройти в " + next; return false; }
                 MarkEvent(s, EventTrigger.EnterNode, next);
-                if (s.InSettlement) { if (champions) VisitChampions(s); VisitCamp(s); }
-                if (champions) PromoteChampions(s, seed);
+                if (s.InSettlement) { VisitChampions(s); VisitCamp(s); WaitForRecruits(s); }
+                PromoteChampions(s, seed);
                 if (s.CurrentNodeHasBattle)
                 {
-                    Battle b = s.CreateBattle(s.CurrentNode.EncounterId);
+                    // Сначала стаи этой земли, как в открытом мире: с них золото и опыт
+                    foreach (string pack in DifficultyTests.PacksAround(s.CurrentNode.EncounterId))
+                    {
+                        if (!packs.Add(pack)) continue;
+                        Battle p = Fight(s, pack, duels);
+                        AutoPlay(p);
+                        battles++;
+                        foreach (SquadReport sr in s.FinishBattle(p).Squads) killed += sr.Killed;
+                        string node = s.State.CurrentNodeId;
+                        s.ReturnToSettlement();
+                        Resupply(s, seed);
+                        s.State.CurrentNodeId = node;
+                    }
+                    Battle b = Fight(s, s.CurrentNode.EncounterId, duels);
                     AutoPlay(b);
                     battles++;
                     BattleReport rep = s.FinishBattle(b);
@@ -74,6 +90,20 @@ namespace Valkyrie.Tests
             foreach (ChampionState ch in s.State.Champions)
                 summary += ", " + s.ChampionTitle(ch) + " (опыт " + ch.Experience + ", убито " + ch.Kills + (ch.IsDown ? ", пал" : "") + ")";
             return s.IsVictory;
+        }
+
+        /// <summary>Полная остановка в стойбище: герои, лечение, отдых, найм.</summary>
+        public static void Resupply(GameSession s, uint seed)
+        {
+            VisitChampions(s);
+            VisitCamp(s);
+            WaitForRecruits(s);
+            PromoteChampions(s, seed);
+        }
+
+        private static void WaitForRecruits(GameSession s)
+        {
+            for (int day = 0; day < 3 && s.LeadershipFree >= 40 && s.State.Gold >= 100; day++) VisitCamp(s);
         }
 
         private static void VisitChampions(GameSession s)
@@ -94,6 +124,17 @@ namespace Valkyrie.Tests
             }
         }
 
+        /// <summary>Битва; duel — предводитель до неё вышел один и перебил передовой отряд.</summary>
+        public static Battle Fight(GameSession s, string encounter, bool duel)
+        {
+            if (!duel) return s.CreateBattle(encounter);
+            EncounterDef enc = s.Content.Encounter(encounter);
+            var first = new SkirmishResult { EncounterId = encounter, Outcome = SkirmishOutcome.Cleared, LossesByStack = s.SkirmishVanguard(enc) };
+            Battle b = BattleSetup.Create(s.Content, s.State, enc, s.SpiritBlessingActiveHere, first);
+            b.Start();
+            return b;
+        }
+
         private static string NextStep(GameSession s)
         {
             // Если слабы — домой; иначе к ближайшей невыигранной цели (BFS по карте)
@@ -101,7 +142,7 @@ namespace Valkyrie.Tests
             foreach (Squad sq in s.State.Army) wounded += sq.Wounded;
             int strength = s.TotalUnits;
             foreach (ChampionState ch in s.State.Champions) if (!ch.IsDown) strength += 7; // герой занимает лидерство семи копейщиков
-            bool weak = strength < 40 || wounded > 8 || s.State.Provisions < 8;
+            bool weak = (strength < 40 || wounded > 8 || s.State.Provisions < 8) && s.State.Gold >= 60; // без денег в стойбище делать нечего
             if (weak && !s.InSettlement) return PathFirstStep(s, n => n.Id == "camp");
             if (weak && s.InSettlement) return PathFirstStep(s, n => n.Type == NodeType.Battle && !s.NodeState(n.Id).Cleared);
             return PathFirstStep(s, n => (n.Type == NodeType.Battle || n.Type == NodeType.BossLair) && !s.NodeState(n.Id).Cleared

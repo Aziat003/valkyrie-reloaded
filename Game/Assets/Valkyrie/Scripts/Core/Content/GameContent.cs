@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
 
 namespace Valkyrie.Core.Content
 {
@@ -20,6 +22,15 @@ namespace Valkyrie.Core.Content
 
         public readonly List<ChampionDef> Champions = new List<ChampionDef>();
         public readonly Dictionary<string, ChampionRankDef> Ranks = new Dictionary<string, ChampionRankDef>();
+
+        public readonly Dictionary<string, WeaponDef> Weapons = new Dictionary<string, WeaponDef>();
+        public readonly List<ExpeditionDef> Expeditions = new List<ExpeditionDef>();
+        public readonly List<GearDef> Gear = new List<GearDef>();
+        public readonly List<PerkBranchDef> PerkBranches = new List<PerkBranchDef>();
+        public readonly List<PerkDef> Perks = new List<PerkDef>();
+
+        public readonly List<ItemDef> Items = new List<ItemDef>();
+        public readonly List<RecipeDef> Recipes = new List<RecipeDef>();
 
         public CampaignSettings Settings = new CampaignSettings();
 
@@ -64,6 +75,37 @@ namespace Valkyrie.Core.Content
             return def;
         }
 
+        public WeaponDef Weapon(string id)
+        {
+            WeaponDef def;
+            if (!Weapons.TryGetValue(id, out def)) throw new KeyNotFoundException("Нет оружия с id '" + id + "'");
+            return def;
+        }
+
+        public GearDef GearItem(string id)
+        {
+            foreach (GearDef g in Gear) if (g.Id == id) return g;
+            throw new KeyNotFoundException("Нет вещи с id '" + id + "'");
+        }
+
+        public PerkDef Perk(string id)
+        {
+            foreach (PerkDef p in Perks) if (p.Id == id) return p;
+            throw new KeyNotFoundException("Нет умения с id '" + id + "'");
+        }
+
+        public ItemDef Item(string id)
+        {
+            foreach (ItemDef i in Items) if (i.Id == id) return i;
+            throw new KeyNotFoundException("Нет предмета с id '" + id + "'");
+        }
+
+        public RecipeDef Recipe(string id)
+        {
+            foreach (RecipeDef r in Recipes) if (r.Id == id) return r;
+            throw new KeyNotFoundException("Нет рецепта с id '" + id + "'");
+        }
+
         public StoryEventDef Event(string id)
         {
             foreach (StoryEventDef e in Events) if (e.Id == id) return e;
@@ -76,6 +118,11 @@ namespace Valkyrie.Core.Content
         public void Add(MapNodeDef def) { Nodes[def.Id] = def; NodeList.Add(def); }
         public void Add(ChampionDef def) { Champions.Add(def); }
         public void Add(ChampionRankDef def) { Ranks[def.Id] = def; }
+        public void Add(GearDef def) { Gear.Add(def); }
+        public void Add(PerkBranchDef def) { PerkBranches.Add(def); }
+        public void Add(PerkDef def) { Perks.Add(def); }
+        public void Add(ItemDef def) { Items.Add(def); }
+        public void Add(RecipeDef def) { Recipes.Add(def); }
         public void Add(StoryEventDef def) { Events.Add(def); }
         public void Connect(string a, string b, int days) { Edges.Add(new MapEdgeDef(a, b, days)); }
 
@@ -112,6 +159,8 @@ namespace Valkyrie.Core.Content
             {
                 if ((ev.Trigger == EventTrigger.EnterNode || ev.Trigger == EventTrigger.VisitSettlement) && !Nodes.ContainsKey(ev.NodeId ?? ""))
                     errors.Add("Событие " + ev.Id + ": нет точки " + ev.NodeId);
+                if (!string.IsNullOrEmpty(ev.Requirement.EventSeen) && !Events.Exists(x => x.Id == ev.Requirement.EventSeen) && !StoryContent.PlaceEvents.Contains(ev.Requirement.EventSeen))
+                    errors.Add("Событие " + ev.Id + ": нет события " + ev.Requirement.EventSeen);
                 foreach (EventChoice c in ev.Choices)
                     foreach (Effect fx in c.Effects) CheckEffect(fx, "Событие " + ev.Id, errors);
             }
@@ -128,6 +177,11 @@ namespace Valkyrie.Core.Content
                 if (!Units.ContainsKey(rank.Id)) errors.Add("Звание " + rank.Id + ": нет юнита с тем же id");
                 foreach (string next in rank.Next)
                     if (!Ranks.ContainsKey(next)) errors.Add("Звание " + rank.Id + ": нет следующего звания " + next);
+            }
+            foreach (RecipeDef r in Recipes)
+            {
+                foreach (ItemAmount a in r.Cost) if (!Items.Exists(i => i.Id == a.Id)) errors.Add("Рецепт " + r.Id + ": нет предмета " + a.Id);
+                if (r.Kind == RecipeKind.Item && r.Provisions <= 0 && !Items.Exists(i => i.Id == r.ItemId)) errors.Add("Рецепт " + r.Id + ": нет предмета " + r.ItemId);
             }
             return errors;
         }
@@ -162,6 +216,16 @@ namespace Valkyrie.Core.Content
         public StartingSquad(string unitId, int count) { UnitId = unitId; Count = count; }
     }
 
+    /// <summary>Воины, которые приходят в стойбище наниматься после победы в точке карты.</summary>
+    [Serializable]
+    public class RecruitUnlock
+    {
+        public string UnitId;
+        public string NodeId;
+        public int Available;
+        public int RegenPerRest;
+    }
+
     /// <summary>Числа баланса кампании, собраны в одном месте.</summary>
     [Serializable]
     public class CampaignSettings
@@ -178,6 +242,7 @@ namespace Valkyrie.Core.Content
         public int MaxSquads = 5;
         public List<StartingSquad> StartingArmy = new List<StartingSquad>();
         public List<string> StartingSpells = new List<string>();
+        public List<RecruitUnlock> RecruitUnlocks = new List<RecruitUnlock>();
 
         // Провизия: за каждый день пути армия съедает 1 + (число воинов / UnitsPerProvision)
         public int UnitsPerProvision = 20;
@@ -204,6 +269,10 @@ namespace Valkyrie.Core.Content
         public int WoundedPercentShamanBonus = 5; // за каждый пункт шаманского пути
         public int HealCostPercent = 50;          // от цены найма
 
+        // Добровольцы: если войско почти выбито, а нанять не на что, за день отдыха приходят копейщики без платы
+        public int VolunteersBelow = 30;
+        public int VolunteersPerRest = 4;
+
         // Герои отряда: лечение павшего стоит столько золота за каждую ступень звания
         public int ChampionHealCostPerRank = 25;
 
@@ -222,5 +291,11 @@ namespace Valkyrie.Core.Content
         public int LeadershipPerLevel = 30;
         public int ManaPerLevel = 4;
         public int BaseXpToLevel = 100;
+
+        // Личный бой героя перед битвой
+        public SkirmishSettings Skirmish = new SkirmishSettings();
+
+        // Добыча и мастерская
+        public CraftingSettings Crafting = new CraftingSettings();
     }
 }

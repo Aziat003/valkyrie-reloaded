@@ -111,6 +111,20 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Offering_ClosedAfterSpiritIsDefeated()
+        {
+            GameSession s = GameSession.NewGame(_content, 1);
+            s.State.CurrentNodeId = "shrine";
+            Assert.IsTrue(s.CanMakeOffering);
+            s.ApplyEffects(_content.Encounter(GameSession.SpiritEncounterId).OnVictory, new System.Collections.Generic.List<string>());
+            int provisions = s.State.Provisions;
+            string msg;
+            Assert.IsFalse(s.MakeOffering(out msg));
+            Assert.AreEqual(provisions, s.State.Provisions);
+            Assert.IsFalse(s.CanChallengeSpirit);
+        }
+
+        [Test]
         public void Offering_GivesBlessingInSpiritLands()
         {
             GameSession s = GameSession.NewGame(_content, 1);

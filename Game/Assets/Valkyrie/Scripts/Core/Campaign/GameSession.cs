@@ -63,6 +63,9 @@ namespace Valkyrie.Core.Campaign
         {
             Content = content;
             State = state;
+            PrepareHero();
+            PrepareBag();
+            UnlockRecruits(null); // в сохранениях прежних версий этих воинов ещё не было
         }
 
         public CampaignSettings Settings { get { return Content.Settings; } }
@@ -139,7 +142,7 @@ namespace Valkyrie.Core.Campaign
 
         public int TotalUnits
         {
-            get { int n = 0; foreach (Squad s in State.Army) n += s.Count; return n; }
+            get { int n = 0; foreach (Squad s in State.Army) if (!s.IsAway) n += s.Count; return n; }
         }
 
         public int LeadershipUsed
@@ -175,11 +178,22 @@ namespace Valkyrie.Core.Campaign
             if (r == null) return true;
             if (!string.IsNullOrEmpty(r.FlagSet) && !HasFlag(r.FlagSet)) return false;
             if (!string.IsNullOrEmpty(r.FlagNotSet) && HasFlag(r.FlagNotSet)) return false;
+            if (!string.IsNullOrEmpty(r.ClearedNode) && !NodeState(r.ClearedNode).Cleared) return false;
+            if (!string.IsNullOrEmpty(r.EventSeen) && !EventSeen(r.EventSeen)) return false;
+            if (!string.IsNullOrEmpty(r.ChampionPresent) && FindChampion(r.ChampionPresent) == null) return false;
+            if (!string.IsNullOrEmpty(r.ChampionAbsent) && FindChampion(r.ChampionAbsent) != null) return false;
+            if (State.Day < r.MinDay) return false;
+            if (r.NewDay && State.Day <= State.LastEventDay) return false;
             if (ClearedBattles < r.MinClearedBattles) return false;
             if (State.Gold < r.MinGold) return false;
             if (State.Provisions < r.MinProvisions) return false;
             return true;
         }
+
+        public bool EventSeen(string id) { return State.FiredEvents.Contains(id); }
+
+        /// <summary>Партия только началась: герой ещё не взял отцовское копьё.</summary>
+        public bool HeroIsUnarmed { get { return HasFlag(StoryContent.FlagShoreStart) && !HasFlag(StoryContent.FlagSpearTaken); } }
 
         public string SquadName(Squad s)
         {
@@ -210,7 +224,7 @@ namespace Valkyrie.Core.Campaign
             // Новобранцы вливаются в обычный отряд того же типа, но не в ветеранский
             foreach (Squad s in State.Army)
             {
-                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained)
+                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained && !s.IsAway)
                 {
                     s.Count += count;
                     return s;
@@ -264,6 +278,7 @@ namespace Valkyrie.Core.Campaign
                 h.MaxMana += Settings.ManaPerLevel;
                 h.Mana = h.MaxMana;
                 if (h.Level % 2 == 0) h.AttackBonus++; else h.DefenseBonus++;
+                Log(h.Name + ": уровень " + h.Level + ". Можно выбрать новое умение.");
             }
             return levels;
         }
@@ -293,8 +308,8 @@ namespace Valkyrie.Core.Campaign
             reason = null;
             MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
             if (edge == null) { reason = "Туда нет прямой дороги."; return false; }
-            if (!NodeState(nodeId).Revealed) { reason = "Это место ещё не найдено."; return false; }
             MapNodeDef def = Content.Node(nodeId);
+            if (!NodeState(nodeId).Revealed) { reason = def.LockedHint ?? "Это место ещё не найдено."; return false; }
             if (!Meets(def.Requirement)) { reason = def.LockedHint ?? "Пока туда не пройти."; return false; }
             return true;
         }
@@ -310,7 +325,7 @@ namespace Valkyrie.Core.Campaign
             }
             MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
             int need = edge.Days * ProvisionsPerDay;
-            State.Day += edge.Days;
+            PassDays(edge.Days);
             if (State.Provisions >= need)
             {
                 State.Provisions -= need;
@@ -331,6 +346,7 @@ namespace Valkyrie.Core.Campaign
             State.CurrentNodeId = nodeId;
             NodeState(nodeId).Visited = true;
             result.Success = true;
+            Log("Переход: " + Content.Node(nodeId).Name + ". " + result.Message);
             return result;
         }
 
@@ -375,6 +391,8 @@ namespace Valkyrie.Core.Campaign
         public void MarkEventFired(StoryEventDef e)
         {
             if (!State.FiredEvents.Contains(e.Id)) State.FiredEvents.Add(e.Id);
+            State.LastEventDay = State.Day;
+            if (e.Choices.Count == 0) Log(e.Title + ".");
         }
 
         public ChoiceResult ApplyChoice(StoryEventDef e, int choiceIndex)
@@ -389,6 +407,7 @@ namespace Valkyrie.Core.Campaign
                 return result;
             }
             if (!string.IsNullOrEmpty(choice.ResultText)) result.Messages.Add(choice.ResultText);
+            Log(e.Title + ": " + choice.Text);
             result.StartEncounterId = ApplyEffects(choice.Effects, result.Messages);
             return result;
         }
@@ -466,6 +485,9 @@ namespace Valkyrie.Core.Campaign
                             messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
                         }
                         break;
+                    case EffectType.JoinChampion:
+                        messages.Add(JoinChampion(fx.StringArg));
+                        break;
                 }
             }
             return encounter;
@@ -487,8 +509,9 @@ namespace Valkyrie.Core.Campaign
         public Battle.Battle CreateBattle(string encounterId)
         {
             EncounterDef enc = Content.Encounter(encounterId);
-            Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere);
+            Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere, TakeSkirmish(encounterId));
             b.Start();
+            RecordEncounter(encounterId);
             return b;
         }
 
@@ -550,7 +573,11 @@ namespace Valkyrie.Core.Campaign
             }
             int battleExperience = 0;
             foreach (BattleUnit bu in battle.Units)
-                if (bu.Side == BattleSide.Enemy) battleExperience += bu.StartCount * bu.Def.ExperienceValue;
+            {
+                if (bu.Side != BattleSide.Enemy) continue;
+                battleExperience += bu.StartCount * bu.Def.ExperienceValue;
+                RecordFoe(bu.Def.Id, bu.StartCount - bu.Count);
+            }
             foreach (BattleUnit bu in battle.Units)
                 if (bu.ChampionId != null) FinishChampion(bu, won, battleExperience, report);
 
@@ -560,16 +587,18 @@ namespace Valkyrie.Core.Campaign
             if (won)
             {
                 moraleDelta += Settings.MoraleVictory;
-                report.Experience = battleExperience;
-                report.LevelsGained = AddHeroExperience(battleExperience);
+                report.Experience = battleExperience + battle.SkirmishExperience;
+                report.LevelsGained = AddHeroExperience(report.Experience);
                 report.Gold = enc.RewardGold;
                 report.Provisions = enc.RewardProvisions;
                 State.Gold += enc.RewardGold;
                 State.Provisions += enc.RewardProvisions;
                 State.BattlesWon++;
+                Crafting.WorkDaysUsed = 0; // стало спокойнее, люди снова выходят на работу
 
                 MapNodeDef node = CurrentNode;
                 if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
+                UnlockRecruits(report.Messages);
                 ApplyEffects(enc.OnVictory, report.Messages);
             }
             else
@@ -579,6 +608,8 @@ namespace Valkyrie.Core.Campaign
                 if (enc.IsSpiritChallenge) SetFlag(Settings.SpiritAngryFlag);
             }
 
+            Log((won ? "Победа: " : "Бой не выигран: ") + enc.Name + "." + (won ? " Опыт +" + report.Experience + ", золото +" + report.Gold + "." : ""));
+            foreach (string m in report.Messages) Log(m);
             ChangeMorale(moraleDelta);
             report.MoraleChange = moraleDelta;
             return report;
@@ -600,6 +631,23 @@ namespace Valkyrie.Core.Campaign
         {
             foreach (RecruitSlot s in State.Settlement.Recruits) if (s.UnitId == unitId) return s;
             return null;
+        }
+
+        /// <summary>Добавить в стойбище воинов, которых привлекли победы.</summary>
+        private void UnlockRecruits(List<string> messages)
+        {
+            foreach (RecruitUnlock u in Settings.RecruitUnlocks)
+            {
+                if (RecruitSlot(u.UnitId) != null || !IsCleared(u.NodeId)) continue;
+                State.Settlement.Recruits.Add(new RecruitSlot { UnitId = u.UnitId, Available = u.Available, RegenPerRest = u.RegenPerRest });
+                if (messages != null) messages.Add("В стойбище теперь можно нанять новый отряд: " + Content.Unit(u.UnitId).NamePlural + ".");
+            }
+        }
+
+        private bool IsCleared(string nodeId)
+        {
+            foreach (NodeState n in State.Nodes) if (n.Id == nodeId) return n.Cleared;
+            return false;
         }
 
         public int MilitaryDiscountPercent
@@ -655,6 +703,7 @@ namespace Valkyrie.Core.Campaign
         {
             message = null;
             if (!InSettlement) { message = "Лечить можно только в стойбище."; return false; }
+            if (sq.IsAway) { message = "Отряд в походе."; return false; }
             if (sq.Wounded <= 0) { message = "Раненых нет."; return false; }
             int cost = HealCost(sq);
             if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
@@ -680,11 +729,15 @@ namespace Valkyrie.Core.Campaign
         /// <summary>Отдых в стойбище: день проходит, мана и мораль восстанавливаются, приходят новобранцы.</summary>
         public void Rest(out string message)
         {
-            State.Day++;
+            PassDays(1);
             State.Hero.Mana = State.Hero.MaxMana;
             ChangeMorale(Settings.MoraleRest);
             foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
             message = "Армия отдохнула. Мана восстановлена, мораль выросла, пришли новые добровольцы.";
+            if (TotalUnits < Settings.VolunteersBelow && State.Gold < RecruitPrice(DefaultContent.Spearman) * Settings.VolunteersPerRest
+                && LeadershipFree >= Content.Unit(DefaultContent.Spearman).LeadershipCost * Settings.VolunteersPerRest
+                && AddSquad(DefaultContent.Spearman, Settings.VolunteersPerRest, false) != null)
+                message = "Армия отдохнула. Войско поредело, а платить нечем: " + Settings.VolunteersPerRest + " копейщика пришли сами, без платы.";
         }
 
         /// <summary>Оставить ветеранский отряд в стойбище наставниками. Отряд уходит из армии навсегда.</summary>
@@ -692,6 +745,7 @@ namespace Valkyrie.Core.Campaign
         {
             message = null;
             if (!InSettlement) { message = "Наставников оставляют только в стойбище."; return false; }
+            if (sq.IsAway) { message = "Отряд в походе."; return false; }
             if (!sq.IsVeteran) { message = "Наставниками могут стать только ветераны."; return false; }
             State.Settlement.Mentors.Add(new Mentor { Name = sq.VeteranName, UnitId = sq.UnitId, Count = sq.Count + sq.Wounded });
             State.Army.Remove(sq);
@@ -708,14 +762,17 @@ namespace Valkyrie.Core.Campaign
         {
             get
             {
-                return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag(Settings.BlessingFlag)
+                return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag(Settings.BlessingFlag) && !SpiritDefeated
                        && !HasFlag(Settings.SpiritAngryFlag) && State.Provisions >= Settings.OfferingProvisions;
             }
         }
 
+        /// <summary>Хозяин побеждён: дар уже получен, подношение ему не нужно.</summary>
+        public bool SpiritDefeated { get { return HasFlag("spirit_gift"); } }
+
         public bool CanChallengeSpirit
         {
-            get { return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag("spirit_gift"); }
+            get { return CurrentNode.Type == NodeType.SpiritPlace && !SpiritDefeated; }
         }
 
         public bool MakeOffering(out string message)
@@ -727,6 +784,7 @@ namespace Valkyrie.Core.Campaign
             ChangeMorale(Settings.MoraleOffering);
             NodeState(State.CurrentNodeId).Cleared = true;
             message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите).";
+            Log(message);
             return true;
         }
 

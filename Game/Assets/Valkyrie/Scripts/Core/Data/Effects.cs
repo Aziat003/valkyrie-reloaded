@@ -18,7 +18,8 @@ namespace Valkyrie.Core.Data
         RevealNode,       // StringArg = id точки на карте
         Leadership,
         MaxMana,
-        LearnSpell        // StringArg = id заклинания
+        LearnSpell,       // StringArg = id заклинания
+        JoinChampion      // StringArg = id героя отряда
     }
 
     /// <summary>Одно последствие выбора: «+50 золота», «флаг X», «начать бой Y».</summary>
@@ -45,6 +46,12 @@ namespace Valkyrie.Core.Data
     {
         public string FlagSet;        // должен быть поднят
         public string FlagNotSet;     // не должен быть поднят
+        public string ClearedNode;    // бой на этой точке карты должен быть выигран
+        public string EventSeen;      // это событие уже случилось
+        public string ChampionPresent; // этот герой уже в войске
+        public string ChampionAbsent;  // этого героя в войске ещё нет
+        public int MinDay;            // не раньше этого дня
+        public bool NewDay;           // сегодня других событий ещё не было: длинные разговоры не идут подряд
         public int MinClearedBattles; // сколько боёв на карте уже выиграно
         public int MinGold;
         public int MinProvisions;
