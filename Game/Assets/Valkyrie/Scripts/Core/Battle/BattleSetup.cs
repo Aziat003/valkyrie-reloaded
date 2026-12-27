@@ -84,7 +84,7 @@ namespace Valkyrie.Core.Battle
             {
                 ChampionState ch = champions[i];
                 UnitDef def = content.Unit(ch.RankId);
-                string name = content.Champion(ch.Id).Name.For(ch.IsFemale);
+                string name = content.Champion(ch.Id).Name;
                 WeaponDef weapon;
                 if (string.IsNullOrEmpty(ch.WeaponId) || !content.Weapons.TryGetValue(ch.WeaponId, out weapon)) weapon = new WeaponDef();
                 battle.Units.Add(new BattleUnit
@@ -94,7 +94,7 @@ namespace Valkyrie.Core.Battle
                     Side = BattleSide.Player,
                     DisplayName = name,
                     ShortLabel = name.Substring(0, 3),
-                    ChampionRank = content.Rank(ch.RankId).Title.For(ch.IsFemale),
+                    ChampionRank = content.Rank(ch.RankId).Title,
                     ChampionId = ch.Id,
                     Count = 1,
                     StartCount = 1,

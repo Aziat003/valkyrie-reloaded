@@ -151,7 +151,7 @@ namespace Valkyrie.Game.World
         {
             GameSession s = World.Game;
             string key = s.State.ActiveChampionId + "|" + s.State.Hero.WeaponId + s.State.Hero.ArmorId;
-            foreach (ChampionState ch in s.State.Champions) key += "|" + ch.Id + ch.RankId + ch.WeaponId + ch.IsFemale + ch.IsDown;
+            foreach (ChampionState ch in s.State.Champions) key += "|" + ch.Id + ch.RankId + ch.WeaponId + ch.IsDown;
             return key;
         }
 

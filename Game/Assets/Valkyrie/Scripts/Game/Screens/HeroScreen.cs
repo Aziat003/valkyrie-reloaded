@@ -322,7 +322,7 @@ namespace Valkyrie.Game.Screens
             if (s.AnyPerkAvailable) goals.Add("Выбрать умение: " + s.State.Hero.Name + "  [K]");
             if (s.AnyChampionCanPromote) goals.Add("Выбрать звание герою отряда  [G]");
             foreach (ChampionDef c in s.Content.Champions)
-                if (s.FindChampion(c.Id) == null && s.State.BattlesWon >= c.MinBattlesWon) goals.Add("В стойбище ждёт герой: " + c.Name.For(c.FemaleByDefault));
+                if (s.FindChampion(c.Id) == null && s.State.BattlesWon >= c.MinBattlesWon) goals.Add("В стойбище ждёт герой: " + c.Name);
             foreach (string g in goals)
             {
                 float h = Ui.Body.CalcHeight(new GUIContent("• " + g), left.width - 28);

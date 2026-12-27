@@ -67,7 +67,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Archer, Name = Names.ChampionArcher, FemaleByDefault = true, RootRankId = Hunter, RecruitCost = 90, MinBattlesWon = 1,
+                Id = Archer, Name = Names.ChampionArcher, IsFemale = true, RootRankId = Hunter, RecruitCost = 90, MinBattlesWon = 1,
                 Story = "Знает все тропы у озера. Может остаться с луком или пересесть в седло."
             });
             Rank(c, 0, Names.RankHunter, "Начальное звание. Стреляет издалека, в рукопашной бьёт вполсилы.",
@@ -91,7 +91,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Healer, Name = Names.ChampionHealer, FemaleByDefault = true, RootRankId = Herbalist, RecruitCost = 90, MinBattlesWon = 2,
+                Id = Healer, Name = Names.ChampionHealer, IsFemale = true, RootRankId = Herbalist, RecruitCost = 90, MinBattlesWon = 2,
                 Story = "Учится у шаманки и лечить, и звать грозу. Всерьёз освоить можно что-то одно."
             });
             Rank(c, 0, Names.RankHerbalist, "Начальное звание. Лечит своих, бьёт слабо.",
@@ -111,12 +111,12 @@ namespace Valkyrie.Core.Content
                     Tags = UnitTags.Ranged | UnitTags.Splash });
         }
 
-        private static void Rank(GameContent c, int xp, GenderedName title, string description, UnitDef unit, params string[] next)
+        private static void Rank(GameContent c, int xp, string title, string description, UnitDef unit, params string[] next)
         {
             unit.Faction = Faction.Player;
             unit.Tags |= UnitTags.Champion;
-            unit.Name = title.Male; // имя и звание с учётом облика подставляет BattleSetup
-            unit.NamePlural = title.Male;
+            unit.Name = title; // имя героя и звание подставляет BattleSetup
+            unit.NamePlural = title;
             unit.ShortName = "Гер";
             unit.LeadershipCost = 0; // лидерство берётся за героя (ChampionDef), а не за звание
             unit.RecruitCost = 0;

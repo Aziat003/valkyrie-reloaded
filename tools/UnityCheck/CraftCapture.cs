@@ -106,7 +106,7 @@ public class CraftCapture : MonoBehaviour
         R.OpenWorkshop();
         yield return Wait(0.3f); yield return Shot("03_workshop_empty");
         s.State.Gold = 3000; s.State.BattlesWon = 4; s.State.Hero.Leadership = 400; s.Crafting.Wood = s.Crafting.Stone = 150;
-        foreach (var def in s.Content.Champions) { s.RecruitChampion(def.Id, def.FemaleByDefault, out msg); Debug.Log("CAP " + msg); }
+        foreach (var def in s.Content.Champions) { s.RecruitChampion(def.Id, out msg); Debug.Log("CAP " + msg); }
         foreach (string id in new[] { WeaponContent.Sword1, WeaponContent.Staff1, WeaponContent.Bow1, WeaponContent.Sword2, WeaponContent.Staff2, WeaponContent.Spear2 }) { s.Craft(id, out msg); Debug.Log("CAP " + msg); }
         s.EquipChampion(s.State.Champions[0], WeaponContent.Sword1, out msg);
         s.SetCampWork(CampWork.Woodcutting, out msg);

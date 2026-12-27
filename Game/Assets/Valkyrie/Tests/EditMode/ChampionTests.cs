@@ -45,15 +45,15 @@ namespace Valkyrie.Tests
             {
                 ChampionRankDef root = _content.Rank(def.RootRankId);
                 Assert.AreEqual(0, root.ExperienceRequired);
-                Assert.AreEqual(2, root.Next.Count, def.Name.Male);
+                Assert.AreEqual(2, root.Next.Count, def.Name);
                 foreach (string id in root.Next)
                 {
                     ChampionRankDef second = _content.Rank(id);
-                    Assert.AreEqual(1, second.Next.Count, second.Title.Male);
+                    Assert.AreEqual(1, second.Next.Count, second.Title);
                     ChampionRankDef last = _content.Rank(second.Next[0]);
                     Assert.Greater(last.ExperienceRequired, second.ExperienceRequired);
                     Assert.IsEmpty(last.Next);
-                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title.Male);
+                    Assert.IsNotEmpty(_content.Unit(last.Id).AbilityLines(), last.Title);
                 }
             }
         }
@@ -128,18 +128,19 @@ namespace Valkyrie.Tests
         }
 
         [Test]
-        public void Look_ChangesNameAndTitle_ButNotStats()
+        public void EachHeroHasOneSexSetByStory()
         {
-            string msg;
-            Assert.IsTrue(_s.RecruitChampion(ChampionContent.Warrior, true, out msg), msg);
-            ChampionState ch = _s.FindChampion(ChampionContent.Warrior);
+            Assert.IsFalse(_content.Champion(ChampionContent.Warrior).IsFemale);
+            Assert.IsTrue(_content.Champion(ChampionContent.Archer).IsFemale);
+            Assert.IsTrue(_content.Champion(ChampionContent.Healer).IsFemale);
+
+            // Облик не хранится в сохранении, поэтому старое сохранение с другим обликом откроется с правильным
+            Assert.IsNull(typeof(ChampionState).GetField("IsFemale"));
+
+            ChampionState ch = Recruit(ChampionContent.Warrior);
             BattleUnit u = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
-            Assert.AreEqual(Names.ChampionWarrior.Female, u.DisplayName);
-            Assert.AreEqual(Names.RankDuelist.Female, u.ChampionRank);
-            ch.IsFemale = false;
-            BattleUnit m = _s.CreateBattle("e_shore").Units.Find(x => x.ChampionId == ch.Id);
-            Assert.AreEqual(Names.ChampionWarrior.Male, m.DisplayName);
-            Assert.AreEqual(u.TotalHealth, m.TotalHealth);
+            Assert.AreEqual(Names.ChampionWarrior, u.DisplayName);
+            Assert.AreEqual(Names.RankDuelist, u.ChampionRank);
         }
 
         [Test]

@@ -163,7 +163,7 @@ namespace Valkyrie.Core.Campaign
             };
             ChampionState champion = string.IsNullOrEmpty(sk.ChampionId) ? null : FindChampion(sk.ChampionId);
             string name = champion != null ? ChampionName(champion) : State.Hero.Name;
-            bool female = champion != null && champion.IsFemale;
+            bool female = champion != null && Content.Champion(champion.Id).IsFemale;
             if (champion == null) State.Hero.Mana = Math.Min(State.Hero.MaxMana, Math.Max(0, sk.Mana));
             switch (sk.Outcome)
             {

@@ -67,7 +67,7 @@ public class MergeCapture : MonoBehaviour
         Debug.Log("CAP STATE " + at + ": day " + s.Day + " level " + s.Hero.Level + " gold " + s.Gold + " won " + s.BattlesWon + " node " + s.CurrentNodeId + " weapon " + R.Session.HeroWeapon.Id +
                   " wood " + s.Crafting.Wood + " stone " + s.Crafting.Stone + " store " + string.Join(",", s.Crafting.Store.ToArray()) + " perks " + s.Hero.Perks.Count + "+" + R.Session.PerkPoints + " foes " + s.Bestiary.Count + " journal " + s.Journal.Count);
         foreach (Squad q in s.Army) Debug.Log("CAP SQUAD " + R.Session.SquadName(q) + " " + q.Count + " wounded " + q.Wounded);
-        foreach (ChampionState c in s.Champions) Debug.Log("CAP CHAMPION " + c.Id + " " + c.RankId + " female " + c.IsFemale + " down " + c.IsDown);
+        foreach (ChampionState c in s.Champions) Debug.Log("CAP CHAMPION " + c.Id + " " + c.RankId + " down " + c.IsDown);
     }
 
     IEnumerator Run()
@@ -97,7 +97,7 @@ public class MergeCapture : MonoBehaviour
         s.ReturnToSettlement();
         WorldPoint far = R.World.HeroPosition; // вооружение отрядов делают только у юрт
         R.World.HeroPosition = R.World.Def.Place(UntalWorld.PlaceCamp).Position;
-        foreach (var def in s.Content.Champions) if (s.FindChampion(def.Id) == null) s.RecruitChampion(def.Id, def.FemaleByDefault, out msg);
+        foreach (var def in s.Content.Champions) if (s.FindChampion(def.Id) == null) s.RecruitChampion(def.Id, out msg);
         foreach (string id in new[] { ItemContent.Skyleaf, ItemContent.Redroot, ItemContent.Honeycup }) s.AddItem(id, 9);
         foreach (string id in new[] { ItemContent.BrewMana, ItemContent.BrewSalve, ItemContent.BrewHealth, ItemContent.BrewHealth, ItemContent.MakeArrows, ItemContent.Tips, ItemContent.Shields }) { s.Make(id, s.State.Army[0], out msg); Debug.Log("CAP " + msg); }
         foreach (string id in new[] { WeaponContent.Axe1, WeaponContent.Axe2, WeaponContent.Bow1, WeaponContent.Bow2, WeaponContent.Sword2, WeaponContent.Staff2, WeaponContent.Spear2 }) { s.Craft(id, out msg); Debug.Log("CAP " + msg); }
@@ -106,16 +106,15 @@ public class MergeCapture : MonoBehaviour
         R.OpenWorkshop(); yield return Wait(0.3f); yield return Shot("04_workshop"); R.CloseWorkshop();
         yield return Wait(0.3f); yield return Shot("05_settlement");
 
-        // Лучник до выбора пути и на обоих путях, в двух обликах. Экран открываем на нём: ему одному пора выбрать звание
+        // Лучник до выбора пути и на обоих путях. Экран открываем на нём: ему одному пора выбрать звание
         ChampionState archer = s.FindChampion(ChampionContent.Archer);
         foreach (string rank in new[] { ChampionContent.Hunter, ChampionContent.Sharpshooter, ChampionContent.Horseman })
-            foreach (bool female in new[] { true, false })
             {
-                archer.RankId = rank; archer.IsFemale = female;
+                archer.RankId = rank;
                 foreach (ChampionState c in s.State.Champions) c.Experience = c == archer ? 5000 : 0;
-                R.OpenChampions(); yield return Wait(0.3f); yield return Shot("06_archer_" + rank + (female ? "_f" : "_m")); R.CloseChampions();
+                R.OpenChampions(); yield return Wait(0.3f); yield return Shot("06_archer_" + rank); R.CloseChampions();
             }
-        archer.RankId = ChampionContent.Hunter; archer.IsFemale = true;
+        archer.RankId = ChampionContent.Hunter;
 
         // Открытый мир со спутниками: пешком, верхом, после смены героя
         R.World.HeroPosition = far;

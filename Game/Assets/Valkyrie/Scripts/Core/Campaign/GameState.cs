@@ -93,7 +93,6 @@ namespace Valkyrie.Core.Campaign
     {
         public string Id;
         public string RankId;    // текущее звание
-        public bool IsFemale;    // облик: влияет только на имя, звание и портрет
         public int Experience;   // весь накопленный опыт
         public int Kills;
         public string WeaponId;  // пусто — обычное оружие звания

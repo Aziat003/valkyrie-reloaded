@@ -6,9 +6,9 @@ using Valkyrie.Core.Data;
 namespace Valkyrie.Game.UI
 {
     /// <summary>
-    /// Портреты героев из Assets/Valkyrie/Resources/Champions. Имя файла: id + "_m" или "_f".
-    /// Порядок поиска: портрет звания (rank_slasher_f), предыдущего звания на том же пути, общий портрет героя
-    /// (champion_warrior_f), любой портрет из дерева этого героя. Нет ни одного: рисуем заглушку с первой буквой имени.
+    /// Портреты героев из Assets/Valkyrie/Resources/Champions. Имя файла: id + "_m" у мужчин, "_f" у женщин.
+    /// Порядок поиска: портрет звания (rank_slasher_m), предыдущего звания на том же пути, общий портрет героя
+    /// (champion_warrior_m), любой портрет из дерева этого героя. Нет ни одного: рисуем заглушку с первой буквой имени.
     /// </summary>
     public static class ChampionPortraits
     {
@@ -17,9 +17,9 @@ namespace Valkyrie.Game.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() { Cache.Clear(); }
 
-        public static void Draw(Rect r, GameContent content, ChampionDef def, string rankId, bool female)
+        public static void Draw(Rect r, GameContent content, ChampionDef def, string rankId)
         {
-            Paint(r, Find(content, def, rankId, female ? "_f" : "_m"), def.Name.For(female));
+            Paint(r, Find(content, def, rankId, def.IsFemale ? "_f" : "_m"), def.Name);
         }
 
         /// <summary>Портрет предводителя: файл hero_m.</summary>

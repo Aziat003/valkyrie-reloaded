@@ -184,7 +184,7 @@ namespace Valkyrie.Tests
 
         private ChampionState Join(string id)
         {
-            var ch = new ChampionState { Id = id, RankId = _content.Champion(id).RootRankId, IsFemale = true };
+            var ch = new ChampionState { Id = id, RankId = _content.Champion(id).RootRankId };
             _s.State.Champions.Add(ch);
             return ch;
         }
