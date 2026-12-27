@@ -299,7 +299,7 @@ namespace Valkyrie.Game.Screens
             {
                 Vector2 g;
                 float dist;
-                if (!ToGui(f.LabelPoint, out g, out dist) || dist > 75f) continue;
+                if (!ToGui(f.LabelPoint, out g, out dist) || dist > 110f) continue;
                 EncounterDef enc = w.Game.Content.Encounter(f.Def.EncounterId);
                 int count = 0;
                 foreach (EnemyStackDef s in enc.Enemies) count += s.Count;
@@ -406,7 +406,7 @@ namespace Valkyrie.Game.Screens
                 if (w.Deposits[i].Position.DistanceTo(view.HeroPoint) < 60f && w.DepositIsFull(i))
                     Dot(map, w, w.Deposits[i].Position, 5f, w.Deposits[i].Material == MaterialKind.Wood ? WoodDot : StoneDot);
             foreach (WorldView.FoeInfo f in view.Foes())
-                if (f.Position.DistanceTo(view.HeroPoint) < 80f) Dot(map, w, f.Position, 8f, Ui.Bad);
+                Dot(map, w, f.Position, 8f, f.Position.DistanceTo(view.HeroPoint) < 80f ? Ui.Bad : Color.Lerp(Ui.Bad, Color.black, 0.45f)); // дальние стаи темнее
 
             StoryGoal goal = StoryGoal.Current(root.Session);
             if (goal != null && goal.Locate(root.Session, w.Def).Target != null) Dot(map, w, goal.Target.Value, 13f, Ui.Good);

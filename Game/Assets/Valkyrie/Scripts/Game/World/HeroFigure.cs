@@ -224,7 +224,7 @@ namespace Valkyrie.Game.World
         private Animator _animator;
         private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
         private bool _plainShown = true, _veiled;
-        private bool _canRide, _canChop, _chopping;
+        private bool _canRide, _canChop, _canGather, _chopping, _gathering;
         private Transform _sword, _ownAxe;
 
         /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
@@ -253,6 +253,7 @@ namespace Valkyrie.Game.World
                 {
                     if (p.name == "Riding") _canRide = true;
                     if (p.name == "Chop") _canChop = true;
+                    if (p.name == "Gather") _canGather = true;
                 }
             }
             if (_canChop)
@@ -290,7 +291,10 @@ namespace Valkyrie.Game.World
                 if (_sword != null) _sword.gameObject.SetActive(!Working);
                 if (_ownAxe != null) _ownAxe.gameObject.SetActive(Working && !WithPick);
             }
-            _model.localRotation = Quaternion.Euler(28f * Crouch, 0f, 0f);
+            bool gather = Crouch > 0f;
+            if (_canGather && gather && !_gathering) _animator.SetTrigger("Gather");
+            _gathering = gather;
+            _model.localRotation = Quaternion.Euler(_canGather ? 0f : 28f * Crouch, 0f, 0f); // не умеет приседать, тогда просто клонится
         }
 
         public bool Veiled { get { return _veiled; } }

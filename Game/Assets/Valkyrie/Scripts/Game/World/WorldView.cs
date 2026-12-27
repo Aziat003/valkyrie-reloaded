@@ -63,7 +63,9 @@ namespace Valkyrie.Game.World
         private WorldPoint _heroPos;
         private bool _cameraReady;
         private float _shownY;            // высота фигуры, сглаженная на кочках
+        private const float GatherTime = 1.2f; // рука у земли в середине
         private float _gather;            // сколько ещё длится сбор травы
+        private int _picking = -1;        // эта трава ещё видна, пока до неё не дотянулись
         private float _chop;              // сколько ещё длится добыча
         private int _chopping = -1;       // что именно добывает
         private string _minedText;        // готовое сообщение о добыче
@@ -993,12 +995,14 @@ namespace Valkyrie.Game.World
         public string GatherHerb()
         {
             if (HerbInReach < 0 || _gather > 0f || !_motor.Grounded) return null;
-            WorldPoint p = World.Map.Herbs[HerbInReach].Position;
+            int picked = HerbInReach;
+            WorldPoint p = World.Map.Herbs[picked].Position;
             DismountTowards(p);
             string message;
-            if (World.Gather(HerbInReach, out message))
+            if (World.Gather(picked, out message))
             {
-                _gather = 0.7f;
+                _gather = GatherTime;
+                _picking = picked;
                 GameAudio.Play(Sfx.Gather);
                 _motor.Stop();
                 _motor.Heading = Mathf.Atan2(p.X - _heroPos.X, p.Z - _heroPos.Z) * Mathf.Rad2Deg;
@@ -1155,7 +1159,7 @@ namespace Valkyrie.Game.World
             _hero.Seated = mounted;
             _hero.Working = _chop > 0f;
             _hero.WithPick = _hero.Working && World.Deposits[_chopping].Material != MaterialKind.Wood;
-            _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / 0.7f) * Mathf.PI) : 0f;
+            _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / GatherTime) * Mathf.PI) : 0f;
             if (mounted)
             {
                 h.localPosition = Vector3.zero;
@@ -1184,7 +1188,7 @@ namespace Valkyrie.Game.World
 
             foreach (KeyValuePair<int, Transform> herb in _herbs)
             {
-                bool grown = World.IsGrown(herb.Key);
+                bool grown = World.IsGrown(herb.Key) || herb.Key == _picking && _gather > GatherTime * 0.5f;
                 if (herb.Value.gameObject.activeSelf != grown) herb.Value.gameObject.SetActive(grown);
             }
 
