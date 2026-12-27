@@ -307,7 +307,7 @@ namespace Valkyrie.Core.Content
             c.Add(new MapNodeDef { Id = "ford", Name = Names.NodeFord, Type = NodeType.Battle, EncounterId = "e_ford", X = 0.56f, Y = 0.55f, InSpiritLands = true,
                 Description = "Регулы перекрыли брод: ждут колонну с пленными и никого не пускают к хребту." });
             c.Add(new MapNodeDef { Id = "shrine", Name = Names.NodeShrine, Type = NodeType.SpiritPlace, X = 0.55f, Y = 0.18f, InSpiritLands = true,
-                Description = "Груда камней с лентами. Место силы " + Names.SpiritMaster + "." });
+                Description = "Груда камней с лентами. Место силы " + Names.SpiritMasterGenitive + "." });
             c.Add(new MapNodeDef { Id = "wolf", Name = Names.NodeWolf, Type = NodeType.Battle, EncounterId = "e_wolf", X = 0.72f, Y = 0.30f, InSpiritLands = true,
                 Description = "Урочище, откуда ушли волки. Теперь там нечисть." });
             c.Add(new MapNodeDef { Id = "ravine", Name = Names.NodeRavine, Type = NodeType.Battle, EncounterId = "e_ravine", X = 0.75f, Y = 0.70f,

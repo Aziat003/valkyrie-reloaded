@@ -15,6 +15,9 @@ namespace Valkyrie.Game.Views
     {
         public const float HexSize = 0.5f;
 
+        private const int MaxPopupRows = 3;   // выше стопка чисел закрывала бы соседние отряды
+        private const float PopupTop = 72f;   // над этой высотой стоит очередь ходов
+
         private class Popup
         {
             public Vector3 World;
@@ -163,6 +166,12 @@ namespace Valkyrie.Game.Views
             }
         }
 
+        private bool OverlapsPopup(Rect r)
+        {
+            foreach (Rect other in _popupRects) if (r.Overlaps(other)) return true;
+            return false;
+        }
+
         private void ReadEvents()
         {
             while (_eventCursor < _battle.Events.Count)
@@ -275,9 +284,14 @@ namespace Valkyrie.Game.Views
                 Vector2 g = GuiOf(p.World);
                 float a = Mathf.Clamp01(1.4f - p.Age);
                 float width = Ui.Center.CalcSize(new GUIContent("<b>" + p.Text + "</b>")).x + 8f;
-                var r = new Rect(g.x - width / 2f, g.y - 50 - p.Age * 40f, width, 26);
-                for (int k = 0; k < _popupRects.Count; k++)
-                    if (r.Overlaps(_popupRects[k])) { r.y = _popupRects[k].y - r.height; k = -1; }
+                var r = new Rect(g.x - width / 2f, Mathf.Max(PopupTop, g.y - 50 - p.Age * 40f), width, 26);
+                bool free = !OverlapsPopup(r);
+                for (int step = 1; step < MaxPopupRows && !free; step++)
+                {
+                    r.y -= r.height + 1f;
+                    free = !OverlapsPopup(r);
+                }
+                if (!free || r.y < PopupTop) continue; // стопка полна: старое число уступает место свежим
                 _popupRects.Add(r);
                 GUI.Label(r, "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
             }
