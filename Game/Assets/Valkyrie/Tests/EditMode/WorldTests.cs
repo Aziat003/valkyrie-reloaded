@@ -356,6 +356,39 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Horse_IsTwiceAsFastAsSprint()
+        {
+            Assert.GreaterOrEqual(HeroMotor.GallopSpeed, HeroMotor.SprintSpeed * 2f);
+            Assert.Greater(HeroMotor.TrotSpeed, HeroMotor.SprintSpeed);
+        }
+
+        [TestCase(UntalWorld.Id)]
+        [TestCase(HollowWorld.Id)]
+        [TestCase(BurntWorld.Id)]
+        [TestCase(FordWorld.Id)]
+        [TestCase(RavineWorld.Id)]
+        [TestCase(LairWorld.Id)]
+        [TestCase(ShrineWorld.Id)]
+        [TestCase(WolfWorld.Id)]
+        public void Horse_ComesToEveryPlace(string id)
+        {
+            WorldMap map = MapOf(id);
+            var world = new WorldSession(_game, map);
+            world.HeroPosition = map.NearestStand(map.Def.Start);
+            WorldPoint far = world.HorsePosition;
+            foreach (PlaceDef p in map.Def.Places)
+            {
+                WorldPoint hero = map.NearestStand(p.Position);
+                world.HorsePosition = far;
+                List<WorldPoint> path = world.CallHorse(hero, 0f);
+                Assert.NotNull(path, p.Name);
+                Assert.Less(world.HorsePosition.DistanceTo(hero), 50f, p.Name);
+                Assert.IsTrue(map.CanStand(world.HorsePosition.X, world.HorsePosition.Z), p.Name);
+                Assert.Less(path[path.Count - 1].DistanceTo(hero), 3f, p.Name);
+            }
+        }
+
+        [Test]
         public void Rock_StopsRunner_ButCanBeJumpedOnto()
         {
             Prop rock = _map.Props.Find(p => p.Kind == PropKind.Rock && p.Position.X > 40 && p.Position.X < 280 && p.Position.Z > 100 && p.Position.Z < 250

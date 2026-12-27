@@ -18,7 +18,7 @@ namespace Valkyrie.Game.World
         public void Animate(float speed, float dt)
         {
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-8f * dt));
-            float gait = Mathf.Clamp01(_speed / 14f);
+            float gait = Mathf.Clamp01(_speed / 17f);
             _phase += dt * (_speed > 0.2f ? 5f + _speed * 0.75f : 0f);
             float swing = Mathf.Clamp01(_speed / 3f) * Mathf.Lerp(22f, 42f, gait);
             bool gallop = gait > 0.75f;

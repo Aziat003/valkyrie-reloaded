@@ -10,8 +10,8 @@ namespace Valkyrie.Core.World
     {
         public const float RunSpeed = 6f;
         public const float SprintSpeed = 9.2f;
-        public const float TrotSpeed = 9f;
-        public const float GallopSpeed = 15f;
+        public const float TrotSpeed = 11f;
+        public const float GallopSpeed = 18.5f;
         private const float Gravity = 21f;
         private const float JumpSpeed = 7.6f;      // около 1,4 м вверх
         private const float HorseJumpSpeed = 8.2f;

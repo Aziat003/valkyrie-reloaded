@@ -40,7 +40,7 @@ namespace Valkyrie.Game.World
         {
             float k = 1f - Mathf.Exp(-5f * dt);
             _shownDistance = Mathf.Lerp(_shownDistance, Distance * (mounted ? MountedScale : 1f), k);
-            _fov = Mathf.Lerp(_fov, 55f + 8f * Mathf.Clamp01((speed - 6f) / 9f), k);
+            _fov = Mathf.Lerp(_fov, 55f + 10f * Mathf.Clamp01((speed - 6f) / 12f), k);
         }
 
         public void Place(Camera camera, Vector3 focus, Func<float, float, float> ground, float dt)

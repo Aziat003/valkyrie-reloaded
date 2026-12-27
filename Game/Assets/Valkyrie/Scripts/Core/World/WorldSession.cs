@@ -76,6 +76,43 @@ namespace Valkyrie.Core.World
             }
         }
 
+        private const float CallDistance = 32f; // дальше этого зова не ждём: конь появляется поблизости
+
+        /// <summary>
+        /// Позвать коня. Возвращает его путь к герою или null, если подойти негде.
+        /// Если конь далеко или отрезан, он выбегает из-за спины: lookHeading — куда смотрит камера.
+        /// </summary>
+        public List<WorldPoint> CallHorse(WorldPoint hero, float lookHeading)
+        {
+            List<WorldPoint> path = Map.FindPath(HorsePosition, hero);
+            if (path != null && PathLength(HorsePosition, path) <= CallDistance * 1.5f) return path;
+            for (float distance = CallDistance; distance >= 8f; distance -= 6f)
+                foreach (float turn in CallTurns)
+                {
+                    double a = (lookHeading + 180f + turn) * Math.PI / 180.0;
+                    var from = new WorldPoint(hero.X + distance * (float)Math.Sin(a), hero.Z + distance * (float)Math.Cos(a));
+                    if (!Map.CanStand(from.X, from.Z)) continue;
+                    List<WorldPoint> near = Map.FindPath(from, hero);
+                    if (near == null || PathLength(from, near) > distance * 1.5f) continue;
+                    HorsePosition = from;
+                    return near;
+                }
+            return path;
+        }
+
+        private static readonly float[] CallTurns = { 0f, 30f, -30f, 60f, -60f, 100f, -100f, 140f, -140f, 180f };
+
+        private static float PathLength(WorldPoint from, List<WorldPoint> path)
+        {
+            float length = 0f;
+            foreach (WorldPoint p in path)
+            {
+                length += from.DistanceTo(p);
+                from = p;
+            }
+            return length;
+        }
+
         /// <summary>
         /// Поставить героя у точки карты региона (после перехода или отступления).
         /// Если известно, откуда он пришёл, — у той дороги. Возвращает, куда ему смотреть (градусы).

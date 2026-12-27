@@ -21,6 +21,8 @@ namespace Valkyrie.Game.Screens
         private static readonly Color WoodDot = new Color(0.80f, 0.55f, 0.30f);
         private static readonly Color StoneDot = new Color(0.62f, 0.76f, 0.86f);
 
+        private static readonly Color HorseDot = new Color(0.95f, 0.62f, 0.22f);
+
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
         private bool _help = true;
         private bool _menu;              // пауза по Esc
@@ -33,6 +35,7 @@ namespace Valkyrie.Game.Screens
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
             DrawCompanionLabels(view);
+            DrawHorseLabel(view);
             DrawGoalLabel(root, view, w);
             CommonPanels.TopBar(root);
             Event key = Event.current;
@@ -45,6 +48,7 @@ namespace Valkyrie.Game.Screens
             HeroTab? tab;
             bool openChampions = DrawGoals(root, w, out tab) && !modal;
             DrawMinimap(root, view, w);
+            bool useHorse = DrawHorseButton(root, view, w) && !modal;
             DrawHelp(view);
             if (openChampions) { root.OpenChampions(); return; }
             if (tab.HasValue && !modal) { root.OpenHero(tab.Value); return; }
@@ -62,7 +66,8 @@ namespace Valkyrie.Game.Screens
                 if (HeroScreen.TabPressed(out pressed)) { root.OpenHero(pressed); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab) { e.Use(); root.NextHero(); }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H) { e.Use(); _help = !_help; }
-                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F) { e.Use(); root.Toast(view.UseHorse()); }
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F) { e.Use(); useHorse = true; }
+                if (useHorse) root.Toast(view.UseHorse());
                 if (view.HerbInReach >= 0)
                 {
                     if (DrawHerb(view, w) || act)
@@ -343,7 +348,7 @@ namespace Valkyrie.Game.Screens
         {
             float width = Mathf.Max(Ui.Small.CalcSize(new GUIContent(line1)).x, line2 == null ? 0f : Ui.Small.CalcSize(new GUIContent(line2)).x) + 18f;
             // Под панелями целей и мини-карты подписи не рисуем
-            if (g.y < _panelBottom && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
+            if (g.y < _panelBottom && g.x - width / 2 < 410f || g.y < 446f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
             var r = new Rect(g.x - width / 2, g.y - (line2 == null ? 24 : 46), width, line2 == null ? 26 : 48);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.68f));
             var style = new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -399,10 +404,29 @@ namespace Valkyrie.Game.Screens
             StoryGoal goal = StoryGoal.Current(root.Session);
             if (goal != null && goal.Locate(root.Session, w.Def).Target != null) Dot(map, w, goal.Target.Value, 13f, Ui.Good);
 
+            if (!view.Mounted) Dot(map, w, view.HorsePoint, 8f, HorseDot);
             Vector2 hero = Dot(map, w, view.HeroPoint, 9f, Color.white);
             float a = view.HeroHeading * Mathf.Deg2Rad;
             Ui.Line(hero, hero + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * 14f, 3f, Color.white);
             if (Ui.Btn(new Rect(r.x + 4, map.yMax + 5, MapSize, 38), "Карта региона  [M]")) root.OpenRegionMap();
+        }
+
+        /// <summary>Кнопка коня под мини-картой. Пока до цели далеко, а герой идёт пешком, она выделена.</summary>
+        private static bool DrawHorseButton(GameRoot root, WorldView view, WorldSession w)
+        {
+            var r = new Rect(Ui.Width - MapSize - 24, CommonPanels.TopBarHeight + 14 + MapSize + 58, MapSize + 8, 38);
+            string text = view.Mounted ? "Спешиться  [F]" : view.HorseIsNear ? "Сесть на коня  [F]" : "Подозвать коня  [F]";
+            StoryGoal goal = StoryGoal.Current(root.Session);
+            bool far = !view.Mounted && goal != null && goal.Locate(root.Session, w.Def).Target != null && goal.Target.Value.DistanceTo(view.HeroPoint) > 70f;
+            return Ui.Btn(r, far ? Ui.Colored(text, Ui.Accent) : text);
+        }
+
+        private static void DrawHorseLabel(WorldView view)
+        {
+            Vector2 g;
+            float dist;
+            if (view.Mounted || !ToGui(view.HorseLabelPoint, out g, out dist) || dist > 60f) return;
+            Tag(g, Ui.Colored("Ваш конь", HorseDot), view.HorseIsNear ? "F — сесть" : null);
         }
 
         private static Vector2 Dot(Rect map, WorldSession w, WorldPoint p, float size, Color color)
@@ -417,7 +441,7 @@ namespace Valkyrie.Game.Screens
         {
             string horse = view.Mounted ? "F — спешиться" : view.HorseIsNear ? "F — сесть на коня" : "F — подозвать коня";
             string text = _help
-                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие, сбор · Tab — сменить героя · Alt — курсор · Esc — пауза · H — скрыть"
+                ? "WASD — бег · мышь — камера · Shift — " + (view.Mounted ? "галоп" : "быстрее") + " · Пробел — прыжок · " + horse + " · E — действие, сбор · Tab — сменить героя · Alt — курсор · Esc — пауза · H — скрыть"
                 : "H — подсказка";
             float width = Ui.Small.CalcSize(new GUIContent(text)).x + 24f;
             var r = new Rect(16, Ui.Height - 40, width, 28);

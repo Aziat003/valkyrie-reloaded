@@ -821,21 +821,19 @@ namespace Valkyrie.Game.World
 
         public bool HorseIsNear { get { return _horsePos.DistanceTo(_heroPos) < 4.5f; } }
 
+        /// <summary>Точка над конём для подписи.</summary>
+        public Vector3 HorseLabelPoint { get { return _horse.transform.position + Vector3.up * 3.1f; } }
+
         /// <summary>Сесть на коня, спешиться или подозвать его, если он далеко. Возвращает сообщение или null.</summary>
         public string UseHorse()
         {
             if (Paused || !_motor.Grounded || _chop > 0f) return null;
             if (_motor.Mounted)
             {
-                _motor.Mounted = false;
-                _horsePos = _heroPos;
-                _horseHeading = _motor.Heading;
-                _horseSpeed = 0f;
-                Vector3 side = Quaternion.Euler(0f, _motor.Heading - 90f, 0f) * Vector3.forward * 1.7f;
-                _heroPos = World.Map.Move(_heroPos, side.x, side.z);
-                _motor.Place(_heroPos);
+                Dismount(Quaternion.Euler(0f, _motor.Heading - 90f, 0f) * Vector3.forward * 1.7f);
+                return null;
             }
-            else if (HorseIsNear)
+            if (HorseIsNear)
             {
                 _motor.Place(World.Map.NearestStand(_horsePos));
                 _motor.Heading = _horseHeading;
@@ -844,7 +842,8 @@ namespace Valkyrie.Game.World
             }
             else
             {
-                _horsePath = World.Map.FindPath(_horsePos, _heroPos);
+                _horsePath = World.CallHorse(_heroPos, _view.Yaw);
+                _horsePos = World.HorsePosition; // издалека конь выбегает из-за спины
                 return _horsePath == null ? "Коню сюда не добраться." : "Конь бежит на зов.";
             }
             _heroPos = _motor.Position;
@@ -852,6 +851,28 @@ namespace Valkyrie.Game.World
             World.HorsePosition = _horsePos;
             World.State.Mounted = _motor.Mounted;
             return null;
+        }
+
+        /// <summary>Слезть с коня и отойти от него на step.</summary>
+        private void Dismount(Vector3 step)
+        {
+            _motor.Mounted = false;
+            _horsePos = _heroPos;
+            _horseHeading = _motor.Heading;
+            _horseSpeed = 0f;
+            _motor.Place(World.Map.Move(_heroPos, step.x, step.z));
+            _heroPos = _motor.Position;
+            World.HeroPosition = _heroPos;
+            World.HorsePosition = _horsePos;
+            World.State.Mounted = false;
+        }
+
+        /// <summary>Слезть с коня в сторону травы, стволов или камня, чтобы сразу взяться за дело.</summary>
+        private void DismountTowards(WorldPoint p)
+        {
+            if (!_motor.Mounted) return;
+            var way = new Vector3(p.X - _heroPos.X, 0f, p.Z - _heroPos.Z);
+            Dismount(way.normalized * Mathf.Clamp(way.magnitude - 0.8f, 0f, 1.7f));
         }
 
         private void MoveHorse(float dt)
@@ -892,8 +913,8 @@ namespace Valkyrie.Game.World
         public string GatherHerb()
         {
             if (HerbInReach < 0 || _gather > 0f || !_motor.Grounded) return null;
-            if (_motor.Mounted) return "Сначала спешьтесь: F.";
             WorldPoint p = World.Map.Herbs[HerbInReach].Position;
+            DismountTowards(p);
             string message;
             if (World.Gather(HerbInReach, out message))
             {
@@ -927,7 +948,7 @@ namespace Valkyrie.Game.World
         public string Chop()
         {
             if (DepositInReach < 0 || _chop > 0f || _gather > 0f || !_motor.Grounded) return null;
-            if (_motor.Mounted) return "Сначала спешьтесь: F.";
+            DismountTowards(World.Deposits[DepositInReach].Position);
             _chopping = DepositInReach;
             _chop = ChopTime;
             _motor.Stop();
