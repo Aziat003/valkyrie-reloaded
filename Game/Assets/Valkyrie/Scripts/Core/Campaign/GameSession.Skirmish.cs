@@ -62,6 +62,7 @@ namespace Valkyrie.Core.Campaign
                 foreach (ChampionState ch in State.Champions) if (ch != active && !ch.IsDown) others = true;
                 if (!others) { reason = "Кроме этого героя, войску некого вывести в битву."; return false; } // иначе после падения некому драться
             }
+            else if (HeroIsUnarmed) { reason = State.Hero.Name + " без оружия. Отцовское копьё стоит у камней на берегу."; return false; }
             else if (HeroIsInjured) { reason = State.Hero.Name + " ранен. Один выйти сможет через " + HeroInjuryDaysLeft + " дн. Можно сыграть за другого героя."; return false; }
             int n = 0;
             foreach (int c in SkirmishVanguard(Content.Encounter(encounterId))) n += c;
