@@ -42,12 +42,12 @@ namespace Valkyrie.Core.Campaign
             return ChampionName(ch) + ", " + Content.Rank(ch.RankId).Title.ToLowerInvariant();
         }
 
-        /// <summary>Есть ли герой, который может выйти в бой.</summary>
+        /// <summary>Есть ли герой, который может выйти в бой. Управляющий остаётся в стойбище и не считается.</summary>
         public bool HasStandingChampion
         {
             get
             {
-                foreach (ChampionState ch in State.Champions) if (!ch.IsDown) return true;
+                foreach (ChampionState ch in State.MarchingChampions()) if (!ch.IsDown) return true;
                 return false;
             }
         }
@@ -57,7 +57,7 @@ namespace Valkyrie.Core.Campaign
             get
             {
                 int n = 0;
-                foreach (ChampionState ch in State.Champions) n += Content.Champion(ch.Id).LeadershipCost;
+                foreach (ChampionState ch in State.MarchingChampions()) n += Content.Champion(ch.Id).LeadershipCost;
                 return n;
             }
         }
@@ -72,6 +72,8 @@ namespace Valkyrie.Core.Campaign
         /// <summary>Герой встретился, но в войско ещё не вступил: не хватило лидерства или бой был до появления сцены.</summary>
         public bool ChampionWaits(ChampionDef def) { return FindChampion(def.Id) == null && ChampionMet(def); }
 
+        public bool HasChampionRoom { get { return State.MarchingChampions().Count < Settings.MaxChampions; } }
+
         public bool CanRecruitChampion(string championId, out string reason)
         {
             ChampionDef def = Content.Champion(championId);
@@ -79,6 +81,7 @@ namespace Valkyrie.Core.Campaign
             if (FindChampion(championId) != null) reason = "Уже в армии.";
             else if (!ChampionMet(def)) reason = "Этот герой ещё не встретился.";
             else if (!InSettlement) reason = "Ждёт в стойбище.";
+            else if (!HasChampionRoom) reason = "Героев в войске уже " + Settings.MaxChampions + ". Оставьте кого-то управляющим.";
             else if (LeadershipFree < def.LeadershipCost) reason = "Не хватает лидерства: нужно " + def.LeadershipCost + ", свободно " + LeadershipFree + ".";
             return reason == null;
         }
@@ -95,6 +98,7 @@ namespace Valkyrie.Core.Campaign
         {
             ChampionDef def = Content.Champion(championId);
             if (FindChampion(championId) != null) return def.Name + " уже в войске.";
+            if (!HasChampionRoom) return def.Name + " ждёт в стойбище: в войске нет места для ещё одного героя.";
             if (LeadershipFree < def.LeadershipCost) return def.Name + " ждёт в стойбище: сейчас не хватает лидерства.";
             return AddChampion(def);
         }
@@ -172,7 +176,7 @@ namespace Valkyrie.Core.Campaign
 
         public int ChampionHealCost(ChampionState ch)
         {
-            return Settings.ChampionHealCostPerRank * Content.Unit(ch.RankId).Level;
+            return WithHealDiscount(Settings.ChampionHealCostPerRank * Content.Unit(ch.RankId).Level);
         }
 
         public bool HealChampion(ChampionState ch, out string message)
@@ -183,7 +187,7 @@ namespace Valkyrie.Core.Campaign
             if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
             State.Gold -= cost;
             ch.IsDown = false;
-            message = ChampionName(ch) + " снова в строю.";
+            message = ChampionName(ch) + (State.IsGovernor(ch) ? ": раны зажили." : " снова в строю.");
             return true;
         }
 

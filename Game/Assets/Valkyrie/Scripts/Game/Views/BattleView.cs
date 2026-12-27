@@ -34,6 +34,7 @@ namespace Valkyrie.Game.Views
         private readonly List<Popup> _popups = new List<Popup>();
         private readonly List<Rect> _popupRects = new List<Rect>();
         private int _eventCursor;
+        private Transform _activeRing;  // ярко-зелёный круг под тем, чей ход
         private Camera _camera;
         private Vector2 _gridMin, _gridMax;
 
@@ -90,6 +91,7 @@ namespace Valkyrie.Game.Views
                 MeshFactory.CreateObject("Token", MeshFactory.Circle(r, 28, c), root, 2);
                 _tokens[u.Id] = root;
             }
+            _activeRing = MeshFactory.CreateObject("Active ring", MeshFactory.Circle(HexSize * 0.98f, 36, Ui.Active), transform, 1).transform;
         }
 
         public void Clear()
@@ -99,6 +101,7 @@ namespace Valkyrie.Game.Views
             _cellMeshes.Clear();
             _cellColors.Clear();
             _tokens.Clear();
+            _activeRing = null;
             _popups.Clear();
             Reachable.Clear();
             Targets.Clear();
@@ -153,6 +156,7 @@ namespace Valkyrie.Game.Views
 
         private void AnimateTokens(float dt)
         {
+            _activeRing.gameObject.SetActive(_battle.Active != null);
             foreach (BattleUnit u in _battle.Units)
             {
                 Transform t;
@@ -163,6 +167,9 @@ namespace Valkyrie.Game.Views
                 bool active = _battle.Active == u;
                 float s = active ? 1f + 0.06f * Mathf.Sin(Time.time * 6f) : 1f;
                 t.localScale = new Vector3(s, s, 1f);
+                if (!active) continue;
+                _activeRing.localPosition = t.localPosition + new Vector3(0f, 0f, 0.05f);
+                _activeRing.localScale = new Vector3(s, s, 1f);
             }
         }
 
@@ -205,7 +212,7 @@ namespace Valkyrie.Game.Views
                 if (Reachable.Contains(h)) c = Color.Lerp(c, new Color(0.45f, 0.65f, 0.95f), 0.45f);
                 if (Targets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.35f, 0.3f), 0.55f);
                 if (FarTargets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.65f, 0.25f), 0.55f);
-                if (active != null && active.Position == h) c = Color.Lerp(c, Ui.Accent, 0.6f);
+                if (active != null && active.Position == h) c = Ui.Active;
                 if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, Color.white, 0.25f);
                 if (StrikeFrom.HasValue && StrikeFrom.Value == h) c = Color.Lerp(c, Ui.Accent, 0.85f);
                 Color old;

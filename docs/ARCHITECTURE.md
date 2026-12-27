@@ -111,6 +111,13 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
 - Павший герой не погибает: выбывает до лечения в стойбище и получает половину опыта за победу.
 - Пол героя задан в `ChampionDef.IsFemale`: Варгат мужчина, Сойра и Ольмэ женщины. В сохранении его нет. Портреты: `Assets/Valkyrie/Resources/Champions/README.md`.
 
+## Войско
+
+- `GameSession.Army.cs`: `MergeSquads` сводит одинаковые отряды после боя, после возвращения из похода и при открытии старого сохранения.
+  Имена влившихся ветеранов лежат в `Squad.JoinedVeterans`, поэтому наставником остаётся один отряд, а не весь строй. Обученных считает `TrainedCount`: бонус есть, когда их хотя бы половина.
+- `FormationPlan` решает, кто где встанет, и для боя (`BattleSetup`), и для экрана `ArmyScreen`. Место хранит `Squad.Cell` / `ChampionState.Cell`, 0 значит «встаёт сам».
+- Управляющий: `SettlementState.GovernorId`. Он остаётся в `State.Champions`, но кто идёт с войском, спрашивают у `State.MarchingChampions()`. Что он даёт, задано в `ChampionDef.Governor…`.
+
 ## Как добавить…
 
 - **Героя или звание:** `ChampionContent.cs`, имена в `Names.cs` (мужской и женский вариант).

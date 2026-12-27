@@ -46,11 +46,13 @@ namespace Valkyrie.Game.Screens
             }
             bool modal = view.Contact != null || _exit != null || _menu;
             HeroTab? tab;
-            bool openChampions = DrawGoals(root, w, out tab) && !modal;
+            bool openArmy;
+            bool openChampions = DrawGoals(root, w, out tab, out openArmy) && !modal;
             DrawMinimap(root, view, w);
             bool useHorse = DrawHorseButton(root, view, w) && !modal;
             DrawHelp(view);
             if (openChampions) { root.OpenChampions(); return; }
+            if (openArmy && !modal) { root.OpenArmy(); return; }
             if (tab.HasValue && !modal) { root.OpenHero(tab.Value); return; }
 
             if (!modal)
@@ -62,6 +64,7 @@ namespace Valkyrie.Game.Screens
                 bool act = e.type == EventType.KeyDown && e.keyCode == KeyCode.E;
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M) { e.Use(); root.OpenRegionMap(); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); root.OpenChampions(); return; }
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.V) { e.Use(); root.OpenArmy(); return; }
                 HeroTab pressed;
                 if (HeroScreen.TabPressed(out pressed)) { root.OpenHero(pressed); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab) { e.Use(); root.NextHero(); }
@@ -239,6 +242,7 @@ namespace Valkyrie.Game.Screens
                 return;
             }
             if (Ui.Btn(new Rect(r.xMax - 224, r.yMax - 76, 200, 54), "Отойти", true, Ui.BigButton)) view.AvoidContact();
+            if (Ui.Btn(new Rect(r.x + 190, r.yMax + 10, 300, 44), "Расставить войско")) root.OpenArmy();
         }
 
         private void DrawExitQuestion(GameRoot root, WorldSession w)
@@ -358,7 +362,7 @@ namespace Valkyrie.Game.Screens
         }
 
         /// <summary>Цели, за кого играем и кнопки экранов. true — нажали «Герои», tab — нажали один из экранов предводителя.</summary>
-        private bool DrawGoals(GameRoot root, WorldSession w, out HeroTab? tab)
+        private bool DrawGoals(GameRoot root, WorldSession w, out HeroTab? tab, out bool army)
         {
             tab = null;
             GameSession s = root.Session;
@@ -374,9 +378,11 @@ namespace Valkyrie.Game.Screens
             if (story != null) GUI.Label(new Rect(r.x + 14, r.y + 42, r.width - 28, storyHeight), story, storyStyle);
             for (int i = 0; i < goals.Count; i++)
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + storyHeight + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
-            var button = new Rect(r.x, r.yMax + 8, r.width, 38);
-            bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои отряда  [G]");
-            float half = (r.width - 6) / 2f, y = button.yMax + 6;
+            float half = (r.width - 6) / 2f;
+            var button = new Rect(r.x, r.yMax + 8, half, 38);
+            bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : "Герои  [G]");
+            army = Ui.Btn(new Rect(r.x + half + 6, button.y, half, 38), "Войско  [V]");
+            float y = button.yMax + 6;
             _panelBottom = y + 162;
             if (Ui.Btn(new Rect(r.x, y, half, 36), s.AnyPerkAvailable ? Ui.Colored("Новое умение!  [K]", Ui.Accent) : "Развитие  [K]")) tab = HeroTab.Growth;
             if (Ui.Btn(new Rect(r.x + half + 6, y, half, 36), "Снаряжение  [I]")) tab = HeroTab.Gear;

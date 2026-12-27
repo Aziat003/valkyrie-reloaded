@@ -94,7 +94,7 @@ namespace Valkyrie.Game.Screens
             string msg = null;
             ChampionState ch = _selected != null ? s.FindChampion(_selected) : null, active = s.ActiveChampion;
             GUI.Label(new Rect(r.x, r.y - 26, r.width, 24), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good), Ui.Label);
-            if (_selected != null && Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name, ch != null && !ch.IsDown && ch != active)) s.SetActive(_selected, out msg);
+            if (_selected != null && Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name, ch != null && !ch.IsDown && ch != active && !s.State.IsGovernor(ch))) s.SetActive(_selected, out msg);
             if (Ui.Btn(new Rect(r.x, r.y + 50, r.width, 44), "Играть за: " + s.State.Hero.Name, active != null)) s.SetActive("", out msg);
             if (msg == null) return;
             root.Toast(msg);
@@ -105,6 +105,7 @@ namespace Valkyrie.Game.Screens
         {
             if (ch == null) return Ui.Colored("Ждёт в стойбище", Ui.Accent);
             if (s.AvailablePromotions(ch).Count > 0) return Ui.Colored("Доступно новое звание!", Ui.Accent);
+            if (s.State.IsGovernor(ch)) return Ui.Colored("Управляет стойбищем", Ui.Accent);
             if (ch.IsDown) return Ui.Colored("Нужно лечение", Ui.Bad);
             return Ui.Colored("В строю", Ui.Good) + ", опыт " + ch.Experience;
         }

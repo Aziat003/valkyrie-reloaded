@@ -239,7 +239,8 @@ namespace Valkyrie.Core.Content
         public int StartMorale = 60;
         public int StartLeadership = 240;
         public int StartMana = 20;
-        public int MaxSquads = 5;
+        public int MaxSquads = 7;
+        public int MaxChampions = 3;            // героев в походе; управляющий стойбищем места не занимает
         public List<StartingSquad> StartingArmy = new List<StartingSquad>();
         public List<string> StartingSpells = new List<string>();
         public List<RecruitUnlock> RecruitUnlocks = new List<RecruitUnlock>();

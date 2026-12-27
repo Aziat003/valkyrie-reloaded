@@ -25,6 +25,7 @@ namespace Valkyrie.Game.UI
         public static readonly Color Muted = new Color(0.65f, 0.67f, 0.72f);
         public static readonly Color PlayerColor = new Color(0.3f, 0.55f, 0.9f);
         public static readonly Color EnemyColor = new Color(0.85f, 0.3f, 0.3f);
+        public static readonly Color Active = new Color(0.12f, 1f, 0.2f); // чей сейчас ход и что выбрано
 
         public static GUIStyle Title;
         public static GUIStyle Header;
@@ -133,6 +134,33 @@ namespace Valkyrie.Game.UI
             Color old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, White);
+            GUI.color = old;
+        }
+
+        private static Texture2D _hex, _disc;
+
+        /// <summary>Белый гекс «остриём вверх», красится через Shape.</summary>
+        public static Texture2D HexTexture { get { return _hex != null ? _hex : _hex = Mask((x, y) => Mathf.Max(Mathf.Abs(x) / 0.8660254f, Mathf.Abs(y) + Mathf.Abs(x) * 0.5773503f)); } }
+
+        public static Texture2D DiscTexture { get { return _disc != null ? _disc : _disc = Mask((x, y) => Mathf.Sqrt(x * x + y * y)); } }
+
+        /// <summary>Сглаженная фигура: distance меньше 1 внутри неё.</summary>
+        private static Texture2D Mask(System.Func<float, float, float> distance)
+        {
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01((1f - distance((x + 0.5f) * 2f / n - 1f, (y + 0.5f) * 2f / n - 1f)) * n / 3f)));
+            tex.Apply();
+            return tex;
+        }
+
+        public static void Shape(Texture2D mask, Vector2 center, float radius, Color c)
+        {
+            Color old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), mask);
             GUI.color = old;
         }
 

@@ -44,7 +44,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, NodeId = "shore",
+                Id = Warrior, Name = Names.ChampionWarrior, RootRankId = Duelist, NodeId = "shore", GovernorRecruitDiscount = 15,
                 Rumor = "Ночью в тумане на берегу кто-то кричит и бьёт в щит.",
                 Story = "Последний из дружины хана. Решает, стать щитом для своих или идти первым в гущу врагов."
             });
@@ -68,7 +68,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Archer, Name = Names.ChampionArcher, IsFemale = true, RootRankId = Hunter, NodeId = "hollow",
+                Id = Archer, Name = Names.ChampionArcher, IsFemale = true, RootRankId = Hunter, NodeId = "hollow", GovernorFoodPerDay = 3,
                 Rumor = "В Кривой Пади находят мракунов с одной стрелой в глазу. Чьи стрелы, никто не знает.",
                 Story = "Охотница, что шла по следу колонны одна. Может остаться с луком или пересесть в седло."
             });
@@ -93,7 +93,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(new ChampionDef
             {
-                Id = Healer, Name = Names.ChampionHealer, IsFemale = true, RootRankId = Herbalist, NodeId = "ford",
+                Id = Healer, Name = Names.ChampionHealer, IsFemale = true, RootRankId = Herbalist, NodeId = "ford", GovernorHealDiscount = 50,
                 Rumor = "Говорят, у брода Регулы держат пленную лекарку.",
                 Story = "Лечила раненых по обе стороны. Умеет и лечить, и звать грозу. Всерьёз освоить можно что-то одно."
             });

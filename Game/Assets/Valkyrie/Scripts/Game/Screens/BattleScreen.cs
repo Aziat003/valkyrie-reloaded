@@ -143,8 +143,8 @@ namespace Valkyrie.Game.Screens
             foreach (BattleUnit u in b.TurnOrder())
             {
                 var r = new Rect(x, 8, 120, OrderHeight - 16);
+                if (u == b.Active) Ui.Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Ui.Active);
                 Ui.Fill(r, u.Side == BattleSide.Player ? Ui.PlayerColor * 0.8f : Ui.EnemyColor * 0.8f);
-                if (u == b.Active) Ui.Fill(new Rect(r.x, r.yMax - 4, r.width, 4), Ui.Accent);
                 GUI.Label(r, u.ShortName + (u.Def.IsChampion ? " " + u.TotalHealth + " зд" : " ×" + u.Count), Ui.Center);
                 x += 126;
                 if (x > Ui.Width - 140) break;
@@ -171,7 +171,7 @@ namespace Valkyrie.Game.Screens
             Ui.PanelBox(r);
             BattleUnit u = b.Active;
             string who = u == null ? "" :
-                (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.PlayerColor) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
+                (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.Active) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
                 CountedName(u) + "   " +
                 Ui.Colored("атк " + u.EffectiveAttack + " / защ " + u.EffectiveDefense + " / урон " + u.Def.DamageMin + "–" + u.Def.DamageMax +
                            " / ход " + u.Def.Move + (u.IsRanged ? " / стрелок: дальше " + Battle.LongRange + " клеток урон вдвое меньше" : ""), Ui.Muted);

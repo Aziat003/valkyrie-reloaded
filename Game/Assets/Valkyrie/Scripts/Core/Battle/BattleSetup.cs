@@ -35,17 +35,12 @@ namespace Valkyrie.Core.Battle
             }
 
             int nextId = 1;
-            var playerSquads = new List<Squad>();
-            foreach (Squad sq in state.Army) if (sq.IsReady) playerSquads.Add(sq);
-
-            var champions = new List<ChampionState>();
-            foreach (ChampionState ch in state.Champions) if (!ch.IsDown) champions.Add(ch);
-
-            List<int> playerRows = SpreadRows(playerSquads.Count + champions.Count);
-            for (int i = 0; i < playerSquads.Count; i++)
+            List<FormationSlot> formation = FormationPlan.Build(content, state);
+            foreach (FormationSlot slot in formation)
             {
-                Squad sq = playerSquads[i];
-                UnitDef def = content.Unit(sq.UnitId);
+                Squad sq = slot.Squad;
+                if (sq == null) continue;
+                UnitDef def = slot.Def;
                 int hp = def.Health;
                 int atk = def.Attack + state.Hero.AttackBonus;
                 int dfn = def.Defense + state.Hero.DefenseBonus;
@@ -60,7 +55,6 @@ namespace Valkyrie.Core.Battle
                 if (sq.HasShields) dfn += ItemContent.SquadDefenseBonus;
                 if (spiritBlessingActive) dfn += s.BlessingDefense;
 
-                int col = def.IsRanged ? 0 : 1;
                 battle.Units.Add(new BattleUnit
                 {
                     Id = nextId++,
@@ -76,14 +70,15 @@ namespace Valkyrie.Core.Battle
                     Attack = atk,
                     Defense = dfn,
                     Speed = def.Speed,
-                    Position = HexCoord.FromOffset(col, playerRows[i])
+                    Position = HexCoord.FromOffset(slot.Col, slot.Row)
                 });
             }
 
-            for (int i = 0; i < champions.Count; i++)
+            foreach (FormationSlot slot in formation)
             {
-                ChampionState ch = champions[i];
-                UnitDef def = content.Unit(ch.RankId);
+                ChampionState ch = slot.Champion;
+                if (ch == null) continue;
+                UnitDef def = slot.Def;
                 string name = content.Champion(ch.Id).Name;
                 WeaponDef weapon;
                 if (string.IsNullOrEmpty(ch.WeaponId) || !content.Weapons.TryGetValue(ch.WeaponId, out weapon)) weapon = new WeaponDef();
@@ -103,7 +98,7 @@ namespace Valkyrie.Core.Battle
                     Attack = def.Attack + weapon.Attack + state.Hero.AttackBonus,
                     Defense = def.Defense + weapon.Defense + state.Hero.DefenseBonus + (spiritBlessingActive ? s.BlessingDefense : 0),
                     Speed = def.Speed,
-                    Position = HexCoord.FromOffset(def.IsRanged ? 0 : 1, playerRows[playerSquads.Count + i])
+                    Position = HexCoord.FromOffset(slot.Col, slot.Row)
                 });
             }
 
@@ -141,7 +136,7 @@ namespace Valkyrie.Core.Battle
             return battle;
         }
 
-        /// <summary>Равномерно распределить n отрядов по строкам поля.</summary>
+        /// <summary>Равномерно распределить n отрядов по строкам поля. Если их больше, чем строк, строки повторяются.</summary>
         public static List<int> SpreadRows(int n)
         {
             var rows = new List<int>();
@@ -151,7 +146,7 @@ namespace Valkyrie.Core.Battle
                 int row = (int)System.Math.Round((i + 0.5) * Rows / n - 0.5);
                 if (row < 0) row = 0;
                 if (row >= Rows) row = Rows - 1;
-                while (rows.Contains(row)) row = (row + 1) % Rows;
+                while (n <= Rows && rows.Contains(row)) row = (row + 1) % Rows;
                 rows.Add(row);
             }
             return rows;

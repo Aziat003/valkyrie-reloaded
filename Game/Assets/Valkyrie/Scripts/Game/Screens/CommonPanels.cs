@@ -46,12 +46,26 @@ namespace Valkyrie.Game.Screens
             Ui.PanelBox(area);
             GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 32), "Армия", Ui.Header);
             HeroButtons(root, new Rect(area.x + 104, area.y + 9, area.width - 114, 32));
-            float y = area.y + 48;
+            float half = (area.width - 28) / 2f;
+            if (Ui.Btn(new Rect(area.x + 10, area.y + 48, half, 40), "Расстановка  [V]")) root.OpenArmy();
+            string champions = s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : "Герои  [G]";
+            if (Ui.Btn(new Rect(area.x + 18 + half, area.y + 48, half, 40), champions)) root.OpenChampions();
+
+            // Семь отрядов и три героя с кнопками могут не поместиться, тогда список прокручивается
+            var view = new Rect(area.x, area.y + 96, area.width, area.height - 100);
+            float content = ListHeight(s, extraButtons != null);
+            bool scroll = content > view.height;
+            if (scroll)
+            {
+                _scroll = GUI.BeginScrollView(view, _scroll, new Rect(0, 0, view.width - 18, content));
+                area = new Rect(0, 0, view.width - 14, content);
+            }
+            float y = scroll ? 0f : view.y;
             foreach (Squad sq in s.State.Army.ToArray())
             {
                 UnitDef def = s.Content.Unit(sq.UnitId);
                 // Кнопкам отряда нужна своя строка, иначе они закрывают текст
-                bool buttons = extraButtons != null && !sq.IsAway && (sq.Wounded > 0 || sq.IsVeteran);
+                bool buttons = extraButtons != null && HasButtons(sq);
                 var row = new Rect(area.x + 10, y, area.width - 20, buttons ? 88 : 64);
                 Ui.Fill(row, Ui.PanelLight);
                 string name = s.SquadName(sq);
@@ -59,7 +73,7 @@ namespace Valkyrie.Game.Screens
                 string line2 = "Воинов: " + sq.Count +
                                (sq.Wounded > 0 ? Ui.Colored("  раненых: " + sq.Wounded, Ui.Bad) : "") +
                                "  боёв: " + sq.BattlesSurvived +
-                               (sq.Trained ? Ui.Colored("  обучены", Ui.Good) : "");
+                               (sq.TrainedCount > 0 ? "  " + TrainedText(sq) : "");
                 if (sq.IsAway) line2 = Ui.Colored(AwayText(s, sq), Ui.Accent);
                 GUI.Label(new Rect(row.x + 8, row.y + 4, row.width - 16, 26), name, Ui.Label);
                 GUI.Label(new Rect(row.x + 8, row.y + 32, row.width - 16, 26),
@@ -73,6 +87,25 @@ namespace Valkyrie.Game.Screens
                 y += 36;
             }
             Champions(root, area, y + 6);
+            if (scroll) GUI.EndScrollView();
+        }
+
+        private static Vector2 _scroll;
+
+        private static bool HasButtons(Squad sq) { return !sq.IsAway && (sq.Wounded > 0 || sq.IsVeteran); }
+
+        private static float ListHeight(GameSession s, bool withButtons)
+        {
+            float h = s.State.Army.Count == 0 ? 36 : 0;
+            foreach (Squad sq in s.State.Army) h += withButtons && HasButtons(sq) ? 94 : 70;
+            return h + 44 + 62 * s.State.Champions.Count;
+        }
+
+        /// <summary>«обучены» или «обучено 5»; null, если наставник никого не учил.</summary>
+        public static string TrainedText(Squad sq)
+        {
+            if (sq.TrainedCount <= 0) return null;
+            return sq.TrainedCount >= sq.Count + sq.Wounded ? Ui.Colored("обучены", Ui.Good) : "обучено " + Ui.Colored(sq.TrainedCount.ToString(), sq.Trained ? Ui.Good : Ui.Muted);
         }
 
         /// <summary>Куда ушёл отряд и когда вернётся.</summary>
@@ -94,7 +127,7 @@ namespace Valkyrie.Game.Screens
                 if (Ui.Btn(new Rect(r.x + i * (w + 4), r.y, w, r.height), names[i], true, style)) root.OpenHero((HeroTab)i);
         }
 
-        /// <summary>Герои отряда под списком отрядов и вход на их экран.</summary>
+        /// <summary>Герои отряда под списком отрядов.</summary>
         private static void Champions(GameRoot root, Rect area, float y)
         {
             GameSession s = root.Session;
@@ -108,14 +141,12 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(row.x + 8, row.y + 3, row.width - 16, 26), s.ChampionTitle(ch), Ui.Label);
                 WeaponDef w = s.ChampionWeapon(ch);
                 int attack = def.Attack + (w != null ? w.Attack : 0), defense = def.Defense + (w != null ? w.Defense : 0);
-                string status = ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
+                string status = s.State.IsGovernor(ch) ? Ui.Colored("Управляет стойбищем", Ui.Accent) : ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
                 GUI.Label(new Rect(row.x + 8, row.y + 30, row.width - 16, 22),
                     status + "   " + Ui.Colored("опыт " + ch.Experience + "   атк " + attack + " / защ " + defense + " / зд " + def.Health + (w != null ? "   " + w.Name : ""), Ui.Muted), Ui.Small);
                 y += 62;
             }
-            string label = s.AnyChampionCanPromote ? Ui.Colored("Герои: выберите новое звание!", Ui.Accent)
-                         : s.State.Champions.Count == 0 ? "Герои отряда" : "Герои и ветки развития";
-            if (Ui.Btn(new Rect(area.x + 10, y + 4, area.width - 20, 44), label)) root.OpenChampions();
+            if (s.State.Champions.Count == 0) GUI.Label(new Rect(area.x + 14, y - 4, area.width - 28, 30), "Пока никого.", Ui.Small);
         }
     }
 }

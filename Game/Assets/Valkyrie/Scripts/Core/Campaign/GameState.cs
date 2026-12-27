@@ -21,12 +21,15 @@ namespace Valkyrie.Core.Campaign
         public int BattlesSurvived;
         public bool IsVeteran;
         public string VeteranName;   // «Сотня Аргана Стойкого»
-        public bool Trained;         // обучен наставником: +атака
+        public bool Trained;         // обучена хотя бы половина воинов: +атака
+        public int TrainedCount;     // сколько воинов обучено наставником
         public int Kills;
         public bool HasTips;         // наконечники: +атака
         public bool HasShields;      // щиты: +защита
         public string AwayTo;        // в походе за материалами: куда ушли
         public int AwayUntilDay;
+        public int Cell;             // место в построении (FormationPlan), 0 — встают сами
+        public List<string> JoinedVeterans = new List<string>(); // имена ветеранских отрядов, что встали в этот же строй
 
         public bool IsAway { get { return AwayUntilDay > 0; } }
         public bool IsReady { get { return Count > 0 && !IsAway; } }
@@ -56,6 +59,7 @@ namespace Valkyrie.Core.Campaign
         public int ShamanPoints;
         public List<RecruitSlot> Recruits = new List<RecruitSlot>();
         public List<Mentor> Mentors = new List<Mentor>();
+        public string GovernorId = ""; // герой отряда, оставленный управляющим; пусто — никого
     }
 
     /// <summary>До какой ступени было улучшено оружие, пока его не делали в мастерской.</summary>
@@ -97,6 +101,7 @@ namespace Valkyrie.Core.Campaign
         public int Kills;
         public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
+        public int Cell;         // место в построении (FormationPlan), 0 — встаёт сам
     }
 
     /// <summary>Строка журнала: что случилось и в какой день.</summary>
@@ -159,5 +164,11 @@ namespace Valkyrie.Core.Campaign
         public List<ItemAmount> Bag = new List<ItemAmount>(); // рюкзак
         public bool BagReady;                // начальные стрелы уже выданы
         public WorldState World = new WorldState(); // открытый мир у озера
+
+        /// <summary>Этот герой оставлен управляющим: в походы и бои он не ходит.</summary>
+        public bool IsGovernor(ChampionState ch) { return !string.IsNullOrEmpty(Settlement.GovernorId) && ch.Id == Settlement.GovernorId; }
+
+        /// <summary>Герои, которые идут с войском, вместе с павшими, но без управляющего.</summary>
+        public List<ChampionState> MarchingChampions() { return Champions.FindAll(ch => !IsGovernor(ch)); }
     }
 }

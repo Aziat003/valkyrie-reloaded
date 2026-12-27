@@ -27,6 +27,7 @@ namespace Valkyrie.Game
         Skirmish,
         Battle,
         Champions,
+        Army,
         Workshop,
         Hero,
         Report,
@@ -82,6 +83,8 @@ namespace Valkyrie.Game
         private readonly ChampionScreen _champions = new ChampionScreen();
         private readonly WorkshopScreen _workshop = new WorkshopScreen();
         private ScreenId _championsBack = ScreenId.Map;
+        private readonly ArmyScreen _army = new ArmyScreen();
+        private ScreenId _armyBack = ScreenId.Map;
         private readonly HeroScreen _hero = new HeroScreen();
         private ScreenId _heroBack = ScreenId.Map;
         private readonly ReportScreen _report = new ReportScreen();
@@ -177,6 +180,7 @@ namespace Valkyrie.Game
                 case ScreenId.Skirmish: _skirmish.Draw(this); break;
                 case ScreenId.Battle: _battle.Draw(this); break;
                 case ScreenId.Champions: _champions.Draw(this); break;
+                case ScreenId.Army: _army.Draw(this); break;
                 case ScreenId.Workshop: _workshop.Draw(this); break;
                 case ScreenId.Hero: _hero.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
@@ -193,6 +197,7 @@ namespace Valkyrie.Game
             if (HeroScreen.TabPressed(out tab)) { OpenHero(tab); return; }
             Event e = Event.current;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); OpenChampions(); }
+            else if (e.type == EventType.KeyDown && e.keyCode == KeyCode.V) { e.Use(); OpenArmy(); }
         }
 
         // ==================================================================
@@ -333,6 +338,7 @@ namespace Valkyrie.Game
             float x = Ui.Width / 2 - 380, w = 760, y = top ? CommonPanels.TopBarHeight + 14 : Ui.Height - 60;
             if (Screen == ScreenId.Settlement) { x = Ui.Width - 516; w = 500; }
             else if (Screen == ScreenId.Workshop) { x = Ui.Width / 2 - 200; w = 464; }
+            else if (Screen == ScreenId.Army) { x = Ui.Width - 700; w = 640; y = Ui.Height - 130; }
             else if (Screen == ScreenId.Champions) { x = 20; w = 352; y = Ui.Height - 264; }
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
@@ -440,6 +446,20 @@ namespace Valkyrie.Game
         {
             Save();
             Screen = _championsBack;
+        }
+
+        /// <summary>Места в войске, расстановка перед боем и управляющий. Закрывается туда, откуда открыли.</summary>
+        public void OpenArmy()
+        {
+            _armyBack = Screen;
+            _army.Open();
+            Screen = ScreenId.Army;
+        }
+
+        public void CloseArmy()
+        {
+            Save();
+            Screen = _armyBack;
         }
 
         /// <summary>Мастерская и добыча: только из стойбища.</summary>

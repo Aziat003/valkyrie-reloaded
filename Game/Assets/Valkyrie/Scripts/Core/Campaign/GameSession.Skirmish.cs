@@ -59,7 +59,7 @@ namespace Valkyrie.Core.Campaign
             if (active != null)
             {
                 bool others = TotalUnits > 0;
-                foreach (ChampionState ch in State.Champions) if (ch != active && !ch.IsDown) others = true;
+                foreach (ChampionState ch in State.MarchingChampions()) if (ch != active && !ch.IsDown) others = true;
                 if (!others) { reason = "Кроме этого героя, войску некого вывести в битву."; return false; } // иначе после падения некому драться
             }
             else if (HeroIsUnarmed) { reason = State.Hero.Name + " без оружия. Отцовское копьё стоит у камней на берегу."; return false; }

@@ -216,7 +216,7 @@ namespace Valkyrie.Core.Campaign
             {
                 if (string.IsNullOrEmpty(State.ActiveChampionId)) return null;
                 ChampionState ch = FindChampion(State.ActiveChampionId);
-                return ch == null || ch.IsDown ? null : ch;
+                return ch == null || ch.IsDown || State.IsGovernor(ch) ? null : ch;
             }
         }
 
@@ -229,6 +229,7 @@ namespace Valkyrie.Core.Campaign
             {
                 ChampionState ch = FindChampion(championId);
                 if (ch == null) { message = "Этого героя нет в отряде."; return false; }
+                if (State.IsGovernor(ch)) { message = ChampionName(ch) + " управляет стойбищем."; return false; }
                 if (ch.IsDown) { message = ChampionName(ch) + ": нужно лечение в стойбище."; return false; }
             }
             State.ActiveChampionId = championId ?? "";
@@ -240,7 +241,7 @@ namespace Valkyrie.Core.Campaign
         public bool NextActive(out string message)
         {
             var ids = new List<string> { "" };
-            foreach (ChampionState ch in State.Champions) if (!ch.IsDown) ids.Add(ch.Id);
+            foreach (ChampionState ch in State.MarchingChampions()) if (!ch.IsDown) ids.Add(ch.Id);
             if (ids.Count == 1) { message = "Переключаться не на кого. Героев зовут в стойбище."; return false; }
             int now = ids.IndexOf(ActiveChampion != null ? ActiveChampion.Id : "");
             return SetActive(ids[(now + 1) % ids.Count], out message);

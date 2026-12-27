@@ -18,6 +18,11 @@ namespace Valkyrie.Core.Data
         public int LeadershipCost = 30;
         public string NodeId;            // точка карты, где герой встречается: приходит после победы там
         public string Rumor;             // что слышно о герое, пока он не встретился
+
+        // Что даёт герой, оставленный управляющим в стойбище
+        public int GovernorRecruitDiscount; // % скидки на найм
+        public int GovernorHealDiscount;    // % скидки на лечение
+        public int GovernorFoodPerDay;      // провизии в день
     }
 
     /// <summary>Звание героя: узел дерева развития. Боевые числа лежат в UnitDef с тем же id.</summary>

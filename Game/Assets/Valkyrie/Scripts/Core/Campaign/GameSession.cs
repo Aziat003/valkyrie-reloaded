@@ -65,6 +65,7 @@ namespace Valkyrie.Core.Campaign
             State = state;
             PrepareHero();
             PrepareBag();
+            PrepareArmy();
             UnlockRecruits(null); // в сохранениях прежних версий этих воинов ещё не было
         }
 
@@ -159,14 +160,15 @@ namespace Valkyrie.Core.Campaign
 
         public bool IsVictory { get { return HasFlag(Settings.VictoryFlag); } }
 
-        /// <summary>Поражение: в армии не осталось ни одного воина, даже раненого, и ни одного героя на ногах.</summary>
+        /// <summary>Поражение: в армии не осталось ни одного воина, даже раненого, и ни одного героя на ногах. Управляющего можно вернуть в войско, поэтому с ним игра продолжается.</summary>
         public bool IsDefeat
         {
             get
             {
                 int n = 0;
                 foreach (Squad s in State.Army) n += s.Count + s.Wounded;
-                return n <= 0 && !HasStandingChampion;
+                ChampionState governor = Governor;
+                return n <= 0 && !HasStandingChampion && (governor == null || governor.IsDown);
             }
         }
 
@@ -221,17 +223,18 @@ namespace Valkyrie.Core.Campaign
 
         public Squad AddSquad(string unitId, int count, bool trained)
         {
-            // Новобранцы вливаются в обычный отряд того же типа, но не в ветеранский
+            // Новобранцы вливаются в обычный отряд того же типа, но не в ветеранский: обученные и нет стоят вместе
             foreach (Squad s in State.Army)
             {
-                if (s.UnitId == unitId && !s.IsVeteran && s.Trained == trained && !s.IsAway)
+                if (s.UnitId == unitId && !s.IsVeteran && !s.IsAway)
                 {
                     s.Count += count;
+                    SetTrained(s, s.TrainedCount + (trained ? count : 0));
                     return s;
                 }
             }
             if (State.Army.Count >= Settings.MaxSquads) return null;
-            var sq = new Squad { Uid = State.NextSquadUid++, UnitId = unitId, Count = count, Trained = trained };
+            var sq = new Squad { Uid = State.NextSquadUid++, UnitId = unitId, Count = count, Trained = trained, TrainedCount = trained ? count : 0 };
             State.Army.Add(sq);
             return sq;
         }
@@ -534,11 +537,12 @@ namespace Valkyrie.Core.Campaign
                 if (sq == null) continue;
 
                 var sr = new SquadReport { Name = SquadName(sq), Before = sq.Count, WasVeteran = sq.IsVeteran };
-                int dead = Math.Max(0, sq.Count - bu.Count);
+                int dead = Math.Max(0, sq.Count - bu.Count), total = sq.Count + sq.Wounded;
                 int wounded = dead * woundedPercent / 100;
                 sq.Count = bu.Count;
                 sq.Wounded += wounded;
                 sq.Kills += bu.Kills;
+                KeepTrainedShare(sq, total);
                 sr.Killed = dead - wounded;
                 sr.Wounded = wounded;
                 sr.After = sq.Count;
@@ -550,6 +554,7 @@ namespace Valkyrie.Core.Campaign
                     {
                         moraleDelta += Settings.MoraleVeteranLost;
                         State.FallenVeterans.Add(sq.VeteranName);
+                        State.FallenVeterans.AddRange(sq.JoinedVeterans);
                         report.Messages.Add(sq.VeteranName + " пали. Армия скорбит.");
                     }
                     else
@@ -583,6 +588,7 @@ namespace Valkyrie.Core.Campaign
 
             // Отряд погиб полностью, но с ранеными: оставляем их в армии до лечения
             RemoveEmptySquads();
+            MergeSquads(report.Messages);
 
             if (won)
             {
@@ -658,7 +664,7 @@ namespace Valkyrie.Core.Campaign
         public int RecruitPrice(string unitId)
         {
             int baseCost = Content.Unit(unitId).RecruitCost;
-            return Math.Max(1, baseCost * (100 - MilitaryDiscountPercent) / 100);
+            return Math.Max(1, baseCost * (100 - MilitaryDiscountPercent - GovernorRecruitDiscount) / 100);
         }
 
         /// <summary>Есть ли в стойбище наставник для этого типа воинов.</summary>
@@ -696,8 +702,10 @@ namespace Valkyrie.Core.Campaign
         public int HealCost(Squad sq)
         {
             int per = Math.Max(1, RecruitPrice(sq.UnitId) * Settings.HealCostPercent / 100);
-            return per * sq.Wounded;
+            return WithHealDiscount(per * sq.Wounded);
         }
+
+        private int WithHealDiscount(int cost) { return cost <= 0 ? 0 : Math.Max(1, cost * (100 - GovernorHealDiscount) / 100); }
 
         public bool Heal(Squad sq, out string message)
         {
@@ -740,16 +748,17 @@ namespace Valkyrie.Core.Campaign
                 message = "Армия отдохнула. Войско поредело, а платить нечем: " + Settings.VolunteersPerRest + " копейщика пришли сами, без платы.";
         }
 
-        /// <summary>Оставить ветеранский отряд в стойбище наставниками. Отряд уходит из армии навсегда.</summary>
+        /// <summary>Оставить ветеранов наставниками навсегда. Если в строю несколько ветеранских отрядов, остаётся один из них.</summary>
         public bool LeaveAsMentor(Squad sq, out string message)
         {
             message = null;
             if (!InSettlement) { message = "Наставников оставляют только в стойбище."; return false; }
             if (sq.IsAway) { message = "Отряд в походе."; return false; }
             if (!sq.IsVeteran) { message = "Наставниками могут стать только ветераны."; return false; }
-            State.Settlement.Mentors.Add(new Mentor { Name = sq.VeteranName, UnitId = sq.UnitId, Count = sq.Count + sq.Wounded });
-            State.Army.Remove(sq);
-            message = sq.VeteranName + " остаются в стойбище. Новые " + Content.Unit(sq.UnitId).NamePlural.ToLowerInvariant()
+            string name = MentorName(sq);
+            State.Settlement.Mentors.Add(new Mentor { Name = name, UnitId = sq.UnitId, Count = MentorCount(sq) });
+            DetachMentors(sq);
+            message = name + " остаются в стойбище. Новые " + Content.Unit(sq.UnitId).NamePlural.ToLowerInvariant()
                       + " будут приходить обученными (+" + Settings.MentorTrainedAttackBonus + " к атаке).";
             return true;
         }

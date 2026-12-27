@@ -24,6 +24,9 @@ namespace Valkyrie.Game.Screens
             GUI.Label(new Rect(left.x + 14, left.y + 8, left.width - 28, 36), Names.Camp, Ui.Header);
 
             SettlementState st = s.State.Settlement;
+            ChampionState governor = s.Governor;
+            GUI.Label(new Rect(left.xMax - 560, left.y + 8, 370, 34), "Управляющий: " + Ui.Colored(governor != null ? s.ChampionName(governor) : "никого", governor != null ? Ui.Good : Ui.Muted), new GUIStyle(Ui.LabelMiddle) { alignment = TextAnchor.MiddleRight });
+            if (Ui.Btn(new Rect(left.xMax - 178, left.y + 8, 164, 34), governor != null ? "Сменить" : "Назначить", s.State.Champions.Count > 0)) { root.OpenArmy(); return; }
             string paths = Names.PathMilitary + ": " + st.MilitaryPoints + " (скидка на найм " + s.MilitaryDiscountPercent + "%)    "
                          + Names.PathShaman + ": " + st.ShamanPoints + " (раненых выживает больше, мана героя выше)";
             GUI.Label(new Rect(left.x + 14, left.y + 46, left.width - 28, 28), paths, Ui.Small);
@@ -70,7 +73,7 @@ namespace Valkyrie.Game.Screens
             y += 36;
             if (st.Mentors.Count == 0)
             {
-                GUI.Label(new Rect(left.x + 14, y, left.width - 28, 50), "Пока никого. Ветеранский отряд можно оставить здесь: он уйдёт из армии навсегда, зато новобранцы этого типа станут приходить обученными.", Ui.Small);
+                GUI.Label(new Rect(left.x + 14, y, left.width - 28, 50), "Пока никого. Один ветеранский отряд можно оставить здесь: он уйдёт из армии навсегда, зато новобранцы этого типа станут приходить обученными.", Ui.Small);
                 y += 50;
             }
             foreach (Mentor m in st.Mentors)
@@ -111,7 +114,7 @@ namespace Valkyrie.Game.Screens
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.6f));
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 16, r.width - 40, 120),
-                _confirmMentor.VeteranName + " (" + (_confirmMentor.Count + _confirmMentor.Wounded) + " воинов) останутся в стойбище навсегда.\n" +
+                s.MentorName(_confirmMentor) + " (" + s.MentorCount(_confirmMentor) + " воинов) останутся в стойбище навсегда.\n" +
                 "Армия станет слабее, но новые " + s.Content.Unit(_confirmMentor.UnitId).NamePlural.ToLowerInvariant() + " будут приходить обученными.", Ui.Body);
             if (Ui.Btn(new Rect(r.x + 20, r.yMax - 64, 320, 48), "Оставить"))
             {

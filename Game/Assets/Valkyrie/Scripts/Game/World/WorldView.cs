@@ -151,7 +151,7 @@ namespace Valkyrie.Game.World
         {
             GameSession s = World.Game;
             string key = s.State.ActiveChampionId + "|" + s.State.Hero.WeaponId + s.State.Hero.ArmorId + s.HeroIsUnarmed;
-            foreach (ChampionState ch in s.State.Champions) key += "|" + ch.Id + ch.RankId + ch.WeaponId + ch.IsDown;
+            foreach (ChampionState ch in s.State.MarchingChampions()) key += "|" + ch.Id + ch.RankId + ch.WeaponId + ch.IsDown;
             return key;
         }
 
@@ -191,7 +191,7 @@ namespace Valkyrie.Game.World
             _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
             _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
             if (leader != null) AddCompanion(null, old);
-            foreach (ChampionState ch in s.State.Champions) if (ch != leader && !ch.IsDown) AddCompanion(ch, old);
+            foreach (ChampionState ch in s.State.MarchingChampions()) if (ch != leader && !ch.IsDown) AddCompanion(ch, old);
         }
 
         private void AddCompanion(ChampionState ch, Dictionary<string, WorldPoint> old)

@@ -23,8 +23,8 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("l_pickets", "Дозор на подходе к лагерю", 270, 8, 4, S(DefaultContent.Regul, 32), S(DefaultContent.RegulWarden, 14), S(DefaultContent.RegulShield, 18), S(DefaultContent.RegulShooter, 24), S(DefaultContent.RegulRider, 13)));
             c.Add(Enc("l_hounds", "Стая из тумана", 275, 0, 5, S(DefaultContent.MistHound, 22), S(DefaultContent.Haunt, 25), S(DefaultContent.RootBrute, 10), S(DefaultContent.MistHound, 21), S(DefaultContent.AshThrower, 16)));
-            c.Add(Enc("l_drowned", "Топляки у большой воды", 280, 6, 5, S(DefaultContent.Drowned, 17), S(DefaultContent.Darkling, 33), S(DefaultContent.Haunt, 22), S(DefaultContent.Drowned, 16)));
-            c.Add(Enc("l_dock", "Охрана причала", 285, 10, 4, S(DefaultContent.RegulWarden, 15), S(DefaultContent.Regul, 33), S(DefaultContent.RegulShield, 18), S(DefaultContent.RegulShooter, 25), S(DefaultContent.RegulMedic, 7)));
+            c.Add(Enc("l_drowned", "Топляки у большой воды", 280, 6, 5, S(DefaultContent.Drowned, 19), S(DefaultContent.Darkling, 36), S(DefaultContent.Haunt, 24), S(DefaultContent.Drowned, 18)));
+            c.Add(Enc("l_dock", "Охрана причала", 285, 10, 4, S(DefaultContent.RegulWarden, 16), S(DefaultContent.Regul, 36), S(DefaultContent.RegulShield, 20), S(DefaultContent.RegulShooter, 27), S(DefaultContent.RegulMedic, 7)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

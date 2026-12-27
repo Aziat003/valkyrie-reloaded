@@ -35,8 +35,10 @@ namespace Valkyrie.Core.Campaign
             {
                 State.Day++;
                 CampWorks();
+                State.Provisions += GovernorFoodPerDay;
                 foreach (Squad sq in State.Army)
                     if (sq.IsAway && State.Day >= sq.AwayUntilDay) ReturnFromExpedition(sq);
+                MergeSquads(News);
             }
         }
 
@@ -97,7 +99,7 @@ namespace Valkyrie.Core.Campaign
             ExpeditionPlan plan = PlanExpedition(e, sq);
             int others = 0;
             foreach (Squad o in State.Army) if (o != sq && o.IsReady) others++;
-            foreach (ChampionState ch in State.Champions) if (!ch.IsDown) others++;
+            foreach (ChampionState ch in State.MarchingChampions()) if (!ch.IsDown) others++;
             if (!InSettlement) reason = "Посылать отряды можно из стойбища.";
             else if (sq.IsAway) reason = "Отряд уже в походе.";
             else if (plan.Yield <= 0) reason = "Слишком мало воинов.";

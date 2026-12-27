@@ -300,7 +300,7 @@ namespace Valkyrie.Core.Content
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 
-            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 26), E(RegulShield, 15), E(RegulShooter, 20), E(RegulWarden, 12), E(RegulMedic, 6));
+            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 29), E(RegulShield, 17), E(RegulShooter, 23), E(RegulWarden, 13), E(RegulMedic, 6));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);
