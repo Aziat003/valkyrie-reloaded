@@ -179,6 +179,8 @@ namespace Valkyrie.Core.Campaign
             if (!string.IsNullOrEmpty(r.FlagNotSet) && HasFlag(r.FlagNotSet)) return false;
             if (!string.IsNullOrEmpty(r.ClearedNode) && !NodeState(r.ClearedNode).Cleared) return false;
             if (!string.IsNullOrEmpty(r.EventSeen) && !EventSeen(r.EventSeen)) return false;
+            if (!string.IsNullOrEmpty(r.ChampionPresent) && FindChampion(r.ChampionPresent) == null) return false;
+            if (!string.IsNullOrEmpty(r.ChampionAbsent) && FindChampion(r.ChampionAbsent) != null) return false;
             if (State.Day < r.MinDay) return false;
             if (r.NewDay && State.Day <= State.LastEventDay) return false;
             if (ClearedBattles < r.MinClearedBattles) return false;
@@ -481,6 +483,9 @@ namespace Valkyrie.Core.Campaign
                             State.Hero.Spells.Add(fx.StringArg);
                             messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
                         }
+                        break;
+                    case EffectType.JoinChampion:
+                        messages.Add(JoinChampion(fx.StringArg));
                         break;
                 }
             }

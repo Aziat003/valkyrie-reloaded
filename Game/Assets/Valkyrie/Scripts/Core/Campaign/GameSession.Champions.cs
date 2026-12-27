@@ -66,27 +66,45 @@ namespace Valkyrie.Core.Campaign
         // Приход в армию
         // ------------------------------------------------------------------
 
+        /// <summary>Герой уже встретился: бой там, где он ждал, выигран.</summary>
+        public bool ChampionMet(ChampionDef def) { return FindChampion(def.Id) != null || NodeState(def.NodeId).Cleared; }
+
+        /// <summary>Герой встретился, но в войско ещё не вступил: не хватило лидерства или бой был до появления сцены.</summary>
+        public bool ChampionWaits(ChampionDef def) { return FindChampion(def.Id) == null && ChampionMet(def); }
+
         public bool CanRecruitChampion(string championId, out string reason)
         {
             ChampionDef def = Content.Champion(championId);
             reason = null;
             if (FindChampion(championId) != null) reason = "Уже в армии.";
-            else if (State.BattlesWon < def.MinBattlesWon) reason = "Приход в стойбище: побед нужно " + def.MinBattlesWon + ", сейчас " + State.BattlesWon + ".";
-            else if (!InSettlement) reason = "Позвать можно только в стойбище.";
+            else if (!ChampionMet(def)) reason = "Этот герой ещё не встретился.";
+            else if (!InSettlement) reason = "Ждёт в стойбище.";
             else if (LeadershipFree < def.LeadershipCost) reason = "Не хватает лидерства: нужно " + def.LeadershipCost + ", свободно " + LeadershipFree + ".";
-            else if (State.Gold < def.RecruitCost) reason = "Не хватает золота: нужно " + def.RecruitCost + ".";
             return reason == null;
         }
 
         public bool RecruitChampion(string championId, out string message)
         {
             if (!CanRecruitChampion(championId, out message)) return false;
-            ChampionDef def = Content.Champion(championId);
-            State.Gold -= def.RecruitCost;
-            State.Champions.Add(new ChampionState { Id = championId, RankId = def.RootRankId });
-            message = def.Name + " теперь в вашей армии.";
-            Log(message);
+            message = AddChampion(Content.Champion(championId));
             return true;
+        }
+
+        /// <summary>Вступление по сюжету, прямо на месте встречи. Если лидерства мало, герой ждёт у костров.</summary>
+        private string JoinChampion(string championId)
+        {
+            ChampionDef def = Content.Champion(championId);
+            if (FindChampion(championId) != null) return def.Name + " уже в войске.";
+            if (LeadershipFree < def.LeadershipCost) return def.Name + " ждёт в стойбище: сейчас не хватает лидерства.";
+            return AddChampion(def);
+        }
+
+        private string AddChampion(ChampionDef def)
+        {
+            State.Champions.Add(new ChampionState { Id = def.Id, RankId = def.RootRankId });
+            string message = def.Name + " теперь в войске.";
+            Log(message);
+            return message;
         }
 
         // ------------------------------------------------------------------
