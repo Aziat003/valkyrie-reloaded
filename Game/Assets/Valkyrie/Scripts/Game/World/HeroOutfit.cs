@@ -28,6 +28,7 @@ namespace Valkyrie.Game.World
                 foreach (GameObject p in parts) if (p != null) Object.Destroy(p);
             Worn.Remove(f);
             f.Cape = null;
+            f.Skirt = null;
             f.Weapon = null;
         }
 
@@ -80,7 +81,9 @@ namespace Valkyrie.Game.World
                 b.Triangle(low0, low1, hem0, Brass);
                 b.Triangle(low1, hem1, hem0, Brass);
             }
-            Wear(b, "Юбка", f.Hips, mats.Foliage, parts);
+            f.Skirt = HeroFigure.Bone("Юбка", f.Hips, Vector3.zero);
+            parts.Add(f.Skirt.gameObject);
+            b.ToObject("Ткань", f.Skirt, mats.Foliage);
 
             for (int side = 0; side < 2; side++)
             {
