@@ -133,6 +133,8 @@ namespace Valkyrie.Core.World
             h += WorldNoise.Smooth(10f, 90f, d) * (2f + 11f * hills) * calm;
             h += WorldNoise.Smooth(4f, 20f, d) * (WorldNoise.Value(x * 0.11f, z * 0.11f, seed + 9) - 0.5f) * 0.6f;
 
+            if (Def.Peak != null) h += Def.PeakHeight * (1f - WorldNoise.Smooth(0f, Def.PeakRadius, Def.Peak.Value.DistanceTo(new WorldPoint(x, z))));
+
             // Горы по краям, кроме озера и дорог в соседние земли
             float edge = Math.Min(Math.Min(x, Def.Size - x), Def.Size - z);
             if (!Def.HasLake) edge = Math.Min(edge, z);
@@ -535,7 +537,8 @@ namespace Valkyrie.Core.World
         public float Forest(float x, float z)
         {
             float f = WorldNoise.Fractal(x * 0.022f + 40f, z * 0.022f, Def.Seed + 77, 2);
-            return WorldNoise.Smooth(0.42f, 0.66f, f);
+            f = WorldNoise.Smooth(0.42f, 0.66f, f);
+            return Def.DeepForest ? 0.5f + 0.5f * f : f;
         }
 
         /// <summary>Насколько здесь выгорело, 0..1. На западном краю гари лес ещё живой.</summary>
@@ -563,7 +566,7 @@ namespace Valkyrie.Core.World
 
                     float inland = Inland(x, z);
                     float h = GroundHeight(x, z);
-                    if (inland < 7f || h < 0.35f || h > 30f || RoadDistance(x, z) < 4f || RiverDistance(x, z) < 6f) continue;
+                    if (inland < 7f || h < 0.35f || h > (Def.Peak != null ? 40f : 30f) || RoadDistance(x, z) < 4f || RiverDistance(x, z) < 6f) continue;
                     if (NearSomething(x, z)) continue;
                     float slope = Slope(x, z);
                     if (slope > 1.1f) continue; // на обрыве деревья и камни висели бы в воздухе

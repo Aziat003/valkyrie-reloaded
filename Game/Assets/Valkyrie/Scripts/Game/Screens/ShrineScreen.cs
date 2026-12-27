@@ -41,7 +41,7 @@ namespace Valkyrie.Game.Screens
                 root.StartSkirmish(GameSession.SpiritEncounterId);
                 return;
             }
-            if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 480, 52), "Уйти на карту")) root.OpenMap();
+            if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 480, 52), "Отойти от камней")) root.OpenMap();
         }
     }
 }

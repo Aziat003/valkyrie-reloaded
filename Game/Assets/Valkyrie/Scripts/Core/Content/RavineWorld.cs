@@ -4,7 +4,7 @@ using Valkyrie.Core.World;
 namespace Valkyrie.Core.Content
 {
     /// <summary>
-    /// Пятая локация открытого мира: Чёрный Распадок. Тёмное сухое ущелье, по которому ведут пленных.
+    /// Пятая локация открытого мира: Чёрный Распад. Тёмное сухое ущелье, по которому ведут пленных.
     /// Прямая дорога упирается в колонну, а расщелина на юге обходит её стороной.
     /// </summary>
     public static class RavineWorld
@@ -20,7 +20,7 @@ namespace Valkyrie.Core.Content
         /// <summary>Встречи бродячих стай. Вызывается из DefaultContent.Create.</summary>
         public static void AddEncounters(GameContent c)
         {
-            c.Add(Enc("v_west", "Нечисть у входа в распадок", 250, 6, 5, S(DefaultContent.Darkling, 31), S(DefaultContent.RootBrute, 9), S(DefaultContent.AshThrower, 14), S(DefaultContent.Haunt, 19), S(DefaultContent.EmberImp, 16)));
+            c.Add(Enc("v_west", "Нечисть у входа в ущелье", 250, 6, 5, S(DefaultContent.Darkling, 31), S(DefaultContent.RootBrute, 9), S(DefaultContent.AshThrower, 14), S(DefaultContent.Haunt, 19), S(DefaultContent.EmberImp, 16)));
             c.Add(Enc("v_scouts", "Конный разъезд Регулов", 255, 6, 3, S(DefaultContent.RegulRider, 11), S(DefaultContent.Regul, 23), S(DefaultContent.RegulShooter, 19), S(DefaultContent.RegulRider, 10)));
             c.Add(Enc("v_gully", "Мглистые псы в расщелине", 260, 0, 6, S(DefaultContent.MistHound, 15), S(DefaultContent.Haunt, 19), S(DefaultContent.RootBrute, 7), S(DefaultContent.MistHound, 14), S(DefaultContent.Haunt, 14)));
             c.Add(Enc("v_rear", "Заслон на восточной дороге", 265, 8, 4, S(DefaultContent.Regul, 27), S(DefaultContent.RegulWarden, 12), S(DefaultContent.RegulShield, 16), S(DefaultContent.RegulShooter, 22), S(DefaultContent.RegulMedic, 4)));
@@ -41,7 +41,7 @@ namespace Valkyrie.Core.Content
             var w = new WorldDef
             {
                 Id = Id, Name = Names.NodeRavine, Seed = 61, HasLake = false, HasBridge = false, Gloomy = true,
-                BackLabel = "Вернуться в распадок", FoesGoal = "Очистить распадок от врагов",
+                BackLabel = "Вернуться в ущелье", FoesGoal = "Очистить ущелье от врагов",
                 Start = P(32, 110)
             };
             w.NodeIds.Add("ravine");

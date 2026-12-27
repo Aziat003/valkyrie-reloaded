@@ -5,7 +5,7 @@ namespace Valkyrie.Core.Content
 {
     /// <summary>
     /// Третья локация открытого мира: Старая Гарь. Выгоревший холмистый лес с тёмным ручьём.
-    /// С запада приходят от озера, на севере дорога к броду, на востоке к Распадку.
+    /// С запада приходят от озера, на севере дорога к броду, на востоке к Распаду.
     /// </summary>
     public static class BurntWorld
     {
@@ -158,7 +158,7 @@ namespace Valkyrie.Core.Content
             var ev = new StoryEventDef { Id = "burnt_wanderer", Title = Names.Wanderer, Trigger = EventTrigger.Manual };
             ev.Lines.Add(new EventLine(Names.Wanderer, "Дальше по дороге блазни. Бьют со спины и не дают ответить. А за бродом уже Регулы. Многие из них сами были пленными, оттого и не жалеют никого."));
             ev.Lines.Add(new EventLine(Names.Hero, "Ты видел, куда увели людей?"));
-            ev.Lines.Add(new EventLine(Names.Wanderer, "На восток, в Распадок. Дай хлеба, расскажу, как бить блазней."));
+            ev.Lines.Add(new EventLine(Names.Wanderer, "На восток, в Распад. Дай хлеба, расскажу, как бить блазней."));
             var feed = new EventChoice { Text = "Дать 5 провизии", ResultText = "«Ставь копья в первый ряд и не гонись за ними. Лучники пусть бьют, пока блазни вязнут». Армия ободрилась." };
             feed.Requirement = new Requirement { MinProvisions = 5 };
             feed.Effects.Add(new Effect(EffectType.Provisions, -5));

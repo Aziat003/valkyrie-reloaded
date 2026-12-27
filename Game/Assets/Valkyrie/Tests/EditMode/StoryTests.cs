@@ -25,7 +25,7 @@ namespace Valkyrie.Tests
             Assert.IsNull(_s.NextEvent(EventTrigger.AfterBattle, "e_ravine"));
         }
 
-        /// <summary>В старой партии распадок мог быть пройден до появления Балтии: наставница всё равно придёт.</summary>
+        /// <summary>В старой партии Распад мог быть пройден до появления Балтии: наставница всё равно придёт.</summary>
         [Test]
         public void Mentor_WaitsForRavine_NotForTheRescueScene()
         {

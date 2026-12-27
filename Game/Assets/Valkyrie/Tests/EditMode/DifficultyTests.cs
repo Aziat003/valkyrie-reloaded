@@ -18,7 +18,7 @@ namespace Valkyrie.Tests
         public static IEnumerable<string> PacksAround(string storyEncounter)
         {
             foreach (string[] land in Lands)
-                if (storyEncounter != "e_wolf" && Array.IndexOf(land, storyEncounter) >= 0)
+                if (Array.IndexOf(land, storyEncounter) >= 0)
                     foreach (string id in land) if (!id.StartsWith("e_")) yield return id;
         }
 
@@ -29,9 +29,18 @@ namespace Valkyrie.Tests
             new[] { "g_embers", "g_creek", "g_patrol", "e_burnt" },
             new[] { "r_bank", "r_hills", "r_riders", "r_east", "e_ford" },
             new[] { "v_west", "v_scouts", "v_gully", "v_rear", "e_ravine" },
-            new[] { "e_wolf", "l_pickets", "l_hounds", "l_drowned", "l_dock", "e_boss" }
+            new[] { "l_pickets", "l_hounds", "l_drowned", "l_dock", "e_boss" }
         };
-        private static readonly string[] LandNames = { "берег", "падь", "гарь", "брод", "распадок", "лагерь" };
+        private static readonly string[] LandNames = { "берег", "падь", "гарь", "брод", "распад", "лагерь" };
+
+        /// <summary>Две земли в стороне от сюжета: туда заходят после брода те, кто хочет обойти всё.</summary>
+        private static readonly string[][] SideLands =
+        {
+            new[] { "s_trail", "s_wind", "s_breakers", "s_guards" },
+            new[] { "u_road", "u_west", "u_patrol", "u_roots", "e_wolf" }
+        };
+        private static readonly string[] SideNames = { "вершина", "урочище" };
+        private const int SideAfter = 4; // после брода
 
         private class Tally
         {
@@ -42,18 +51,25 @@ namespace Valkyrie.Tests
         }
 
         /// <summary>vanguard — предводитель перед битвой перебил передовой отряд, как это делает игрок.</summary>
-        private static Tally[] Walk(GameContent content, bool vanguard, int runs)
+        private static Tally[] Walk(GameContent content, bool vanguard, int runs, bool side = false)
         {
-            var lands = new Tally[Lands.Length];
-            for (int land = 0; land < Lands.Length; land++) lands[land] = new Tally();
+            var route = new List<string[]>(Lands);
+            var names = new List<string>(LandNames);
+            if (side)
+            {
+                route.InsertRange(SideAfter, SideLands);
+                names.InsertRange(SideAfter, SideNames);
+            }
+            var lands = new Tally[route.Count];
+            for (int land = 0; land < route.Count; land++) lands[land] = new Tally();
             var fights = new Dictionary<string, Tally>();
-            double[] level = new double[Lands.Length], gold = new double[Lands.Length], army = new double[Lands.Length];
+            double[] level = new double[route.Count], gold = new double[route.Count], army = new double[route.Count];
             for (uint seed = 1; seed <= runs; seed++)
             {
                 GameSession s = GameSession.NewGame(content, seed);
-                for (int land = 0; land < Lands.Length; land++)
+                for (int land = 0; land < route.Count; land++)
                 {
-                    foreach (string id in Lands[land])
+                    foreach (string id in route[land])
                     {
                         Tally t;
                         if (!fights.TryGetValue(id, out t)) fights[id] = t = new Tally();
@@ -83,11 +99,11 @@ namespace Valkyrie.Tests
                 }
             }
             TestContext.WriteLine(vanguard ? "После вылазки предводителя" : "Без вылазки");
-            for (int land = 0; land < Lands.Length; land++)
+            for (int land = 0; land < route.Count; land++)
             {
-                TestContext.WriteLine(LandNames[land] + ": побед " + (100 * lands[land].WinShare).ToString("0") + "%, потери " + (100 * lands[land].LossShare).ToString("0")
+                TestContext.WriteLine(names[land] + ": побед " + (100 * lands[land].WinShare).ToString("0") + "%, потери " + (100 * lands[land].LossShare).ToString("0")
                     + "%, уровень " + level[land].ToString("0.0") + ", воинов " + army[land].ToString("0") + ", золота " + gold[land].ToString("0"));
-                foreach (string id in Lands[land])
+                foreach (string id in route[land])
                     TestContext.WriteLine("    " + id + ": побед " + (100 * fights[id].WinShare).ToString("0") + "%, потери " + (100 * fights[id].LossShare).ToString("0") + "%");
             }
             return lands;
@@ -112,6 +128,17 @@ namespace Valkyrie.Tests
                 for (int i = 2; i < lands.Length; i++) Assert.Greater(lands[i].LossShare, lands[i - 1].LossShare, LandNames[i]);
                 Assert.Greater(lands[lands.Length - 1].LossShare, vanguard ? 0.15 : 0.22, "конец пути требует сил");
                 foreach (Tally t in lands) Assert.Greater(t.WinShare, 0.9, "кто лечит и пополняет войско, тот проходит");
+            }
+        }
+
+        [Test]
+        public void SideLands_AreWinnable_AndDoNotSpoilTheFinale()
+        {
+            Tally[] lands = Walk(DefaultContent.Create(), false, 20, true);
+            for (int i = SideAfter; i < lands.Length; i++)
+            {
+                Assert.Greater(lands[i].WinShare, 0.9, "земля " + i);
+                Assert.That(lands[i].LossShare, Is.InRange(0.12, 0.35), "земля " + i);
             }
         }
 

@@ -23,6 +23,8 @@ namespace Valkyrie.Game.World
                 case "regul_shield": return Regul("Латник Регулов", parent, mats, rnd, Gear.Shield);
                 case "regul_warden": return Regul("Надзиратель", parent, mats, rnd, Gear.Warden);
                 case "regul_medic": return Regul("Лекарь Регулов", parent, mats, rnd, Gear.Medic);
+                case "stone_guard": return StoneGuard(parent, mats, rnd);
+                case "spirit_master": return SpiritMaster(parent, mats);
                 case "boss_manyhead": return Manyhead(parent, mats);
                 case "regul_rider": return RegulRider(parent, mats, rnd);
                 default: return null;
@@ -190,6 +192,79 @@ namespace Valkyrie.Game.World
             Limb(b, new Vector3(0, 0.72f, -0.66f), -92f, 16f, 0.08f, 0f, 0.55f, mist, 4);
             Eyes(glow, 0.08f, 1.10f, 0.97f, 0.035f, new Color(0.70f, 0.90f, 1f));
             return Finish(Root("Мглистый пёс", parent), b, glow, mats);
+        }
+
+        /// <summary>Каменный страж: валуны, сложенные в грузную фигуру, между ними синий свет.</summary>
+        private static Transform StoneGuard(Transform parent, WorldMaterials mats, float rnd)
+        {
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            Color stone = Vary(new Color(0.52f, 0.53f, 0.56f), rnd, 0.3f);
+            Color moss = new Color(0.36f, 0.41f, 0.30f);
+            var light = new Color(0.45f, 0.85f, 0.95f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(new Vector3(side * 0.40f, 0.40f, 0f), new Vector3(0.52f, 0.85f, 0.60f), stone);
+                b.Ball(new Vector3(side * 0.95f, 1.75f, 0f), new Vector3(0.44f, 0.40f, 0.44f), Vary(stone, 0.8f, 0.2f), 6, 4, 0.12f, 3);
+                Limb(b, new Vector3(side * 1.02f, 1.65f, 0.06f), 164f, side * 40f, 0.24f, 0.30f, 0.95f, stone, 6);
+                b.Ball(new Vector3(side * 1.14f, 0.62f, 0.26f), new Vector3(0.40f, 0.36f, 0.40f), Vary(stone, 0.2f, 0.2f), 6, 4, 0.12f, 5);
+            }
+            b.Ball(new Vector3(0, 1.45f, 0f), new Vector3(0.88f, 0.80f, 0.66f), stone, 7, 5, 0.12f, 7);
+            b.Ball(new Vector3(0, 2.02f, -0.12f), new Vector3(0.72f, 0.24f, 0.52f), moss, 7, 3, 0.10f, 2);
+            b.Box(new Vector3(0, 2.32f, 0.10f), new Vector3(0.56f, 0.48f, 0.52f), Vary(stone, 0.6f, 0.2f));
+            Eyes(glow, 0.13f, 2.36f, 0.37f, 0.06f, light);
+            glow.Box(new Vector3(0, 1.45f, 0.65f), new Vector3(0.09f, 0.55f, 0.06f), light);
+            return Finish(Root("Каменный страж", parent), b, glow, mats);
+        }
+
+        /// <summary>Хозяин места: старик-гора в снежной накидке, рога из камня, борода инеем.</summary>
+        private static Transform SpiritMaster(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            var stone = new Color(0.44f, 0.46f, 0.52f);
+            var snow = new Color(0.88f, 0.91f, 0.95f);
+            var light = new Color(0.50f, 0.88f, 1f);
+            b.Cone(new Vector3(0, -0.2f, 0), 1.65f, 0.85f, 3.0f, 8, stone);
+            b.Ball(new Vector3(0, 2.95f, 0), new Vector3(1.35f, 0.72f, 0.95f), snow, 8, 4, 0.10f, 6);
+            b.Cone(new Vector3(0, 0.9f, -0.35f), 1.55f, 1.05f, 2.0f, 7, snow);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Limb(b, new Vector3(side * 1.15f, 2.85f, 0.10f), 150f, side * 24f, 0.34f, 0.24f, 1.75f, stone, 6);
+                b.Ball(new Vector3(side * 1.48f, 1.32f, 0.88f), new Vector3(0.34f, 0.30f, 0.34f), stone, 6, 4, 0.12f, 9);
+                // Рога: ствол и два отростка
+                Limb(b, new Vector3(side * 0.34f, 4.35f, 0f), 42f, side * 90f, 0.15f, 0.10f, 1.05f, stone, 5);
+                Limb(b, new Vector3(side * 1.02f, 5.10f, 0f), 10f, side * 90f, 0.10f, 0.02f, 1.05f, stone, 5);
+                Limb(b, new Vector3(side * 0.80f, 4.86f, 0f), 30f, side * 20f, 0.08f, 0.02f, 0.75f, stone, 4);
+            }
+            b.Ball(new Vector3(0, 3.95f, 0.15f), new Vector3(0.58f, 0.66f, 0.56f), stone, 7, 5, 0.06f, 3);
+            Limb(b, new Vector3(0, 3.75f, 0.50f), 170f, 0f, 0.42f, 0.04f, 1.6f, snow, 6); // борода
+            b.Box(new Vector3(0, 4.18f, 0.60f), new Vector3(0.82f, 0.13f, 0.20f), snow);
+            Eyes(glow, 0.21f, 4.03f, 0.68f, 0.08f, light);
+            return Finish(Root("Хозяин места", parent), b, glow, mats);
+        }
+
+        /// <summary>Старая волчица лежит, голова поднята.</summary>
+        public static Transform SheWolf(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            var fur = new Color(0.56f, 0.56f, 0.58f);
+            var pale = new Color(0.78f, 0.77f, 0.75f);
+            b.Ball(new Vector3(0, 0.36f, -0.15f), new Vector3(0.34f, 0.34f, 0.78f), fur, 7, 5, 0.06f, 2);
+            b.Ball(new Vector3(0, 0.48f, 0.42f), new Vector3(0.30f, 0.32f, 0.34f), pale, 7, 4, 0.06f, 4);
+            Limb(b, new Vector3(0, 0.55f, 0.45f), 28f, 0f, 0.21f, 0.16f, 0.45f, fur, 6);
+            b.Ball(new Vector3(0, 1.02f, 0.72f), new Vector3(0.19f, 0.17f, 0.22f), fur, 6, 4);
+            Limb(b, new Vector3(0, 0.98f, 0.84f), 98f, 0f, 0.11f, 0.05f, 0.30f, pale, 5);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Limb(b, new Vector3(side * 0.12f, 1.12f, 0.66f), -12f, 0f, 0.07f, 0f, side > 0 ? 0.24f : 0.13f, fur, 4); // одно ухо рваное
+                Limb(b, new Vector3(side * 0.18f, 0.12f, 0.50f), 90f, 0f, 0.09f, 0.07f, 0.62f, pale, 5);
+                b.Ball(new Vector3(side * 0.30f, 0.24f, -0.55f), new Vector3(0.18f, 0.24f, 0.30f), fur, 6, 4);
+            }
+            Limb(b, new Vector3(0, 0.22f, -0.85f), -98f, 30f, 0.13f, 0.03f, 0.75f, fur, 5);
+            Eyes(glow, 0.08f, 1.06f, 0.91f, 0.025f, new Color(0.95f, 0.80f, 0.35f));
+            return Finish(Root("Старая волчица", parent), b, glow, mats);
         }
 
         /// <summary>Многоглав: дух озера, пять шей из грузного тела, в боках железо, которым его ломали.</summary>

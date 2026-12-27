@@ -72,9 +72,10 @@ namespace Valkyrie.Game.World
         // Природа: добавляется в общий меш участка
         // ------------------------------------------------------------------
 
+        private static readonly Color Snow = new Color(0.86f, 0.89f, 0.93f);
         private static readonly Color GloomLeaf = new Color(0.22f, 0.27f, 0.24f);
 
-        public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false)
+        public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false, float snow = 0f)
         {
             float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
             b.Transform = Matrix4x4.TRS(new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), Vector3.one * p.Scale);
@@ -84,6 +85,7 @@ namespace Valkyrie.Game.World
                 {
                     Color c = Vary(Color.Lerp(LarchB, LarchA, rnd), Mathf.Repeat(rnd * 7f, 1f), 0.25f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.65f);
+                    c = Color.Lerp(c, Snow, 0.75f * snow);
                     b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 5, Bark);
                     b.Sway = 0.35f;
                     b.SwayFrom = 1f;
@@ -97,6 +99,7 @@ namespace Valkyrie.Game.World
                 {
                     Color c = Vary(BirchLeaf, rnd, 0.35f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.45f);
+                    c = Color.Lerp(c, Snow, 0.6f * snow);
                     b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 5, BirchBark);
                     b.Box(new Vector3(0.02f, 1.1f, 0.12f), new Vector3(0.16f, 0.07f, 0.1f), Bark);
                     b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
@@ -125,7 +128,7 @@ namespace Valkyrie.Game.World
                 case PropKind.Bush:
                     b.Sway = 0.12f;
                     b.SwayFrom = 0.3f;
-                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), 6, 3, 0.2f, (int)p.Rotation);
+                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Color.Lerp(Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), Snow, 0.7f * snow), 6, 3, 0.2f, (int)p.Rotation);
                     break;
                 case PropKind.Rock:
                     b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 6, 4, 0.2f, (int)p.Rotation);
@@ -296,6 +299,49 @@ namespace Valkyrie.Game.World
                     }
                     b.Transform = Matrix4x4.identity;
                     glow.Cone(new Vector3(0, 0.03f, -1.2f), 2.7f, 2.4f, 0.03f, 10, new Color(0.18f, 0.42f, 0.46f)); // лужа озёрной воды
+                    break;
+                }
+                case StructureKind.Cairn: // груда камней с лентами
+                    for (int i = 0; i < 15; i++)
+                    {
+                        float ring = i < 8 ? 1.9f : i < 13 ? 1.05f : 0.25f, a = i * 0.87f, size = 0.95f - 0.018f * i;
+                        b.Ball(new Vector3(Mathf.Cos(a) * ring, i < 8 ? 0.35f : i < 13 ? 1.25f : 2.0f + 0.5f * (i - 13), Mathf.Sin(a) * ring), new Vector3(size, size * 0.75f, size), Vary(Stone, Mathf.Repeat(i * 0.37f, 1f), 0.35f), 6, 4, 0.16f, i);
+                    }
+                    b.Cone(new Vector3(0, 1.8f, 0), 0.10f, 0.05f, 3.4f, 5, Wood);
+                    cloth.Sway = 0.7f;
+                    cloth.SwayFrom = -10f;
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float a = i * 0.9f;
+                        var from = new Vector3(0, 4.9f - 0.12f * i, 0);
+                        var to = new Vector3(Mathf.Cos(a) * 2.2f, 1.7f, Mathf.Sin(a) * 2.2f);
+                        cloth.Triangle(from, to, to + new Vector3(0.10f, 0.35f, 0.10f), i % 3 == 0 ? Blue : i % 3 == 1 ? Felt : new Color(0.72f, 0.58f, 0.30f));
+                    }
+                    break;
+                case StructureKind.Boulder:
+                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.95f, 0.9f), Vary(Stone, Mathf.Repeat(s.Rotation * 0.13f, 1f), 0.3f), 7, 5, 0.2f, (int)s.Rotation);
+                    break;
+                case StructureKind.StoneWolf: // сидящий волк, морда поднята
+                {
+                    var grey = Vary(Stone, 0.3f, 0.2f);
+                    b.Box(new Vector3(0, 0.15f, 0), new Vector3(3.4f, 0.9f, 4.2f), Vary(Stone, 0.8f, 0.3f));
+                    b.Ball(new Vector3(0, 1.45f, -0.7f), new Vector3(1.15f, 1.15f, 1.25f), grey, 7, 5, 0.07f, 2);
+                    b.Transform = Matrix4x4.TRS(new Vector3(0, 1.2f, -0.2f), Quaternion.Euler(14f, 0f, 0f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.95f, 0.62f, 2.7f, 7, grey);
+                    b.Transform = Matrix4x4.identity;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Cone(new Vector3(side * 0.48f, 0.5f, 1.0f), 0.26f, 0.30f, 2.1f, 6, grey);
+                        b.Box(new Vector3(side * 0.48f, 0.72f, 1.25f), new Vector3(0.44f, 0.3f, 0.8f), grey);
+                        b.Transform = Matrix4x4.TRS(new Vector3(side * 0.34f, 4.55f, 0.45f), Quaternion.Euler(-18f, 0f, side * -10f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.24f, 0f, 0.75f, 4, grey);
+                        b.Transform = Matrix4x4.identity;
+                        glow.Box(new Vector3(side * 0.33f, 4.42f, 1.22f), new Vector3(0.13f, 0.09f, 0.10f), new Color(0.45f, 0.85f, 0.95f));
+                    }
+                    b.Ball(new Vector3(0, 4.25f, 0.65f), new Vector3(0.70f, 0.62f, 0.78f), grey, 7, 5, 0.05f, 4);
+                    b.Transform = Matrix4x4.TRS(new Vector3(0, 4.2f, 1.15f), Quaternion.Euler(68f, 0f, 0f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.42f, 0.22f, 1.15f, 6, grey);
+                    b.Transform = Matrix4x4.identity;
                     break;
                 }
                 case StructureKind.WhiteStone:

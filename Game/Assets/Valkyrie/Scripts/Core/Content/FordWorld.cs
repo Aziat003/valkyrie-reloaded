@@ -181,7 +181,7 @@ namespace Valkyrie.Core.Content
             var ev = new StoryEventDef { Id = "r_ferryman_talk", Title = "Дом перевозчика", Trigger = EventTrigger.Manual };
             ev.Lines.Add(new EventLine(Names.Ferryman, "Лодку они разбили первой. Теперь через реку одна дорога: по белым камням, прямо к их частоколу."));
             ev.Lines.Add(new EventLine(Names.Hero, "Пленных вели здесь?"));
-            ev.Lines.Add(new EventLine(Names.Ferryman, "Две ночи подряд. Дальше на восток, в Распадок. Застава ждёт следующую колонну. Со мной двое верховых, их стоянку сожгли на гари. Кони голодные, люди злые."));
+            ev.Lines.Add(new EventLine(Names.Ferryman, "Две ночи подряд. Дальше на восток, в Распад. Застава ждёт следующую колонну. Со мной двое верховых, их стоянку сожгли на гари. Кони голодные, люди злые."));
             var hire = new EventChoice { Text = "Взять всадников (80 золота)", ResultText = "Двое всадников молча подводят коней. Один спрашивает только, далеко ли до частокола." };
             hire.Requirement = new Requirement { MinGold = 80 };
             hire.Effects.Add(new Effect(EffectType.Gold, -80));

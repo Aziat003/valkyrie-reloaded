@@ -31,7 +31,7 @@ namespace Valkyrie.Core.Content
         public const string NodeFord = "Брод Белых Камней";
         public const string NodeShrine = "Каменное Темя";           // место силы духа-хозяина
         public const string NodeWolf = "Волчье Урочище";
-        public const string NodeRavine = "Чёрный Распадок";
+        public const string NodeRavine = "Чёрный Распад";
         public const string NodeLair = "Лагерь Регулов";
 
         // --- Люди ---
@@ -52,6 +52,7 @@ namespace Valkyrie.Core.Content
         public const string Ferryman = "Перевозчик";
         public const string Runaway = "Беглец";
         public const string Hunter = "Старший охотник";
+        public const string Herder = "Горный пастух";
 
         // --- Наши воины ---
         public const string Spearman = "Копейщик";
@@ -106,7 +107,7 @@ namespace Valkyrie.Core.Content
         public const string RegulRiderPl = "Конники Регулов";
         public const string RegulMedic = "Лекарь Регулов";
         public const string RegulMedicPl = "Лекари Регулов";
-        public const string RegulWarden = "Надзиратель";            // Чёрный Распадок
+        public const string RegulWarden = "Надзиратель";            // Чёрный Распад
         public const string RegulWardenPl = "Надзиратели";
 
         // Нечисть дальних земель: в каждой земле своя

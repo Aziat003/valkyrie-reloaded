@@ -205,7 +205,7 @@ namespace Valkyrie.Game
             get
             {
                 if (World == null || !World.HeroIsHere) return false;
-                return Screen == ScreenId.World || Screen == ScreenId.Event || Screen == ScreenId.Settlement || Screen == ScreenId.Workshop || Screen == ScreenId.Report;
+                return Screen == ScreenId.World || Screen == ScreenId.Event || Screen == ScreenId.Settlement || Screen == ScreenId.Shrine || Screen == ScreenId.Workshop || Screen == ScreenId.Report;
             }
         }
 
@@ -263,6 +263,13 @@ namespace Valkyrie.Game
             World.EnterCamp(camp);
             Save();
             ShowSettlementEventsThen(() => Screen = ScreenId.Settlement);
+        }
+
+        /// <summary>Подойти к месту силы пешком.</summary>
+        public void EnterShrine()
+        {
+            Save();
+            Screen = ScreenId.Shrine;
         }
 
         /// <summary>Принять бой со стаей. alone — сначала герой выходит один.</summary>

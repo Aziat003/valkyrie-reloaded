@@ -315,6 +315,13 @@ namespace Valkyrie.Game.World
             BuildMapTexture(map);
         }
 
+        /// <summary>Сколько снега лежит в этом месте, 0..1.</summary>
+        private static float Snow(WorldMap map, float x, float z)
+        {
+            if (!map.Def.Snowy) return 0f;
+            return WorldNoise.Smooth(9f, 15f, map.GroundHeight(x, z) + 7f * (WorldNoise.Fractal(x * 0.05f, z * 0.05f, 71, 2) - 0.5f));
+        }
+
         private static Color GroundColor(WorldMap map, float x, float z)
         {
             float h = map.GroundHeight(x, z);
@@ -350,6 +357,9 @@ namespace Valkyrie.Game.World
             c = Color.Lerp(sand, c, map.Def.HasLake ? WorldNoise.Smooth(6f, 14f, beach + n * 3f) : WorldNoise.Smooth(1f, 4f, beach + n * 2f));
             c = Color.Lerp(c, rock, WorldNoise.Smooth(0.7f, 1.15f, map.Slope(x, z)));
             c = Color.Lerp(c, new Color(0.88f, 0.88f, 0.90f), WorldNoise.Smooth(damp ? 38f : 24f, damp ? 48f : 32f, h + n * 5f));
+            float snow = Snow(map, x, z);
+            c = Color.Lerp(c, new Color(0.84f, 0.87f, 0.92f), snow * 0.95f);
+            dirt = Color.Lerp(dirt, new Color(0.62f, 0.62f, 0.66f), snow * 0.8f); // натоптанный снег
             c = Color.Lerp(dirt, c, WorldNoise.Smooth(1.2f, 2.9f, map.RoadDistance(x, z) + n * 0.7f));
             PlaceDef camp = map.Def.Camp;
             if (camp != null) c = Color.Lerp(dirt, c, WorldNoise.Smooth(7f, 14f, camp.Position.DistanceTo(new WorldPoint(x, z)) + n * 4f));
@@ -461,7 +471,7 @@ namespace Valkyrie.Game.World
         {
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             foreach (Prop p in map.Props)
-                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z), map.Def.Gloomy);
+                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z), map.Def.Gloomy, Snow(map, p.Position.X, p.Position.Z));
             foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Forest);
         }
 
@@ -585,6 +595,8 @@ namespace Valkyrie.Game.World
             MapTexture.Apply();
         }
 
+        private Transform _spirit;
+
         private void BuildActors()
         {
             Discard(_actors);
@@ -627,9 +639,26 @@ namespace Valkyrie.Game.World
                 if (talk.Kind != PlaceKind.Talk || talk.NoPerson) continue;
                 float x = talk.Position.X + 1.5f, z = talk.Position.Z - 1f;
                 Transform person = talk.Look == PersonLook.Captive ? FoeModels.Captive(_actors, _mats, 0.3f)
-                    : talk.Look == PersonLook.Hunter ? FoeModels.Hunter(_actors, _mats) : WorldModels.Person(_actors, _mats);
+                    : talk.Look == PersonLook.Wolf ? FoeModels.SheWolf(_actors, _mats) : talk.Look == PersonLook.Hunter ? FoeModels.Hunter(_actors, _mats) : WorldModels.Person(_actors, _mats);
                 person.localPosition = new Vector3(x, map.GroundHeight(x, z), z);
                 person.localRotation = Quaternion.Euler(0f, 160f, 0f);
+            }
+
+            // Хозяин места и его стражи стоят у камней, пока спор с ними не решён
+            _spirit = null;
+            PlaceDef shrine = map.Def.Places.Find(p => p.Kind == PlaceKind.Shrine);
+            if (shrine != null)
+            {
+                _spirit = new GameObject("Хозяин места").transform;
+                _spirit.SetParent(_actors, false);
+                for (int i = -1; i <= 1; i++)
+                {
+                    float x = shrine.Position.X + i * 6f, z = shrine.Position.Z + (i == 0 ? 9f : 6f);
+                    Transform t = WorldModels.Foe(i == 0 ? DefaultContent.SpiritMaster : DefaultContent.StoneGuard, _spirit, _mats, 0.5f + 0.4f * i);
+                    t.localPosition = new Vector3(x, map.GroundHeight(x, z), z);
+                    t.localRotation = Quaternion.Euler(0f, 180f + i * 25f, 0f);
+                }
+                _spirit.gameObject.SetActive(!World.Game.SpiritDefeated);
             }
 
             foreach (LootDef l in map.Def.Loot)
@@ -681,6 +710,7 @@ namespace Valkyrie.Game.World
         {
             if (_visible == visible || World == null) return;
             _visible = visible;
+            if (_spirit != null) _spirit.gameObject.SetActive(!World.Game.SpiritDefeated);
             _scene.gameObject.SetActive(visible);
             _actors.gameObject.SetActive(visible);
             if (visible)
@@ -1094,6 +1124,7 @@ namespace Valkyrie.Game.World
             // С каждой победой воздух светлее и дальше видно
             Color haze = Color.Lerp(new Color(0.80f, 0.76f, 0.74f), new Color(0.55f, 0.54f, 0.62f), _shownFog);
             if (World.Def.Gloomy) haze = Color.Lerp(haze, new Color(0.40f, 0.42f, 0.48f), 0.65f);
+            if (World.Def.Snowy) haze = Color.Lerp(haze, new Color(0.74f, 0.79f, 0.87f), 0.7f); // морозная дымка
             if (World.Def.Burnt) haze = Color.Lerp(haze, new Color(0.62f, 0.50f, 0.42f), 0.6f); // дым
             Shader.SetGlobalColor("_ValkFogColor", new Color(haze.r, haze.g, haze.b, 0.96f));
             Shader.SetGlobalVector("_ValkFogRange", new Vector4(55f, Mathf.Lerp(620f, 380f, _shownFog), 0f, 0f));

@@ -12,6 +12,9 @@ namespace Valkyrie.Core.Skirmish
         public static WorldPoint Anchor(WorldDef world, string encounterId)
         {
             foreach (FoePackDef f in world.Foes) if (f.EncounterId == encounterId) return f.Home;
+            // Хозяин места бьётся у своих камней
+            if (encounterId == Valkyrie.Core.Campaign.GameSession.SpiritEncounterId)
+                foreach (PlaceDef p in world.Places) if (p.Kind == PlaceKind.Shrine) return p.Position;
             int sum = 0;
             foreach (char c in encounterId) sum += c;
             return world.Foes[sum % world.Foes.Count].Home;

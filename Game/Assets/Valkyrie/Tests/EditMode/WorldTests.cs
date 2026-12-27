@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.World;
 
 namespace Valkyrie.Tests
@@ -9,7 +11,7 @@ namespace Valkyrie.Tests
     public class WorldTests
     {
         private static WorldMap _map;
-        private static WorldMap _hollow, _burnt, _ford, _ravine, _lair;
+        private static WorldMap _hollow, _burnt, _ford, _ravine, _lair, _shrine, _wolf;
         private GameContent _content;
         private GameSession _game;
         private WorldSession _world;
@@ -23,6 +25,8 @@ namespace Valkyrie.Tests
             _ford = new WorldMap(FordWorld.Create());
             _ravine = new WorldMap(RavineWorld.Create());
             _lair = new WorldMap(LairWorld.Create());
+            _shrine = new WorldMap(ShrineWorld.Create());
+            _wolf = new WorldMap(WolfWorld.Create());
         }
 
         [SetUp]
@@ -33,7 +37,7 @@ namespace Valkyrie.Tests
             _world = new WorldSession(_game, _map);
         }
 
-        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : id == HollowWorld.Id ? _hollow : id == BurntWorld.Id ? _burnt : id == FordWorld.Id ? _ford : id == RavineWorld.Id ? _ravine : _lair; }
+        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : id == HollowWorld.Id ? _hollow : id == BurntWorld.Id ? _burnt : id == FordWorld.Id ? _ford : id == RavineWorld.Id ? _ravine : id == LairWorld.Id ? _lair : id == ShrineWorld.Id ? _shrine : _wolf; }
 
         [TestCase(UntalWorld.Id)]
         [TestCase(HollowWorld.Id)]
@@ -41,6 +45,8 @@ namespace Valkyrie.Tests
         [TestCase(FordWorld.Id)]
         [TestCase(RavineWorld.Id)]
         [TestCase(LairWorld.Id)]
+        [TestCase(ShrineWorld.Id)]
+        [TestCase(WolfWorld.Id)]
         public void References_AreValid(string world)
         {
             WorldDef def = MapOf(world).Def;
@@ -73,6 +79,8 @@ namespace Valkyrie.Tests
         [TestCase(FordWorld.Id)]
         [TestCase(RavineWorld.Id)]
         [TestCase(LairWorld.Id)]
+        [TestCase(ShrineWorld.Id)]
+        [TestCase(WolfWorld.Id)]
         public void EverythingIsReachableFromTheStart(string world)
         {
             WorldMap map = MapOf(world);
@@ -141,6 +149,22 @@ namespace Valkyrie.Tests
             blocked.AddBlocker(column.Home.X, column.Home.Z, 26f);
             WorldPoint east = blocked.Def.Place(RavineWorld.PlaceEast).Position;
             Assert.NotNull(blocked.FindPath(blocked.Def.Start, east));
+        }
+
+        /// <summary>Каждая точка карты региона лежит в открытом мире: старой карте идти некуда.</summary>
+        [Test]
+        public void EveryRegionNode_LiesInTheOpenWorld()
+        {
+            List<WorldDef> lands = WorldCatalog.CreateAll();
+            foreach (MapNodeDef n in _content.NodeList) Assert.IsNotNull(lands.Find(d => d.NodeIds.Contains(n.Id)), n.Id);
+        }
+
+        [Test]
+        public void Shrine_IsHigh_AndTheSpiritFightsThere()
+        {
+            WorldPoint top = _shrine.Def.Place(ShrineWorld.PlaceShrine).Position, foot = _shrine.Def.Start;
+            Assert.Greater(_shrine.GroundHeight(top.X, top.Z), _shrine.GroundHeight(foot.X, foot.Z) + 12f);
+            Assert.AreEqual(top, SkirmishStage.Anchor(_shrine.Def, GameSession.SpiritEncounterId));
         }
 
         /// <summary>В лагерь попадают только через ворота.</summary>

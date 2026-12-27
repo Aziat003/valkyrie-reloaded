@@ -65,6 +65,8 @@ namespace Valkyrie.Core.Content
             FordWorld.AddEncounters(c);
             RavineWorld.AddEncounters(c);
             LairWorld.AddEncounters(c);
+            ShrineWorld.AddEncounters(c);
+            WolfWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
             StoryContent.AddTo(c);
@@ -287,7 +289,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_hollow", "Засада в пади", 150, 4, 5, E(Darkling, 18), E(RootBrute, 4), E(Haunt, 9), E(Darkling, 14)));
             c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
             c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
-            c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 15), E(Haunt, 17), E(RootBrute, 7), E(MistHound, 13), E(AshThrower, 10)));
+            c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 17), E(Haunt, 20), E(RootBrute, 8), E(MistHound, 15), E(AshThrower, 12)));
             c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 12), E(Regul, 25), E(RegulShooter, 20), E(RegulShield, 15), E(RegulRider, 12), E(RegulMedic, 6)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
@@ -321,7 +323,7 @@ namespace Valkyrie.Core.Content
             c.Add(new MapNodeDef { Id = "wolf", Name = Names.NodeWolf, Type = NodeType.Battle, EncounterId = "e_wolf", X = 0.72f, Y = 0.30f, InSpiritLands = true,
                 Description = "Урочище, откуда ушли волки. Теперь там нечисть." });
             c.Add(new MapNodeDef { Id = "ravine", Name = Names.NodeRavine, Type = NodeType.Battle, EncounterId = "e_ravine", X = 0.75f, Y = 0.70f,
-                Description = "Тёмный распадок. По нему Регулы ведут пленных на восток, к кораблям." });
+                Description = "Тёмное ущелье. По нему Регулы ведут пленных на восток, к кораблям." });
             c.Add(new MapNodeDef { Id = "lair", Name = Names.NodeLair, Type = NodeType.BossLair, EncounterId = "e_boss", X = 0.90f, Y = 0.50f,
                 StartsRevealed = false,
                 Requirement = new Requirement { FlagSet = FlagLairKnown },
@@ -395,7 +397,7 @@ namespace Valkyrie.Core.Content
             c.Add(avaya);
 
             // 4. Беженцы (развилка между путями)
-            var refugees = new StoryEventDef { Id = "req_refugees", Title = "Беженцы с Распадка", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 8,
+            var refugees = new StoryEventDef { Id = "req_refugees", Title = "Беженцы с Распада", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 8,
                 Requirement = new Requirement { MinClearedBattles = 3 } };
             refugees.Lines.Add(new EventLine(null, "К кострам вышли люди соседнего племени Унари. Их стоянку Регулы сожгли на день раньше. Многие ранены, но молодые просятся в войско."));
             refugees.Lines.Add(new EventLine(Names.Elder, "Принять всех нам тяжело. Решай, " + Names.Hero + "."));
@@ -408,10 +410,10 @@ namespace Valkyrie.Core.Content
             c.Add(refugees);
 
             // 5. Лагерь Регулов найден
-            var lair = new StoryEventDef { Id = "lair_reveal", Title = "Лагерь за Распадком", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 20,
+            var lair = new StoryEventDef { Id = "lair_reveal", Title = "Лагерь за Распадом", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 20,
                 Requirement = new Requirement { MinClearedBattles = 4, FlagNotSet = FlagLairKnown } };
             lair.Lines.Add(new EventLine(Names.Elder, "Охотники нашли их лагерь. Командует сотник " + Names.Captain + ". А в клетке посреди лагеря сидит что-то огромное, и голова у него не одна."));
-            lair.Lines.Add(new EventLine(Names.Elder, "Стоит за Распадком. Иди, когда соберёшься с силами. Назад оттуда не отступают."));
+            lair.Lines.Add(new EventLine(Names.Elder, "Стоит за Распадом. Иди, когда соберёшься с силами. Назад оттуда не отступают."));
             lair.Choices.Add(Choice("Я приду за ними", "На карте открылся лагерь Регулов.",
                 new Effect(EffectType.SetFlag, 0, FlagLairKnown), new Effect(EffectType.RevealNode, 0, "lair")));
             c.Add(lair);

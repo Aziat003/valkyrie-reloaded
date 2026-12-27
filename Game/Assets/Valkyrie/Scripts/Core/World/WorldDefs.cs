@@ -29,7 +29,8 @@ namespace Valkyrie.Core.World
         Spring,     // целебный ключ: раз в несколько дней поднимает раненых
         Stones,     // камни силы: один раз восстанавливают ману и мораль
         Landmark,   // просто примечательное место
-        Exit        // дорога в соседнюю точку карты региона
+        Exit,       // дорога в соседнюю точку карты региона
+        Shrine      // место силы духа-хозяина: подношение или вызов
     }
 
     /// <summary>Место в открытом мире, к которому можно подойти.</summary>
@@ -114,7 +115,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;
     }
 
-    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone, CagedCart, Cage }
+    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone, CagedCart, Cage, Cairn, StoneWolf, Boulder }
 
     /// <summary>Постройка или сооружение. Модель выбирает Unity-слой, проходимость считает WorldMap.</summary>
     public class StructureDef
@@ -126,7 +127,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;  // 0 — не мешает ходить
     }
 
-    public enum PersonLook { Fisher, Captive, Hunter }
+    public enum PersonLook { Fisher, Captive, Hunter, Wolf }
 
     /// <summary>Невидимое препятствие: стенка большой постройки, которую не описать одним кругом.</summary>
     public struct BlockDef
@@ -151,6 +152,10 @@ namespace Valkyrie.Core.World
         public string FoesGoal;          // цель «победить все стаи»
         public bool HasLake = true;      // южнее линии берега озеро; иначе горы со всех сторон
         public bool Gloomy;              // тёмный камень и густая мгла
+        public bool Snowy;               // снег на высоких местах
+        public bool DeepForest;          // глухой лес почти без полян
+        public WorldPoint? Peak;         // вершина посреди земли: пологий подъём со всех сторон
+        public float PeakHeight, PeakRadius;
         public bool Burnt;               // лес выгорел: обугленные стволы, зола, дым
         /// <summary>Где на гари уцелел живой лес.</summary>
         public readonly List<WorldPoint> LivingTrees = new List<WorldPoint>();
