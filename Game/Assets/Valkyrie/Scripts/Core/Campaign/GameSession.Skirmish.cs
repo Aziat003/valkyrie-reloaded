@@ -47,7 +47,7 @@ namespace Valkyrie.Core.Campaign
         {
             reason = null;
             if (!CanFight) { reason = "Некому сражаться: все воины ранены."; return false; }
-            if (HeroIsInjured) { reason = State.Hero.Name + " ранен. Один выйти сможет через " + HeroInjuryDaysLeft + " дн."; return false; }
+            if (HeroIsInjured) { reason = State.Hero.Name + " ранена. Одна выйти сможет через " + HeroInjuryDaysLeft + " дн."; return false; }
             int n = 0;
             foreach (int c in SkirmishVanguard(Content.Encounter(encounterId))) n += c;
             if (n == 0) { reason = "Навстречу никто не выйдет."; return false; }
@@ -128,14 +128,14 @@ namespace Valkyrie.Core.Campaign
                     KeepPart(r.LossesByStack, s.FallenKillsPercent);
                     ChangeMorale(s.MoraleFallen);
                     State.Hero.InjuredUntilDay = State.Day + s.InjuryDays;
-                    r.Messages.Add("Свои вынесли предводителя без сознания. В этой битве он не колдует.");
-                    r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор один он не выйдет.");
+                    r.Messages.Add("Свои вынесли героиню без сознания. В этой битве она не колдует.");
+                    r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор одна она не выйдет.");
                     r.Messages.Add("Мораль " + s.MoraleFallen + ". Враг ободрён: +" + s.FallenEnemyAttackBonus + " к атаке в этой битве.");
                     if (r.TotalLosses < r.Slain) r.Messages.Add("Часть сражённых враг успел поднять.");
                     break;
                 default:
                     ChangeMorale(s.MoraleWithdrawn);
-                    r.Messages.Add("Предводитель отошёл к своим, не закончив дела: мораль " + s.MoraleWithdrawn + ".");
+                    r.Messages.Add("Героиня отошла к своим, не закончив дела: мораль " + s.MoraleWithdrawn + ".");
                     break;
             }
             PendingSkirmish = r;

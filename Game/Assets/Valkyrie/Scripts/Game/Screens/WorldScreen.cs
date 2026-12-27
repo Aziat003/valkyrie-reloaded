@@ -181,13 +181,19 @@ namespace Valkyrie.Game.Screens
             string text = Ui.Colored(string.Join(", ", parts.ToArray()), Ui.Bad) + "\nПо силе: " + ThreatText(threat) +
                           "\nНаграда: " + enc.RewardGold + " золота" + (enc.RewardProvisions > 0 ? ", " + enc.RewardProvisions + " провизии" : "");
             GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110), text, Ui.Center);
-            if (Ui.Btn(new Rect(r.x + 40, r.yMax - 76, 270, 54), "В бой!", root.Session.CanFight, Ui.BigButton))
+            if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 200, 54), "В бой!", root.Session.CanFight, Ui.BigButton))
             {
                 view.Contact = null;
                 root.FightFoe(foe);
                 return;
             }
-            if (Ui.Btn(new Rect(r.xMax - 310, r.yMax - 76, 270, 54), "Отъехать", true, Ui.BigButton)) view.AvoidContact();
+            if (SkirmishScreen.AloneButton(root, new Rect(r.x + 240, r.yMax - 76, 200, 54), foe.EncounterId))
+            {
+                view.Contact = null;
+                root.FightFoe(foe, true);
+                return;
+            }
+            if (Ui.Btn(new Rect(r.xMax - 224, r.yMax - 76, 200, 54), "Отойти", true, Ui.BigButton)) view.AvoidContact();
         }
 
         private void DrawExitQuestion(GameRoot root, WorldSession w)

@@ -40,6 +40,8 @@ namespace Valkyrie.Game.Skirmishes
 
         public readonly List<FloatingText> Texts = new List<FloatingText>();
         public Skirmish Skirmish { get; private set; }
+        /// <summary>Ввод из кода вместо клавиатуры (для проверочных снимков).</summary>
+        [System.NonSerialized] public System.Func<SkirmishInput> InputSource;
         public bool Started { get; private set; }
         public bool Paused { get; private set; }
         public float HurtFlash { get; private set; }
@@ -80,7 +82,9 @@ namespace Valkyrie.Game.Skirmishes
 
             _root = new GameObject("Личный бой").transform;
             _root.SetParent(transform, false);
-            _hero = WorldModels.Hero(_root, _mats);
+            _hero = HeroFigure.Create(_root, _mats);
+            HeroOutfit.LightArmor(_hero, _mats);
+            _hero.DrawWeapon(true);
             _shield = SkirmishModels.Arc("Блок", _root, _mats, 0.95f, 1.12f, 130f, SkirmishModels.Gold, 1.2f);
             const int stakes = 28;
             for (int i = 0; i < stakes; i++)
@@ -95,8 +99,9 @@ namespace Valkyrie.Game.Skirmishes
             }
 
             _rig.Yaw = skirmish.HeroHeading;
-            _rig.Pitch = 20f;
-            _rig.Distance = 7.5f;
+            _rig.Pitch = 18f;
+            _rig.Distance = 6.5f;
+            _rig.Snap(false);
             ReadEvents();
             Show(0f);
             PlaceCamera(0f);
@@ -110,20 +115,20 @@ namespace Valkyrie.Game.Skirmishes
             _foes.Clear();
             _flashes.Clear();
             Texts.Clear();
-            ThirdPersonCamera.CaptureCursor(false);
+            WorldView.LockCursor(false);
         }
 
         public void Resume()
         {
             Started = true;
             Paused = false;
-            ThirdPersonCamera.CaptureCursor(true);
+            WorldView.LockCursor(true);
         }
 
         public void Pause()
         {
             Paused = true;
-            ThirdPersonCamera.CaptureCursor(false);
+            WorldView.LockCursor(false);
         }
 
         private void OnApplicationFocus(bool focus)
@@ -145,18 +150,18 @@ namespace Valkyrie.Game.Skirmishes
                 if (Input.GetKeyDown(KeyCode.Escape)) Pause();
                 else
                 {
-                    _rig.ReadInput();
+                    _rig.ReadMouse();
                     // Нажатия копятся, чтобы не пропасть во время остановки времени
                     _attack |= Input.GetMouseButtonDown(0);
                     _dodge |= Input.GetKeyDown(KeyCode.Space);
                     _wave |= Input.GetKeyDown(KeyCode.Q);
                     if (_freeze > 0f) _freeze -= dt;
-                    else Advance(dt, ReadInput());
+                    else Skirmish.Step(dt, InputSource != null ? InputSource() : ReadInput());
                 }
             }
             if (!running)
             {
-                if (_sinceEnd <= 0f) ThirdPersonCamera.CaptureCursor(false);
+                if (_sinceEnd <= 0f) WorldView.LockCursor(false);
                 _sinceEnd += dt;
             }
             ReadEvents();
@@ -170,24 +175,19 @@ namespace Valkyrie.Game.Skirmishes
 
         private SkirmishInput ReadInput()
         {
-            float x = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-            float z = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
-            Quaternion yaw = Quaternion.Euler(0f, _rig.Yaw, 0f);
-            Vector3 move = yaw * Vector3.ClampMagnitude(new Vector3(x, 0f, z), 1f);
-            Vector3 aim = yaw * Vector3.forward;
+            HeroInput keys = HeroInput.Keyboard();
+            Vector3 move = Vector3.ClampMagnitude(_rig.ToWorld(keys.Right, keys.Forward), 1f);
+            Vector3 aim = _rig.ToWorld(0f, 1f);
             var input = new SkirmishInput
             {
                 MoveX = move.x, MoveZ = move.z, AimX = aim.x, AimZ = aim.z,
-                Run = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+                Run = keys.Sprint,
                 Block = Input.GetMouseButton(1),
                 Attack = _attack, Dodge = _dodge, Wave = _wave
             };
             _attack = _dodge = _wave = false;
             return input;
         }
-
-        /// <summary>Продвинуть бой. Открыт для проверочных снимков: там ввод задаёт код.</summary>
-        public void Advance(float dt, SkirmishInput input) { Skirmish.Step(dt, input); }
 
         // ==================================================================
         // События боя: цифры, вспышки, тряска
@@ -302,7 +302,8 @@ namespace Valkyrie.Game.Skirmishes
             Transform t = _hero.transform;
             t.localPosition = Ground(k.HeroPosition);
             t.localRotation = Quaternion.Euler(0f, k.HeroHeading, 0f);
-            _hero.Animate(k.Action == HeroAction.Free ? k.HeroSpeed : 0f, true, dt);
+            _hero.Animate(k.Action == HeroAction.Free ? k.HeroSpeed : 0f, false, dt);
+            float spearPitch = -14f, spearYaw = 0f; // копьё держим остриём вперёд, что бы ни делали руки
             _shield.gameObject.SetActive(k.Blocking);
             _shield.localPosition = t.localPosition;
             _shield.localRotation = t.localRotation;
@@ -316,9 +317,19 @@ namespace Valkyrie.Game.Skirmishes
                     // Замах — первая четверть, удар — до половины, дальше возврат
                     float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
                     float side = k.ComboStep == 1 ? -1f : 1f;
-                    if (finisher) _hero.RightArm.localRotation = Quaternion.Euler(-70f + swing * 75f, 0f, 0f);
-                    else _hero.RightArm.localRotation = Quaternion.Euler(-80f, -swing * side * 75f, 0f);
-                    t.localRotation *= Quaternion.Euler(finisher ? swing * 12f : 0f, -swing * side * 22f, 0f);
+                    if (finisher)
+                    {
+                        Arm(1, -105f + swing * 55f, -20f, 0f);
+                        spearPitch = -40f + swing * 60f;
+                        _hero.Torso.localRotation = Quaternion.Euler(8f + swing * 20f, 0f, 0f);
+                    }
+                    else
+                    {
+                        Arm(1, -62f, -18f, 0f);
+                        spearPitch = 0f;
+                        spearYaw = -swing * side * 80f;
+                        _hero.Torso.localRotation = Quaternion.Euler(8f, -swing * side * 45f, 0f);
+                    }
                     break;
                 }
                 case HeroAction.Dodge:
@@ -330,7 +341,12 @@ namespace Valkyrie.Game.Skirmishes
                     break;
                 }
                 case HeroAction.Wave:
-                    _hero.RightArm.localRotation = Quaternion.Euler(-160f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.WaveTime) * Mathf.PI), 0f, 0f);
+                {
+                    float raise = Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.WaveTime) * Mathf.PI);
+                    Arm(1, -160f * raise, -10f, 10f);
+                    Arm(0, -160f * raise, -10f, -10f);
+                    spearPitch = -14f - 70f * raise;
+                }
                     break;
                 case HeroAction.Stagger:
                     t.localRotation *= Quaternion.Euler(-14f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / 0.32f) * Mathf.PI), 0f, 0f);
@@ -343,9 +359,23 @@ namespace Valkyrie.Game.Skirmishes
                     break;
                 }
                 default:
-                    if (k.Blocking) _hero.RightArm.localRotation = Quaternion.Euler(-75f, -35f, 0f);
+                    if (k.Blocking)
+                    {
+                        // Древко поперёк тела, обе руки впереди
+                        Arm(1, -58f, -40f, -6f);
+                        Arm(0, -58f, -40f, 6f);
+                        spearPitch = -18f;
+                        spearYaw = -90f;
+                    }
                     break;
             }
+            _hero.Hand[1].rotation = t.rotation * Quaternion.Euler(spearPitch, spearYaw, 0f);
+        }
+
+        private void Arm(int side, float shoulder, float elbow, float spread)
+        {
+            _hero.UpperArm[side].localRotation = Quaternion.Euler(shoulder, 0f, spread);
+            _hero.Forearm[side].localRotation = Quaternion.Euler(elbow, 0f, 0f);
         }
 
         private void ShowFoe(FoeActor a, float dt)
@@ -396,9 +426,10 @@ namespace Valkyrie.Game.Skirmishes
 
         private void PlaceCamera(float dt)
         {
-            Vector3 focus = Ground(Skirmish.HeroPosition) + Vector3.up * 1.6f;
+            Vector3 focus = Ground(Skirmish.HeroPosition) + Vector3.up * 1.45f;
+            _rig.Follow(false, Skirmish.HeroSpeed, dt);
             if (_shake > 0f) focus += Random.insideUnitSphere * _shake * 0.35f;
-            _rig.Place(_camera, focus, _map, dt);
+            _rig.Place(_camera, focus, _map.GroundHeight, dt);
         }
 
         /// <summary>Точка мира в координатах интерфейса.</summary>

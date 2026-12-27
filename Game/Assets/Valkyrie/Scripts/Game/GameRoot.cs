@@ -5,8 +5,10 @@ using Valkyrie.Core.Battle;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.World;
 using Valkyrie.Game.Screens;
+using Valkyrie.Game.Skirmishes;
 using Valkyrie.Game.UI;
 using Valkyrie.Game.Views;
 using Valkyrie.Game.World;
@@ -21,6 +23,7 @@ namespace Valkyrie.Game
         Settlement,
         Shrine,
         Event,
+        Skirmish,
         Battle,
         Champions,
         Report,
@@ -41,6 +44,9 @@ namespace Valkyrie.Game
         public ScreenId Screen { get; private set; }
         public Battle CurrentBattle { get; private set; }
         public BattleView BattleView { get; private set; }
+        public Skirmish CurrentSkirmish { get; private set; }
+        public SkirmishResult SkirmishResult { get; private set; }
+        public SkirmishView SkirmishView { get; private set; }
         public WorldSession World { get; private set; }
         public WorldView WorldView { get; private set; }
         public BattleReport LastReport { get; private set; }
@@ -66,6 +72,7 @@ namespace Valkyrie.Game
         private readonly SettlementScreen _settlement = new SettlementScreen();
         private readonly ShrineScreen _shrine = new ShrineScreen();
         private readonly EventScreen _event = new EventScreen();
+        private readonly SkirmishScreen _skirmish = new SkirmishScreen();
         private readonly BattleScreen _battle = new BattleScreen();
         private readonly ChampionScreen _champions = new ChampionScreen();
         private ScreenId _championsBack = ScreenId.Map;
@@ -95,6 +102,10 @@ namespace Valkyrie.Game
             var worldGo = new GameObject("World View");
             worldGo.transform.SetParent(transform, false);
             WorldView = worldGo.AddComponent<WorldView>();
+
+            var skirmishGo = new GameObject("Skirmish View");
+            skirmishGo.transform.SetParent(transform, false);
+            SkirmishView = skirmishGo.AddComponent<SkirmishView>();
             Screen = ScreenId.MainMenu;
         }
 
@@ -111,6 +122,11 @@ namespace Valkyrie.Game
             }
 
             UpdateWorld();
+            if (Screen == ScreenId.Skirmish && SkirmishResult == null && CurrentSkirmish.Outcome != SkirmishOutcome.InProgress)
+            {
+                SkirmishResult = Session.FinishSkirmish(CurrentSkirmish);
+                Save(); // рана и мораль остаются, даже если выйти из игры
+            }
 
             if (Screen == ScreenId.Battle && CurrentBattle != null && CurrentBattle.Outcome == BattleOutcome.InProgress)
             {
@@ -143,6 +159,7 @@ namespace Valkyrie.Game
                 case ScreenId.Settlement: _settlement.Draw(this); break;
                 case ScreenId.Shrine: _shrine.Draw(this); break;
                 case ScreenId.Event: _event.Draw(this); break;
+                case ScreenId.Skirmish: _skirmish.Draw(this); break;
                 case ScreenId.Battle: _battle.Draw(this); break;
                 case ScreenId.Champions: _champions.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
@@ -167,13 +184,15 @@ namespace Valkyrie.Game
 
         private Color BackgroundColor()
         {
-            if (Screen == ScreenId.Battle || Screen == ScreenId.World) return Color.clear;
+            if (Screen == ScreenId.Battle || Screen == ScreenId.World || Screen == ScreenId.Skirmish) return Color.clear;
             return WorldIsShown ? new Color(0.03f, 0.04f, 0.06f, 0.55f) : Ui.Background;
         }
 
         private void UpdateWorld()
         {
-            WorldView.SetVisible(WorldIsShown);
+            // Личный бой идёт на той же земле, но без стай и людей из мира
+            WorldView.SceneryOnly = Screen == ScreenId.Skirmish;
+            WorldView.SetVisible(WorldIsShown || Screen == ScreenId.Skirmish);
             if (Screen != ScreenId.World)
             {
                 WorldView.Paused = true;
@@ -205,12 +224,14 @@ namespace Valkyrie.Game
             ShowSettlementEventsThen(() => Screen = ScreenId.Settlement);
         }
 
-        public void FightFoe(FoePackDef foe)
+        /// <summary>Принять бой со стаей. alone — сначала героиня выходит одна.</summary>
+        public void FightFoe(FoePackDef foe, bool alone = false)
         {
             string encounter = World.BeginFight(foe);
             _worldFoe = foe;
-            StartBattle(encounter);
-            if (Screen != ScreenId.Battle) _worldFoe = null;
+            if (alone) StartSkirmish(encounter);
+            else StartBattle(encounter);
+            if (Screen != ScreenId.Battle && Screen != ScreenId.Skirmish) _worldFoe = null;
         }
 
         /// <summary>Уйти из локации по дороге. Дальше работает обычный переход по карте региона.</summary>
@@ -407,6 +428,36 @@ namespace Valkyrie.Game
         // ==================================================================
         // Бой
         // ==================================================================
+
+        /// <summary>Вылазка: героиня одна против передового отряда. После неё начинается битва на гексах.</summary>
+        public void StartSkirmish(string encounterId)
+        {
+            string reason;
+            if (!Session.CanSkirmish(encounterId, out reason))
+            {
+                Toast(reason);
+                return;
+            }
+            Save();
+            WorldPoint center = SkirmishStage.Find(_worldMap, SkirmishStage.Anchor(_worldMap.Def, encounterId));
+            // Враги идут с той стороны, где озеро и туман
+            CurrentSkirmish = Session.CreateSkirmish(encounterId, center, Mathf.PI, (p, dx, dz) => _worldMap.Move(p, dx, dz));
+            SkirmishResult = null;
+            Screen = ScreenId.Skirmish;
+            WorldView.SceneryOnly = true;
+            WorldView.SetVisible(true);
+            SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera);
+        }
+
+        /// <summary>Вылазка закончена, начинается битва армий.</summary>
+        public void BattleAfterSkirmish()
+        {
+            string encounterId = CurrentSkirmish.EncounterId;
+            SkirmishView.End();
+            CurrentSkirmish = null;
+            SkirmishResult = null;
+            StartBattle(encounterId);
+        }
 
         public void StartBattle(string encounterId)
         {

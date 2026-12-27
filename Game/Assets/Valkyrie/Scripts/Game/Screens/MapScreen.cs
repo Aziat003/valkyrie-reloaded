@@ -117,6 +117,8 @@ namespace Valkyrie.Game.Screens
                     EncounterDef enc = s.Content.Encounter(n.EncounterId);
                     if (Ui.Btn(new Rect(bx, by, 300, 48), "В бой: " + enc.Name, s.CanFight, Ui.BigButton)) root.StartBattle(enc.Id);
                     by += 56;
+                    if (root.Screen == ScreenId.Map && SkirmishScreen.AloneButton(root, new Rect(bx, by, 300, 44), enc.Id)) { root.StartSkirmish(enc.Id); return; }
+                    by += 52;
                 }
                 if (n.Type == NodeType.SpiritPlace && Ui.Btn(new Rect(bx, by, 300, 44), "Подойти к месту силы")) root.GoToMapOrPlace();
             }

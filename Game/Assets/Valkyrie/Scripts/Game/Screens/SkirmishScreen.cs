@@ -117,7 +117,7 @@ namespace Valkyrie.Game.Screens
 
         private static void DrawPause(GameRoot root, Skirmish k, SkirmishView view)
         {
-            Rect r = Window(430, view.Started ? "Пауза" : "Один против передового отряда");
+            Rect r = Window(430, view.Started ? "Пауза" : "Одна против передового отряда");
             SkirmishSettings s = k.Settings;
             string text =
                 "Навстречу выйдут " + Ui.Colored(k.VanguardSize.ToString(), Ui.Bad) + " врагов. Кого сразите, тот не выйдет на битву.\n\n" +
@@ -139,7 +139,7 @@ namespace Valkyrie.Game.Screens
         private static void DrawResult(GameRoot root, Skirmish k)
         {
             SkirmishResult res = root.SkirmishResult;
-            string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Предводитель ранен" : "Отход к армии";
+            string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Героиня ранена" : "Отход к армии";
             Rect r = Window(380, title);
             string text = "Сражено врагов: " + Ui.Colored(res.Slain.ToString(), Ui.Accent) + " из " + res.VanguardSize + "\n" +
                           "На битву не выйдут: " + Ui.Colored(LossesText(root, res), Ui.Good) + "\n";
@@ -164,14 +164,13 @@ namespace Valkyrie.Game.Screens
             return parts.Count == 0 ? "никто не выбыл" : string.Join(", ", parts.ToArray());
         }
 
-        /// <summary>Кнопка «Выйти самому» с подсказкой, почему нельзя или что это даст. Общая для всех экранов, откуда начинается битва.</summary>
+        /// <summary>Кнопка «Выйти одной»: личный бой перед битвой. Пока рана не зажила, показывает, сколько ждать. Общая для всех экранов, откуда начинается битва.</summary>
         public static bool AloneButton(GameRoot root, Rect r, string encounterId)
         {
             string reason;
             GameSession s = root.Session;
             bool can = s.CanSkirmish(encounterId, out reason);
-            bool pressed = Ui.Btn(r, can ? "Выйти самому" : s.HeroIsInjured ? "Ранен: " + s.HeroInjuryDaysLeft + " дн." : "Выйти самому", can, Ui.BigButton);
-            return pressed;
+            return Ui.Btn(r, s.HeroIsInjured ? "Рана: ещё " + s.HeroInjuryDaysLeft + " дн." : "Выйти одной", can, Ui.BigButton);
         }
     }
 }

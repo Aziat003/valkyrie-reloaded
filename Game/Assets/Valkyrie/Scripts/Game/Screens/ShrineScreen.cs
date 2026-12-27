@@ -36,6 +36,11 @@ namespace Valkyrie.Game.Screens
             }
             if (Ui.Btn(new Rect(r.xMax - 504, y, 480, 56), "Бросить вызов хозяину", s.CanChallengeSpirit && s.CanFight, Ui.BigButton))
                 root.StartBattle(GameSession.SpiritEncounterId);
+            if (s.CanChallengeSpirit && root.Screen == ScreenId.Shrine && SkirmishScreen.AloneButton(root, new Rect(r.xMax - 504, r.yMax - 76, 480, 52), GameSession.SpiritEncounterId))
+            {
+                root.StartSkirmish(GameSession.SpiritEncounterId);
+                return;
+            }
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 480, 52), "Уйти на карту")) root.OpenMap();
         }
     }

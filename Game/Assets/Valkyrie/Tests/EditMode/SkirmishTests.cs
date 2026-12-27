@@ -221,7 +221,7 @@ namespace Valkyrie.Tests
                 WorldPoint c = SkirmishStage.Find(map, SkirmishStage.Anchor(map.Def, enc));
                 Assert.IsTrue(map.CanStand(c.X, c.Z), enc);
                 Assert.Greater(SkirmishStage.Openness(map, c), 0.7f, enc);
-                Skirmish k = _s.CreateSkirmish(enc, c, 1f, map.Move);
+                Skirmish k = _s.CreateSkirmish(enc, c, 1f, (p, dx, dz) => map.Move(p, dx, dz));
                 Assert.IsTrue(map.CanStand(k.HeroPosition.X, k.HeroPosition.Z), enc);
                 Play(k, true, 3);
                 Assert.AreNotEqual(SkirmishOutcome.InProgress, k.Outcome, enc + ": бой не должен застревать");
