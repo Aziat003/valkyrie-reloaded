@@ -107,6 +107,7 @@ namespace Valkyrie.Game.Screens
                 case PlaceKind.Camp: return "Войти в стойбище";
                 case PlaceKind.Talk: return "Поговорить";
                 case PlaceKind.Stones: return "Коснуться камней";
+                case PlaceKind.Spring: return "Напоить раненых";
                 case PlaceKind.Exit: return "Уйти по дороге";
                 default: return null;
             }
@@ -158,6 +159,10 @@ namespace Valkyrie.Game.Screens
                     break;
                 case PlaceKind.Stones:
                     root.Toast(w.TouchStones());
+                    root.Save();
+                    break;
+                case PlaceKind.Spring:
+                    root.Toast(w.UseSpring());
                     root.Save();
                     break;
                 case PlaceKind.Exit:

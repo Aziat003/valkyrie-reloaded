@@ -9,12 +9,17 @@ namespace Valkyrie.Tests
     public class WorldTests
     {
         private static WorldMap _map;
+        private static WorldMap _hollow;
         private GameContent _content;
         private GameSession _game;
         private WorldSession _world;
 
         [OneTimeSetUp]
-        public void BuildMap() { _map = new WorldMap(UntalWorld.Create()); }
+        public void BuildMaps()
+        {
+            _map = new WorldMap(UntalWorld.Create());
+            _hollow = new WorldMap(HollowWorld.Create());
+        }
 
         [SetUp]
         public void SetUp()
@@ -24,34 +29,127 @@ namespace Valkyrie.Tests
             _world = new WorldSession(_game, _map);
         }
 
-        [Test]
-        public void References_AreValid()
+        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : _hollow; }
+
+        [TestCase(UntalWorld.Id)]
+        [TestCase(HollowWorld.Id)]
+        public void References_AreValid(string world)
         {
-            foreach (string id in _map.Def.NodeIds) Assert.IsTrue(_content.Nodes.ContainsKey(id), id);
-            foreach (FoePackDef f in _map.Def.Foes)
+            WorldDef def = MapOf(world).Def;
+            foreach (string id in def.NodeIds) Assert.IsTrue(_content.Nodes.ContainsKey(id), id);
+            foreach (FoePackDef f in def.Foes)
             {
                 Assert.IsTrue(_content.Encounters.ContainsKey(f.EncounterId), f.Id);
                 if (f.NodeId != null) Assert.AreEqual(f.EncounterId, _content.Node(f.NodeId).EncounterId);
             }
-            foreach (PlaceDef p in _map.Def.Places)
+            foreach (PlaceDef p in def.Places)
                 if (p.Kind == PlaceKind.Exit) Assert.NotNull(_content.EdgeBetween(p.ExitFromNodeId, p.NodeId), p.Id);
         }
 
         [Test]
-        public void EverythingIsReachableFromTheStart()
+        public void Ids_AreUnique_AcrossAllWorlds()
         {
-            WorldPoint start = _world.HeroPosition;
-            Assert.IsTrue(_map.CanStand(start.X, start.Z), "старт " + start);
+            var seen = new HashSet<string>();
+            foreach (WorldDef def in WorldCatalog.CreateAll())
+            {
+                foreach (PlaceDef p in def.Places) Assert.IsTrue(seen.Add(p.Id), p.Id);
+                foreach (FoePackDef f in def.Foes) Assert.IsTrue(seen.Add(f.Id), f.Id);
+                foreach (LootDef l in def.Loot) Assert.IsTrue(seen.Add(l.Id), l.Id);
+                foreach (string node in def.NodeIds) Assert.IsTrue(seen.Add("node " + node), node);
+            }
+        }
+
+        [TestCase(UntalWorld.Id)]
+        [TestCase(HollowWorld.Id)]
+        public void EverythingIsReachableFromTheStart(string world)
+        {
+            WorldMap map = MapOf(world);
+            WorldPoint start = map.NearestStand(map.Def.Start);
+            Assert.Less(start.DistanceTo(map.Def.Start), 3f, "старт " + start);
             var targets = new Dictionary<string, WorldPoint>();
-            foreach (PlaceDef p in _map.Def.Places) targets[p.Id] = p.Position;
-            foreach (FoePackDef f in _map.Def.Foes) targets[f.Id] = f.Home;
-            foreach (LootDef l in _map.Def.Loot) targets[l.Id] = l.Position;
+            foreach (PlaceDef p in map.Def.Places) targets[p.Id] = p.Position;
+            foreach (FoePackDef f in map.Def.Foes) targets[f.Id] = f.Home;
+            foreach (LootDef l in map.Def.Loot) targets[l.Id] = l.Position;
+            for (int i = 0; i < map.Herbs.Count; i++) targets["трава " + i] = map.Herbs[i].Position;
             foreach (KeyValuePair<string, WorldPoint> t in targets)
             {
-                List<WorldPoint> path = _map.FindPath(start, t.Value);
+                List<WorldPoint> path = map.FindPath(start, t.Value);
                 Assert.NotNull(path, "нет пути: " + t.Key + " " + t.Value);
                 Assert.Less(path[path.Count - 1].DistanceTo(t.Value), 2f, "путь не доходит: " + t.Key + " " + t.Value);
             }
+        }
+
+        [Test]
+        public void Hollow_IsAValley_WithWallsBridgeAndFord()
+        {
+            WorldDef def = _hollow.Def;
+            Assert.IsTrue(_hollow.CanStand(def.Bridge.X, def.Bridge.Z));
+            Assert.IsTrue(_hollow.CanStand(def.Ford.X, def.Ford.Z));
+            Assert.IsFalse(_hollow.CanStand(80, 73), "ручей вброд где попало");
+            Assert.Greater(_hollow.Herbs.Count, 15);
+            // Со дна наверх не выбраться: проверяем, докуда можно дойти от входа
+            int high = 0;
+            for (float z = 10; z < 310; z += 6)
+                for (float x = 10; x < 310; x += 6)
+                    if (_hollow.GroundHeight(x, z) > 25f && _hollow.CanStand(x, z) && _hollow.FindPath(def.Start, new WorldPoint(x, z)) != null) high++;
+            Assert.AreEqual(0, high, "по склону можно подняться наверх");
+        }
+
+        [Test]
+        public void WalkingBetweenLands_ArrivesAtTheMatchingRoad()
+        {
+            var hollow = new WorldSession(_game, _hollow);
+            HerbPickIn(_world);
+            _world.PrepareExit(_map.Def.Place(UntalWorld.PlaceNorthPass));
+            Assert.IsTrue(_game.Travel("hollow").Success);
+            Assert.IsTrue(hollow.HeroIsHere);
+            Assert.IsFalse(_world.HeroIsHere);
+            float heading = hollow.PlaceHeroAt("hollow", "camp");
+            PlaceDef south = _hollow.Def.Place(HollowWorld.PlaceSouth);
+            Assert.Greater(hollow.HeroPosition.DistanceTo(south.Position), south.Radius, "сразу предложит уйти обратно");
+            Assert.Less(hollow.HeroPosition.DistanceTo(south.Position), 20f);
+            Assert.Less(System.Math.Abs(heading), 45f, "героиня должна смотреть вглубь пади");
+            Assert.IsTrue(hollow.IsGrown(0), "сорванное у озера не должно пропадать в пади");
+
+            hollow.PrepareExit(south);
+            Assert.IsTrue(_game.Travel("camp").Success);
+            _world.PlaceHeroAt("camp", "hollow");
+            Assert.Less(_world.HeroPosition.DistanceTo(_map.Def.Place(UntalWorld.PlaceNorthPass).Position), 20f);
+            Assert.IsFalse(_world.IsGrown(0) && _game.State.Day < WorldSession.HerbRegrowDays);
+        }
+
+        private void HerbPickIn(WorldSession world)
+        {
+            _game.State.World.Herbs.Add(new HerbPick { World = "", Index = 0, Day = _game.State.Day });
+            Assert.IsFalse(world.IsGrown(0), "пустая локация в старом сохранении — берег Унталя");
+        }
+
+        [Test]
+        public void OldSave_InHollow_StartsAtItsEntrance()
+        {
+            _game.State.World.Placed = true; // координаты берега, id локации ещё не сохранялся
+            _game.State.World.HeroX = 46f;
+            _game.State.World.HeroZ = 300f;
+            _game.State.CurrentNodeId = "hollow";
+            var hollow = new WorldSession(_game, _hollow);
+            Assert.Less(hollow.HeroPosition.DistanceTo(_hollow.Def.Start), 3f);
+        }
+
+        [Test]
+        public void Spring_HealsWounded_ThenRests()
+        {
+            var hollow = new WorldSession(_game, _hollow);
+            hollow.UseSpring();
+            Assert.AreEqual(0, _game.State.World.SpringReadyDay, "без раненых ключ не тратится");
+            Squad s = _game.State.Army[0];
+            s.Wounded = 10;
+            int count = s.Count;
+            hollow.UseSpring();
+            hollow.UseSpring();
+            Assert.AreEqual(count + WorldSession.SpringHeals, s.Count);
+            _game.State.Day += WorldSession.SpringDays;
+            hollow.UseSpring();
+            Assert.AreEqual(0, s.Wounded);
         }
 
         [Test]

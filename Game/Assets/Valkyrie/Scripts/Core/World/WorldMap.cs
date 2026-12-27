@@ -5,7 +5,7 @@ using Valkyrie.Core.Util;
 namespace Valkyrie.Core.World
 {
     /// <summary>
-    /// Рельеф и проходимость локации на берегу озера. Чистые вычисления без Unity:
+    /// Рельеф и проходимость локации: берег озера или долина в горах. Чистые вычисления без Unity:
     /// высота земли, вода, деревья, движение со скольжением вдоль препятствий и поиск пути.
     /// Уровень воды — 0. Высота берётся из сетки, по которой строится и видимая земля,
     /// поэтому герой стоит ровно на поверхности.
@@ -80,6 +80,7 @@ namespace Valkyrie.Core.World
         /// <summary>Расстояние вглубь суши: меньше нуля — озеро.</summary>
         public float Inland(float x, float z)
         {
+            if (!Def.HasLake) return 200f;
             float shore = z - ShoreZ(x);
             float island = 13f - new WorldPoint(x, z).DistanceTo(Def.Island);
             return Math.Max(shore, island);
@@ -94,8 +95,32 @@ namespace Valkyrie.Core.World
             return best;
         }
 
+        /// <summary>Расстояние до дна ближайшей долины. Без долин — 0.</summary>
+        public float ValleyDistance(float x, float z)
+        {
+            if (Def.Valleys.Count == 0) return 0f;
+            float best = float.MaxValue;
+            foreach (WorldPoint[] v in Def.Valleys) best = Math.Min(best, DistanceToPath(v, x, z));
+            return best;
+        }
+
+        /// <summary>Горная долина: пологое дно, крутые склоны и холмистый верх, куда не подняться.</summary>
+        private float ValleyHeight(float x, float z)
+        {
+            uint seed = Def.Seed;
+            float d = ValleyDistance(x, z);
+            float h = 1.7f + 2.2f * WorldNoise.Fractal(x * 0.02f, z * 0.02f, seed, 2);
+            h += (WorldNoise.Value(x * 0.11f, z * 0.11f, seed + 9) - 0.5f) * 0.6f;
+            float foot = 14f + 9f * WorldNoise.Value(x * 0.03f, z * 0.03f, seed + 3); // где начинается склон
+            h += 0.05f * Math.Min(d, foot);
+            float top = 21f + 16f * WorldNoise.Fractal(x * 0.03f, z * 0.03f, seed + 31, 3);
+            h += WorldNoise.Smooth(foot, foot + 21f, d) * top;
+            return h + WorldNoise.Smooth(foot + 21f, foot + 80f, d) * 14f;
+        }
+
         private float NaturalHeight(float x, float z)
         {
+            if (Def.Valleys.Count > 0) return ValleyHeight(x, z);
             uint seed = Def.Seed;
             float d = Inland(x, z);
             if (d <= 0f) return Math.Max(-6f, -0.12f + d * 0.11f);
@@ -136,7 +161,7 @@ namespace Valkyrie.Core.World
                 float r = RiverDistance(x, z);
                 float ford = Def.Ford.DistanceTo(new WorldPoint(x, z));
                 float bed = WorldNoise.Lerp(-0.35f, -1.3f, WorldNoise.Smooth(6f, 12f, ford));
-                float carve = 1f - WorldNoise.Smooth(3.5f, 24f, r);
+                float carve = 1f - WorldNoise.Smooth(Def.RiverBed, Def.RiverBank, r);
                 if (h > bed) h = WorldNoise.Lerp(h, bed, carve);
             }
             return h;
@@ -561,7 +586,8 @@ namespace Valkyrie.Core.World
             for (int attempt = 0; attempt < 4000 && Herbs.Count < 36; attempt++)
             {
                 float x = 15f + (Def.Size - 30f) * (float)rnd.NextDouble();
-                float z = 60f + (Def.Size - 75f) * (float)rnd.NextDouble();
+                float z = Def.HasLake ? 60f + (Def.Size - 75f) * (float)rnd.NextDouble() : 15f + (Def.Size - 30f) * (float)rnd.NextDouble();
+                if (ValleyDistance(x, z) > 22f) continue; // на склоны за травой не лазают
                 if (!CanStand(x, z) || GroundHeight(x, z) < 0.5f || Slope(x, z) > 0.6f) continue;
                 if (RoadDistance(x, z) < 3f || NearSomething(x, z)) continue;
                 var at = new WorldPoint(x, z);
@@ -586,6 +612,24 @@ namespace Valkyrie.Core.World
         }
 
         // ==================================================================
+
+        /// <summary>Скруглить углы ломаной: каждый проход срезает углы на четверть отрезка.</summary>
+        public static WorldPoint[] Rounded(WorldPoint[] path, int passes)
+        {
+            for (; passes > 0; passes--)
+            {
+                var next = new List<WorldPoint> { path[0] };
+                for (int i = 0; i + 1 < path.Length; i++)
+                {
+                    WorldPoint a = path[i], b = path[i + 1];
+                    next.Add(new WorldPoint(WorldNoise.Lerp(a.X, b.X, 0.25f), WorldNoise.Lerp(a.Z, b.Z, 0.25f)));
+                    next.Add(new WorldPoint(WorldNoise.Lerp(a.X, b.X, 0.75f), WorldNoise.Lerp(a.Z, b.Z, 0.75f)));
+                }
+                next.Add(path[path.Length - 1]);
+                path = next.ToArray();
+            }
+            return path;
+        }
 
         public static float DistanceToPath(WorldPoint[] path, float x, float z)
         {

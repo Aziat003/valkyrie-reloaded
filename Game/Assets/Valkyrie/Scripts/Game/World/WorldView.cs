@@ -45,7 +45,6 @@ namespace Valkyrie.Game.World
         private Transform _actors;
         private HeroFigure _hero;
         private RiderFigure _horse;
-        private Transform _fisher;
         private Light _sun;
         private Material _oldSkybox;
         private float _oldShadowDistance;
@@ -115,9 +114,25 @@ namespace Valkyrie.Game.World
             foreach (FoeActor f in _foes) f.Calm = Mathf.Max(f.Calm, 2f);
         }
 
+        /// <summary>Повернуть героиню и камеру (после прихода в новую землю).</summary>
+        public void Face(float heading)
+        {
+            _motor.Heading = heading;
+            _horseHeading = heading;
+            _view.Yaw = heading;
+        }
+
+        /// <summary>Удалить объекты вместе с сетками: сами по себе сетки, созданные кодом, из памяти не уходят.</summary>
+        private static void Discard(Transform root)
+        {
+            if (root == null) return;
+            foreach (MeshFilter m in root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh);
+            Destroy(root.gameObject);
+        }
+
         private void BuildScene()
         {
-            if (_scene != null) Destroy(_scene.gameObject);
+            Discard(_scene);
             if (_mats == null) _mats = new WorldMaterials();
             _scene = new GameObject("Локация").transform;
             _scene.SetParent(transform, false);
@@ -150,7 +165,9 @@ namespace Valkyrie.Game.World
             float inland = map.Inland(x, z);
             float n = WorldNoise.Value(x * 0.25f, z * 0.25f, 5);
             var sand = new Color(0.78f, 0.69f, 0.50f);
-            var steppe = Color.Lerp(new Color(0.62f, 0.55f, 0.28f), new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
+            // В пади сыро и тенисто: трава зеленее, чем у озера
+            bool damp = !map.Def.HasLake;
+            var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.62f, 0.55f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
             var forest = new Color(0.34f, 0.37f, 0.20f);
             var rock = new Color(0.50f, 0.47f, 0.45f);
             var dirt = new Color(0.60f, 0.48f, 0.33f);
@@ -158,12 +175,12 @@ namespace Valkyrie.Game.World
             if (h < -0.05f) return Color.Lerp(sand, new Color(0.25f, 0.33f, 0.33f), Mathf.Clamp01(-h / 2f)) * (0.95f + 0.1f * n);
             Color c = Color.Lerp(steppe, forest, map.Forest(x, z) * 0.75f);
             float beach = Mathf.Min(inland, map.RiverDistance(x, z) - 3f);
-            c = Color.Lerp(sand, c, WorldNoise.Smooth(6f, 14f, beach + n * 3f));
+            c = Color.Lerp(sand, c, map.Def.HasLake ? WorldNoise.Smooth(6f, 14f, beach + n * 3f) : WorldNoise.Smooth(1f, 4f, beach + n * 2f));
             c = Color.Lerp(c, rock, WorldNoise.Smooth(0.7f, 1.15f, map.Slope(x, z)));
-            c = Color.Lerp(c, new Color(0.88f, 0.88f, 0.90f), WorldNoise.Smooth(24f, 32f, h + n * 5f));
+            c = Color.Lerp(c, new Color(0.88f, 0.88f, 0.90f), WorldNoise.Smooth(damp ? 38f : 24f, damp ? 48f : 32f, h + n * 5f));
             c = Color.Lerp(dirt, c, WorldNoise.Smooth(1.2f, 2.9f, map.RoadDistance(x, z) + n * 0.7f));
-            PlaceDef camp = map.Def.Place(UntalWorld.PlaceCamp);
-            c = Color.Lerp(dirt, c, WorldNoise.Smooth(7f, 14f, camp.Position.DistanceTo(new WorldPoint(x, z)) + n * 4f));
+            PlaceDef camp = map.Def.Camp;
+            if (camp != null) c = Color.Lerp(dirt, c, WorldNoise.Smooth(7f, 14f, camp.Position.DistanceTo(new WorldPoint(x, z)) + n * 4f));
             return c * (0.93f + 0.14f * n);
         }
 
@@ -209,11 +226,14 @@ namespace Valkyrie.Game.World
                     int c = WaterVertex(map, ix, iz + 1, verts, uvs, index), d = WaterVertex(map, ix + 1, iz + 1, verts, uvs, index);
                     tris.AddRange(new[] { a, c, b, b, c, d });
                 }
-            // Открытое озеро до горизонта
-            float x0 = WorldMap.MinX, x1 = x0 + (WorldMap.CountX - 1) * WorldMap.Cell, z0 = WorldMap.MinZ;
-            FarWater(-1500f, x1 + 1500f, -1800f, z0, verts, uvs, tris);
-            FarWater(-1500f, x0, z0, 70f, verts, uvs, tris);
-            FarWater(x1, x1 + 1500f, z0, 70f, verts, uvs, tris);
+            if (map.Def.HasLake)
+            {
+                // Открытое озеро до горизонта
+                float x0 = WorldMap.MinX, x1 = x0 + (WorldMap.CountX - 1) * WorldMap.Cell, z0 = WorldMap.MinZ;
+                FarWater(-1500f, x1 + 1500f, -1800f, z0, verts, uvs, tris);
+                FarWater(-1500f, x0, z0, 70f, verts, uvs, tris);
+                FarWater(x1, x1 + 1500f, z0, 70f, verts, uvs, tris);
+            }
 
             var mesh = new Mesh { name = "Вода", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(verts);
@@ -278,7 +298,7 @@ namespace Valkyrie.Game.World
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             var rnd = new System.Random(11);
             const float step = 2.3f;
-            for (float gz = 40f; gz < map.Def.Size + 10f; gz += step)
+            for (float gz = map.Def.HasLake ? 40f : -10f; gz < map.Def.Size + 10f; gz += step)
                 for (float gx = -10f; gx < map.Def.Size + 10f; gx += step)
                 {
                     float x = gx + (float)rnd.NextDouble() * step, z = gz + (float)rnd.NextDouble() * step;
@@ -291,7 +311,7 @@ namespace Valkyrie.Game.World
                     {
                         if (h < 0.7f || h > 18f || patch < 0.3f || map.RoadDistance(x, z) < 2.4f) continue;
                         if (map.Slope(x, z) > 0.8f) continue;
-                        if (map.Def.Place(UntalWorld.PlaceCamp).Position.DistanceTo(new WorldPoint(x, z)) < 13f) continue;
+                        if (map.Def.Camp != null && map.Def.Camp.Position.DistanceTo(new WorldPoint(x, z)) < 13f) continue;
                     }
                     Color foot = GroundColor(map, x, z) * 0.92f;
                     Color top = reeds ? new Color(0.72f, 0.66f, 0.38f) : Color.Lerp(foot * 1.25f, new Color(0.80f, 0.70f, 0.38f), 0.45f);
@@ -317,7 +337,15 @@ namespace Valkyrie.Game.World
             var tris = new List<int>();
             var rnd = new System.Random(5);
             const int count = 150;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !map.Def.HasLake; i++)
+            {
+                // В пади туман сползает по склонам к дну долины
+                float x = -10f + 340f * (float)rnd.NextDouble(), z = -10f + 340f * (float)rnd.NextDouble();
+                float size = 9f + 10f * (float)rnd.NextDouble(), wall = map.ValleyDistance(x, z);
+                if (wall < 27f || wall > 62f) continue;
+                AddPuff(new Vector3(x, map.GroundHeight(x, z) + size * 0.2f, z), size, i / (float)count, verts, uv, data, tris);
+            }
+            for (int i = 0; i < count && map.Def.HasLake; i++)
             {
                 float x = -120f + 560f * (float)rnd.NextDouble();
                 float off = 14f + 150f * Mathf.Pow((float)rnd.NextDouble(), 1.4f);
@@ -379,7 +407,7 @@ namespace Valkyrie.Game.World
 
         private void BuildActors()
         {
-            if (_actors != null) Destroy(_actors.gameObject);
+            Discard(_actors);
             _foes.Clear();
             _loot.Clear();
             _shownFog = -1f;
@@ -401,10 +429,14 @@ namespace Valkyrie.Game.World
                 _herbs[i] = t;
             }
 
-            PlaceDef fisher = map.Def.Place(UntalWorld.PlaceFisher);
-            _fisher = WorldModels.Person(_actors, _mats);
-            _fisher.localPosition = new Vector3(fisher.Position.X + 1.5f, map.GroundHeight(fisher.Position.X + 1.5f, fisher.Position.Z - 1f), fisher.Position.Z - 1f);
-            _fisher.localRotation = Quaternion.Euler(0f, 160f, 0f);
+            foreach (PlaceDef talk in map.Def.Places)
+            {
+                if (talk.Kind != PlaceKind.Talk) continue;
+                float x = talk.Position.X + 1.5f, z = talk.Position.Z - 1f;
+                Transform person = WorldModels.Person(_actors, _mats);
+                person.localPosition = new Vector3(x, map.GroundHeight(x, z), z);
+                person.localRotation = Quaternion.Euler(0f, 160f, 0f);
+            }
 
             foreach (LootDef l in map.Def.Loot)
             {
@@ -644,7 +676,7 @@ namespace Valkyrie.Game.World
             f.Calm = Mathf.Max(0f, f.Calm - dt);
             float toHero = f.Position.DistanceTo(_heroPos);
             float heroFromHome = f.Def.Home.DistanceTo(_heroPos);
-            bool campSafe = World.Def.Place(UntalWorld.PlaceCamp).Position.DistanceTo(_heroPos) < 24f; // к кострам нечисть не идёт
+            bool campSafe = World.Def.Camp != null && World.Def.Camp.Position.DistanceTo(_heroPos) < 24f; // к кострам нечисть не идёт
             f.Chasing = f.Calm <= 0f && !campSafe && heroFromHome < f.Def.LeashRadius && toHero < f.Def.SightRadius * (f.Chasing ? 1.5f : 1f);
 
             if (f.Calm <= 0f && toHero < 3.2f && Contact == null)

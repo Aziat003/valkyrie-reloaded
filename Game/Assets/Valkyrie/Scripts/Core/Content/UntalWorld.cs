@@ -9,6 +9,7 @@ namespace Valkyrie.Core.Content
     /// </summary>
     public static class UntalWorld
     {
+        public const string Id = "untal";
         public const string PlaceCamp = "w_camp";
         public const string PlaceFisher = "w_fisher";
         public const string PlaceStones = "w_stones";
@@ -40,7 +41,12 @@ namespace Valkyrie.Core.Content
 
         public static WorldDef Create()
         {
-            var w = new WorldDef { Id = "untal", Name = Names.NodeShore, Seed = 7 };
+            var w = new WorldDef
+            {
+                Id = Id, Name = Names.NodeShore, Seed = 7,
+                BackLabel = "Вернуться к озеру", FoesGoal = "Очистить берег от нечисти",
+                Start = P(98, 137) // у края стойбища, лицом к озеру
+            };
             w.NodeIds.Add("camp");
             w.NodeIds.Add("shore");
             w.Island = P(118, 34);
@@ -98,7 +104,12 @@ namespace Valkyrie.Core.Content
                 Description = "Ветер несёт оттуда золу. Дальше " + Names.NodeBurnt + "."
             });
 
-            w.Foes.Add(new FoePackDef { Id = "f_shore", EncounterId = "e_shore", NodeId = "shore", Home = Shore(134, 13), RoamRadius = 7f, SightRadius = 20f });
+            WorldPoint shorePack = Shore(134, 13);
+            w.Foes.Add(new FoePackDef
+            {
+                Id = "f_shore", EncounterId = "e_shore", NodeId = "shore", Home = shorePack, RoamRadius = 7f, SightRadius = 20f,
+                Approach = P(shorePack.X - 34f, shorePack.Z + 12f)
+            });
             w.Foes.Add(new FoePackDef { Id = "f_grove", EncounterId = "w_grove", Home = P(60, 226), RoamRadius = 12f });
             w.Foes.Add(new FoePackDef { Id = "f_cape", EncounterId = "w_cape", Home = P(222, 118), RoamRadius = 10f });
             w.Foes.Add(new FoePackDef { Id = "f_road", EncounterId = "w_road", Home = P(262, 154), RoamRadius = 12f });
