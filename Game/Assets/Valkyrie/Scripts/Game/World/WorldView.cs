@@ -297,13 +297,16 @@ namespace Valkyrie.Game.World
             World.RaiseCamp();
             foreach (string id in World.Map.Raised)
                 if (_raised.Add(id))
-                    foreach (StructureDef s in World.CampStructures(CampBuildings.Find(id))) WorldModels.AddStructure(s, World.Map, _scene, _mats);
+                    foreach (StructureDef s in World.CampStructures(CampBuildings.Find(id))) AddStructure(s);
         }
 
         private void BuildScene()
         {
             Discard(_scene);
             _raised.Clear();
+            _walls.Clear();
+            _wallRoots.Clear();
+            _wallHidden.Clear();
             if (_mats == null) _mats = new WorldMaterials();
             _scene = new GameObject("Локация").transform;
             _scene.SetParent(transform, false);
@@ -325,7 +328,7 @@ namespace Valkyrie.Game.World
             BuildProps(map);
             BuildGrass(map);
             BuildMist(map);
-            foreach (StructureDef s in map.Def.Structures) WorldModels.AddStructure(s, map, _scene, _mats);
+            foreach (StructureDef s in map.Def.Structures) AddStructure(s);
             if (map.Def.HasBridge) WorldModels.AddBridge(map, _scene, _mats);
             BuildMapTexture(map);
         }
@@ -1224,7 +1227,41 @@ namespace Valkyrie.Game.World
             }
             _view.Follow(_motor.Mounted, _motor.Speed, dt);
             var focus = new Vector3(_heroPos.X, _shownY + (_motor.Mounted ? 2.5f : 1.45f), _heroPos.Z);
-            _view.Place(_camera, focus, World.Map.GroundHeight, dt);
+            _view.Place(_camera, focus, World.Map.GroundHeight, dt, _walls);
+
+            // Герой прижался спиной к стене: камере некуда деться, и дом на это время остаётся только тенью
+            Vector3 eye = _camera.transform.position;
+            for (int i = 0; i < _walls.Count; i++)
+            {
+                bool inside = _walls[i].Contains(eye.x, eye.y, eye.z);
+                if (inside == _wallHidden[i]) continue;
+                _wallHidden[i] = inside;
+                foreach (Renderer r in _wallRoots[i].GetComponentsInChildren<Renderer>()) r.shadowCastingMode = inside ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            }
+        }
+
+        // Дома и шатры, которые заслоняют героя от камеры
+        private readonly List<SightWall> _walls = new List<SightWall>();
+        private readonly List<Transform> _wallRoots = new List<Transform>();
+        private readonly List<bool> _wallHidden = new List<bool>();
+
+        private void AddStructure(StructureDef s)
+        {
+            Transform root = WorldModels.AddStructure(s, World.Map, _scene, _mats);
+            float radius, height;
+            switch (s.Kind)
+            {
+                case StructureKind.Yurt: radius = 3.2f; height = 3.4f; break;
+                case StructureKind.LogHouse: radius = 3.1f; height = 4.1f; break;
+                case StructureKind.Tent: radius = 1.8f; height = 2.3f; break;
+                default: return;
+            }
+            // Стена не шире круга, в который герой не может войти, иначе он сам окажется внутри
+            radius *= s.Scale;
+            if (s.BlockRadius > 0f) radius = Mathf.Min(radius, s.BlockRadius);
+            _walls.Add(new SightWall { X = s.Position.X, Z = s.Position.Z, Radius = radius, Top = root.position.y + height * s.Scale });
+            _wallRoots.Add(root);
+            _wallHidden.Add(false);
         }
 
         // ==================================================================

@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.World;
 
 namespace Valkyrie.Game.World
 {
     /// <summary>
-    /// Камера за спиной персонажа. Мышь вращает, колесо приближает, холмы не заслоняют.
+    /// Камера за спиной персонажа. Мышь вращает, колесо приближает, холмы и дома не заслоняют.
     /// Ничего не знает о мире: точку фокуса и высоту земли передаёт вызывающий.
     /// </summary>
     public class ThirdPersonCamera
@@ -18,6 +20,7 @@ namespace Valkyrie.Game.World
         private const float MountedScale = 1.55f;
         private float _shownDistance = 5.2f;
         private float _fov = 55f;
+        private float _clear = 5.2f; // сколько места за спиной до ближайшей стены
 
         public void ReadMouse()
         {
@@ -34,7 +37,7 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Сразу встать на нужное расстояние, без плавного подъезда.</summary>
-        public void Snap(bool mounted) { _shownDistance = Distance * (mounted ? MountedScale : 1f); }
+        public void Snap(bool mounted) { _clear = _shownDistance = Distance * (mounted ? MountedScale : 1f); }
 
         /// <summary>Плавно менять расстояние верхом и угол обзора на скорости.</summary>
         public void Follow(bool mounted, float speed, float dt)
@@ -44,7 +47,7 @@ namespace Valkyrie.Game.World
             _fov = Mathf.Lerp(_fov, 55f + 10f * Mathf.Clamp01((speed - 6f) / 12f), k);
         }
 
-        public void Place(Camera camera, Vector3 focus, Func<float, float, float> ground, float dt)
+        public void Place(Camera camera, Vector3 focus, Func<float, float, float> ground, float dt, List<SightWall> walls = null)
         {
             Shader.SetGlobalVector("_ValkHero", focus);
             Quaternion rot = Quaternion.Euler(Pitch, Yaw, 0f);
@@ -54,6 +57,14 @@ namespace Valkyrie.Game.World
             {
                 Vector3 p = focus + back * t;
                 if (p.y < ground(p.x, p.z) + 0.35f) { dist = Mathf.Max(1.2f, t - 0.25f); break; }
+            }
+            if (walls != null)
+            {
+                // К стене камера прижимается сразу, а отъезжает плавно
+                float clear = _shownDistance;
+                foreach (SightWall w in walls) clear = Mathf.Min(clear, w.Clear(focus.x, focus.y, focus.z, back.x, back.y, back.z, _shownDistance));
+                _clear = clear < _clear ? clear : Mathf.Lerp(_clear, clear, 1f - Mathf.Exp(-6f * dt));
+                dist = Mathf.Min(dist, Mathf.Max(1.6f, _clear - 0.2f));
             }
             Vector3 pos = focus + back * dist;
             pos.y = Mathf.Max(pos.y, Mathf.Max(0f, ground(pos.x, pos.z)) + 0.35f);

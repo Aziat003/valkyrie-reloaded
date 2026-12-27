@@ -160,7 +160,7 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Постройка. Сначала ищет готовую модель Resources/Models/World/&lt;Kind&gt;, например Yurt, иначе строит из кода.</summary>
-        public static void AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
+        public static Transform AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
         {
             var root = new GameObject(s.Kind.ToString()).transform;
             root.SetParent(parent, false);
@@ -168,10 +168,18 @@ namespace Valkyrie.Game.World
             if (s.Kind == StructureKind.LogHouse) // сруб садится по самому низкому углу
                 for (int i = 0; i < 4; i++)
                     ground = Mathf.Min(ground, map.GroundHeight(s.Position.X + ((i & 1) == 0 ? -2.4f : 2.4f), s.Position.Z + ((i & 2) == 0 ? -2.4f : 2.4f)) + 0.15f);
-            if (s.Kind == StructureKind.Fence) ground -= 0.12f; // на склоне столбы не висят в воздухе
+            float lean = 0f, stretch = 1f;
+            if (s.Kind == StructureKind.Fence) // звено идёт по склону: его концы сходятся с концами соседних
+            {
+                float half = 1.5f * s.Scale, turn = s.Rotation * Mathf.Deg2Rad, ex = Mathf.Cos(turn) * half, ez = -Mathf.Sin(turn) * half;
+                float left = map.GroundHeight(s.Position.X - ex, s.Position.Z - ez), right = map.GroundHeight(s.Position.X + ex, s.Position.Z + ez);
+                ground = (left + right) * 0.5f - 0.05f;
+                lean = Mathf.Atan2(right - left, 2f * half) * Mathf.Rad2Deg;
+                stretch = 1f / Mathf.Cos(lean * Mathf.Deg2Rad);
+            }
             root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
-            root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
-            root.localScale = Vector3.one * s.Scale;
+            root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f) * Quaternion.Euler(0f, 0f, lean);
+            root.localScale = new Vector3(s.Scale * stretch, s.Scale, s.Scale);
             GameObject ready = Resources.Load<GameObject>("Models/World/" + s.Kind);
             if (ready != null)
             {
@@ -179,24 +187,14 @@ namespace Valkyrie.Game.World
                 if (s.Kind == StructureKind.Campfire) // в готовом очаге огня нет: низкое пламя под котлом рисуем сами
                 {
                     var fire = new LowPolyBuilder();
-                    fire.Cone(new Vector3(0, 0.15f, 0), 0.30f, 0f, 0.25f, 7, new Color(1f, 0.48f, 0.12f));
-                    fire.Cone(new Vector3(0.1f, 0.15f, 0.08f), 0.16f, 0f, 0.19f, 7, new Color(1f, 0.82f, 0.35f));
+                    for (int i = 0; i < 7; i++) // узкие языки вразнобой, в середине светлее
+                    {
+                        float a = i * 2.4f, off = i == 0 ? 0f : 0.10f + 0.03f * i;
+                        fire.Cone(new Vector3(Mathf.Cos(a) * off, 0.15f, Mathf.Sin(a) * off), 0.09f, 0f, 0.25f - 0.02f * i, 6, Color.Lerp(new Color(1f, 0.80f, 0.35f), new Color(0.95f, 0.36f, 0.08f), i / 5f));
+                    }
                     fire.ToObject("Свет", root, mats.Glow, false).AddComponent<FlameFlicker>();
                 }
-                if (s.Kind == StructureKind.StandingStone) // светящаяся борозда идёт по неровному лицу камня: высота и глубина сняты с модели
-                {
-                    var rune = new LowPolyBuilder();
-                    float[] up = { 0.75f, 0.84f, 0.93f, 1.01f, 1.10f, 1.19f, 1.27f, 1.36f, 1.45f }, face = { 0.264f, 0.365f, 0.336f, 0.260f, 0.254f, 0.231f, 0.229f, 0.232f, 0.230f };
-                    var blue = new Color(0.45f, 0.85f, 0.95f);
-                    for (int i = 0; i + 1 < up.Length; i++)
-                    {
-                        Vector3 a = new Vector3(-0.035f, up[i], face[i] + 0.02f), c = new Vector3(-0.035f, up[i + 1], face[i + 1] + 0.02f), side = new Vector3(0.07f, 0f, 0f);
-                        rune.Triangle(a, a + side, c, blue);
-                        rune.Triangle(a + side, c + side, c, blue);
-                    }
-                    rune.ToObject("Свет", root, mats.Glow, false);
-                }
-                return;
+                return root;
             }
             var b = new LowPolyBuilder();
             var cloth = new LowPolyBuilder();
@@ -547,6 +545,7 @@ namespace Valkyrie.Game.World
                 GameObject g = glow.ToObject("Свет", root, mats.Glow, false);
                 if (s.Kind == StructureKind.Campfire) g.AddComponent<FlameFlicker>();
             }
+            return root;
         }
 
         public static void AddBridge(WorldMap map, Transform parent, WorldMaterials mats)
