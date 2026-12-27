@@ -24,6 +24,7 @@ namespace Valkyrie.Tests
         private ChampionState Recruit(string id)
         {
             string msg;
+            _s.NodeState(_content.Champion(id).NodeId).Cleared = true;
             Assert.IsTrue(_s.RecruitChampion(id, out msg), msg);
             return _s.FindChampion(id);
         }
@@ -59,25 +60,26 @@ namespace Valkyrie.Tests
         }
 
         [Test]
-        public void Recruit_CostsGoldAndLeadership_OnlyOnce()
+        public void Recruit_CostsOnlyLeadership_OnlyOnce()
         {
             int gold = _s.State.Gold, used = _s.LeadershipUsed;
             Recruit(ChampionContent.Warrior);
             ChampionDef def = _content.Champion(ChampionContent.Warrior);
-            Assert.AreEqual(gold - def.RecruitCost, _s.State.Gold);
+            Assert.AreEqual(gold, _s.State.Gold);
             Assert.AreEqual(used + def.LeadershipCost, _s.LeadershipUsed);
             string msg;
             Assert.IsFalse(_s.RecruitChampion(ChampionContent.Warrior, out msg));
-            Assert.IsFalse(_s.RecruitChampion(ChampionContent.Healer, out msg), "Знахарка приходит только после двух побед");
+            Assert.IsFalse(_s.RecruitChampion(ChampionContent.Healer, out msg), "Лекарка ещё в плену у брода");
         }
 
         [Test]
-        public void Champion_ArrivesAfterAnyVictories_IncludingOpenWorld()
+        public void OldSave_WithoutTheScene_CanStillTakeTheHero()
         {
             string reason;
             Assert.IsFalse(_s.CanRecruitChampion(ChampionContent.Archer, out reason));
-            _s.State.BattlesWon = 1; // победа над бродячей стаей точку карты не очищает
-            Assert.AreEqual(0, _s.ClearedBattles);
+            _s.State.BattlesWon = 5; // одних побед мало, герой ждёт в своём месте
+            Assert.IsFalse(_s.CanRecruitChampion(ChampionContent.Archer, out reason));
+            _s.NodeState("hollow").Cleared = true;
             Assert.IsTrue(_s.CanRecruitChampion(ChampionContent.Archer, out reason), reason);
         }
 

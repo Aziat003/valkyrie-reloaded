@@ -23,7 +23,9 @@ namespace Valkyrie.Game.Screens
             _confirm = null;
             foreach (ChampionState ch in s.State.Champions)
                 if (s.AvailablePromotions(ch).Count > 0) { _selected = ch.Id; return; }
-            if (_selected == null) _selected = s.Content.Champions[0].Id;
+            if (_selected != null && s.ChampionMet(s.Content.Champion(_selected))) return;
+            ChampionDef met = s.Content.Champions.Find(s.ChampionMet);
+            _selected = met != null ? met.Id : null;
         }
 
         public void Draw(GameRoot root)
@@ -34,12 +36,21 @@ namespace Valkyrie.Game.Screens
             CommonPanels.TopBar(root);
             float top = CommonPanels.TopBarHeight + 16;
             DrawList(root, new Rect(16, top, ListWidth, Ui.Height - top - 16));
-            DrawTree(root, new Rect(ListWidth + 32, top, Ui.Width - ListWidth - 48, Ui.Height - top - 16));
+            var right = new Rect(ListWidth + 32, top, Ui.Width - ListWidth - 48, Ui.Height - top - 16);
+            if (_selected != null) DrawTree(root, right);
+            else DrawNobody(right);
             GUI.enabled = true;
             if (_confirm != null) DrawConfirm(root);
         }
 
         // ------------------------------------------------------------------
+
+        private static void DrawNobody(Rect area)
+        {
+            Ui.PanelBox(area);
+            GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 32), "Пока никого", Ui.Header);
+            GUI.Label(new Rect(area.x + 14, area.y + 44, area.width - 28, 60), "Герои не ждут у костров. Они встречаются в пути, и слухи слева подскажут, где искать.", Ui.Body);
+        }
 
         private void DrawList(GameRoot root, Rect area)
         {
@@ -55,6 +66,13 @@ namespace Valkyrie.Game.Screens
                 var row = new Rect(area.x + 10, y, area.width - 20, 84);
                 bool selected = _selected == def.Id;
                 Ui.Fill(row, Ui.PanelLight);
+                if (!s.ChampionMet(def))
+                {
+                    GUI.Label(new Rect(row.x + 14, row.y + 4, row.width - 28, 24), "Ещё не встретился", Ui.Label);
+                    GUI.Label(new Rect(row.x + 14, row.y + 28, row.width - 28, 54), def.Rumor, Ui.Small);
+                    y += 92;
+                    continue;
+                }
                 if (selected) Ui.Fill(new Rect(row.x, row.y, 4, row.height), Ui.Accent);
                 ChampionRankDef rank = s.Content.Rank(ch != null ? ch.RankId : def.RootRankId);
                 ChampionPortraits.Draw(new Rect(row.x + 10, row.y + 6, 56, 72), s.Content, def, rank.Id);
@@ -74,9 +92,9 @@ namespace Valkyrie.Game.Screens
         {
             GameSession s = root.Session;
             string msg = null;
-            ChampionState ch = s.FindChampion(_selected), active = s.ActiveChampion;
+            ChampionState ch = _selected != null ? s.FindChampion(_selected) : null, active = s.ActiveChampion;
             GUI.Label(new Rect(r.x, r.y - 26, r.width, 24), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good), Ui.Label);
-            if (Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name, ch != null && !ch.IsDown && ch != active)) s.SetActive(_selected, out msg);
+            if (_selected != null && Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name, ch != null && !ch.IsDown && ch != active)) s.SetActive(_selected, out msg);
             if (Ui.Btn(new Rect(r.x, r.y + 50, r.width, 44), "Играть за: " + s.State.Hero.Name, active != null)) s.SetActive("", out msg);
             if (msg == null) return;
             root.Toast(msg);
@@ -85,7 +103,7 @@ namespace Valkyrie.Game.Screens
 
         private static string ListStatus(GameSession s, ChampionState ch)
         {
-            if (ch == null) return "Не в армии";
+            if (ch == null) return Ui.Colored("Ждёт в стойбище", Ui.Accent);
             if (s.AvailablePromotions(ch).Count > 0) return Ui.Colored("Доступно новое звание!", Ui.Accent);
             if (ch.IsDown) return Ui.Colored("Нужно лечение", Ui.Bad);
             return Ui.Colored("В строю", Ui.Good) + ", опыт " + ch.Experience;
@@ -154,7 +172,7 @@ namespace Valkyrie.Game.Screens
             {
                 string reason;
                 bool can = s.CanRecruitChampion(def.Id, out reason);
-                if (Ui.Btn(new Rect(r.x, r.y, r.width, 46), "Позвать (" + def.RecruitCost + " зол., лидерство " + def.LeadershipCost + ")", can))
+                if (Ui.Btn(new Rect(r.x, r.y, r.width, 46), "Взять в войско (лидерство " + def.LeadershipCost + ")", can))
                 {
                     s.RecruitChampion(def.Id, out msg);
                     root.Toast(msg);

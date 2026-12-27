@@ -114,7 +114,7 @@ namespace Valkyrie.Game.Screens
                 y += 62;
             }
             string label = s.AnyChampionCanPromote ? Ui.Colored("Герои: выберите новое звание!", Ui.Accent)
-                         : s.State.Champions.Count == 0 ? "Герои: позвать в армию" : "Герои и ветки развития";
+                         : s.State.Champions.Count == 0 ? "Герои отряда" : "Герои и ветки развития";
             if (Ui.Btn(new Rect(area.x + 10, y + 4, area.width - 20, 44), label)) root.OpenChampions();
         }
     }

@@ -10,7 +10,8 @@ namespace Valkyrie.Game.Screens
 {
     /// <summary>
     /// Интерфейс боя поверх BattleView. Управление мышью:
-    /// клик по синей клетке — идти; по красной — атаковать (стрелки стреляют издалека);
+    /// клик по синей клетке — идти; по красной — атаковать (стрелки стреляют издалека),
+    /// с какой стороны врага стоит курсор, с той клетки отряд и ударит;
     /// выбрано заклинание — клик по цели колдует.
     /// </summary>
     public class BattleScreen
@@ -93,6 +94,8 @@ namespace Valkyrie.Game.Screens
             bool inField = field.Contains(e.mousePosition);
             view.Hovered = inField && view.HexAtGui(e.mousePosition, out hex) ? (HexCoord?)hex : null;
 
+            view.StrikeFrom = StrikeCell(b, view, e.mousePosition);
+
             if (e.type == EventType.MouseDown && e.button == 1) { _selectedSpell = null; e.Use(); return; }
             if (e.type != EventType.MouseDown || e.button != 0 || !inField || !view.Hovered.HasValue) return;
             if (!b.IsPlayerTurn) return;
@@ -112,11 +115,22 @@ namespace Valkyrie.Game.Screens
             if (target != null && target.Side == BattleSide.Enemy)
             {
                 if (b.CanShoot(u)) { b.Shoot(target.Id); return; }
-                HexCoord from;
-                if (b.TryGetMeleeFrom(u, target, out from)) b.MeleeAttack(target.Id, from);
+                if (view.StrikeFrom.HasValue) b.MeleeAttack(target.Id, view.StrikeFrom.Value);
+                view.StrikeFrom = null;
                 return;
             }
             if (target == null && view.Reachable.Contains(h)) b.MoveTo(h);
+        }
+
+        /// <summary>Откуда активный отряд ударит врага под курсором. null, если бить некого, нечем дотянуться или он стреляет.</summary>
+        private HexCoord? StrikeCell(Battle b, BattleView view, Vector2 mouse)
+        {
+            if (!b.IsPlayerTurn || !view.Hovered.HasValue || SelectedSpell(b) != null) return null;
+            BattleUnit target = b.UnitAt(view.Hovered.Value);
+            if (target == null || target.Side != BattleSide.Enemy || b.CanShoot(b.Active)) return null;
+            Vector2 d = view.OffsetInCell(mouse, target.Position);
+            HexCoord from;
+            return b.TryPickMeleeFrom(b.Active, target, d.x, d.y, out from) ? (HexCoord?)from : null;
         }
 
         // ------------------------------------------------------------------
@@ -216,9 +230,14 @@ namespace Valkyrie.Game.Screens
             if (b.IsPlayerTurn && a != null && t.Side == BattleSide.Enemy)
             {
                 bool shot = b.CanShoot(a);
+                bool runUp = !shot && view.StrikeFrom.HasValue && b.HasRunUp(a, view.StrikeFrom.Value);
                 int est = b.EstimateDamage(a, t, shot);
-                string how = shot ? (Battle.IsLongShot(a, t) ? "выстрел издалека (урон вдвое меньше)" : "выстрел") : (a.IsRanged ? "рукопашная стрелка (урон вдвое меньше)" : "удар");
+                if (runUp) est = (int)System.Math.Round(est * Battle.RunUpMultiplier);
+                string how = shot ? (Battle.IsLongShot(a, t) ? "выстрел издалека (урон вдвое меньше)" : "выстрел") : (a.IsRanged ? "рукопашная стрелка (урон вдвое меньше)" : runUp ? "удар с разбега" : "удар");
                 text += "\n" + Ui.Colored(how + " ≈ " + est + " урона, убьёт ≈ " + System.Math.Min(t.Count, est / System.Math.Max(1, t.MaxHealth)), Ui.Accent);
+                if (!shot) text += "\n" + (view.StrikeFrom.HasValue
+                    ? "Наведите на другой край врага, чтобы ударить с другой клетки."
+                    : Ui.Colored("За этот ход не дойти.", Ui.Muted));
             }
             if (t.Def.IsChampion)
                 foreach (string ability in t.Def.AbilityLines()) text += "\n• " + ability;

@@ -232,6 +232,54 @@ namespace Valkyrie.Core.Battle
             return found;
         }
 
+        /// <summary>Свободные клетки вокруг цели, куда отряд может дойти и ударить (с числом шагов, своя клетка — 0).</summary>
+        public Dictionary<HexCoord, int> MeleeCells(BattleUnit u, BattleUnit target)
+        {
+            var cells = new Dictionary<HexCoord, int>();
+            Dictionary<HexCoord, int> reach = ReachableFor(u);
+            foreach (HexCoord n in target.Position.Neighbors())
+            {
+                int steps;
+                if (n == u.Position) cells[n] = 0;
+                else if (reach.TryGetValue(n, out steps)) cells[n] = steps;
+            }
+            return cells;
+        }
+
+        /// <summary>
+        /// Клетка для удара с той стороны, куда указывает игрок: (dx, dy) — смещение курсора от центра цели
+        /// в долях радиуса клетки, ось Y вверх. У самого центра и в недоступную сторону берётся ближайшая подходящая.
+        /// </summary>
+        public bool TryPickMeleeFrom(BattleUnit u, BattleUnit target, double dx, double dy, out HexCoord from)
+        {
+            if (!TryGetMeleeFrom(u, target, out from)) return false;
+            double length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < CenterZone) return true;
+            var layout = new HexLayout(1, 0, 0);
+            double cx, cy, best = double.MinValue;
+            layout.ToPoint(target.Position, out cx, out cy);
+            foreach (KeyValuePair<HexCoord, int> cell in MeleeCells(u, target))
+            {
+                double x, y;
+                layout.ToPoint(cell.Key, out x, out y);
+                double along = ((x - cx) * dx + (y - cy) * dy) / length; // все соседи на одном расстоянии, поэтому это сравнение углов
+                if (along > best) { best = along; from = cell.Key; }
+            }
+            return true;
+        }
+
+        private const double CenterZone = 0.25;
+
+        /// <summary>Хватит ли пути до клетки from, чтобы всадники ударили с разбега.</summary>
+        public bool HasRunUp(BattleUnit u, HexCoord from)
+        {
+            int steps;
+            return u.Def.Has(UnitTags.Mounted) && from != u.Position && ReachableFor(u).TryGetValue(from, out steps) && steps >= RunUpCells;
+        }
+
+        public const int RunUpCells = 2;
+        public const double RunUpMultiplier = 1.25;
+
         // ------------------------------------------------------------------
         // Ход боя
         // ------------------------------------------------------------------
@@ -568,7 +616,7 @@ namespace Valkyrie.Core.Battle
             dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
             if (attacker.IsRanged && kind != BattleEventType.Shoot) dmg *= 0.5;         // лучники в рукопашной слабы
             if (kind == BattleEventType.Shoot && IsLongShot(attacker, defender)) dmg *= LongRangeMultiplier; // дальний выстрел
-            if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= 2) dmg *= 1.25; // разбег
+            if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= RunUpCells) dmg *= RunUpMultiplier; // разбег
 
             crit = attacker.Side == BattleSide.Player && Random.Chance(CritChance);
             if (crit) dmg *= 1.5;
