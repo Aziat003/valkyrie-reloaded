@@ -19,11 +19,18 @@ namespace Valkyrie.Game.UI
 
         public static void Draw(Rect r, GameContent content, ChampionDef def, string rankId, bool female)
         {
-            Texture2D tex = Find(content, def, rankId, female ? "_f" : "_m");
+            Paint(r, Find(content, def, rankId, female ? "_f" : "_m"), def.Name.For(female));
+        }
+
+        /// <summary>Портрет предводительницы: файл hero_f.</summary>
+        public static void DrawHero(Rect r, string name) { Paint(r, Load("hero_f"), name); }
+
+        private static void Paint(Rect r, Texture2D tex, string name)
+        {
             if (tex == null)
             {
                 Ui.Fill(r, new Color(0.24f, 0.26f, 0.32f));
-                GUI.Label(r, Ui.Colored(def.Name.For(female).Substring(0, 1), Ui.Accent), r.height > 150 ? Ui.Title : Ui.Center);
+                GUI.Label(r, Ui.Colored(name.Substring(0, 1), Ui.Accent), r.height > 150 ? Ui.Title : Ui.Center);
                 return;
             }
             // Заполняем рамку без искажений; лишнее срезаем снизу или поровну с боков, чтобы не терять лицо

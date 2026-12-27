@@ -90,6 +90,7 @@ namespace Valkyrie.Core.Campaign
             State.Gold -= def.RecruitCost;
             State.Champions.Add(new ChampionState { Id = championId, RankId = def.RootRankId, IsFemale = female });
             message = def.Name.For(female) + " теперь в вашей армии.";
+            Log(message);
             return true;
         }
 
@@ -144,6 +145,7 @@ namespace Valkyrie.Core.Campaign
                 if (rank.Id != rankId) continue;
                 ch.RankId = rankId;
                 message = ChampionName(ch) + ": новое звание «" + rank.Title.For(ch.IsFemale) + "».";
+                Log(message);
                 return true;
             }
             message = "Это звание сейчас недоступно.";

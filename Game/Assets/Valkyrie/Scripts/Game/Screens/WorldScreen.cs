@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
@@ -28,6 +29,7 @@ namespace Valkyrie.Game.Screens
 
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
+            DrawCompanionLabels(view);
             CommonPanels.TopBar(root);
             Event key = Event.current;
             if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null)
@@ -36,10 +38,12 @@ namespace Valkyrie.Game.Screens
                 _menu = !_menu;
             }
             bool modal = view.Contact != null || _exit != null || _menu;
-            bool openChampions = DrawGoals(root, w) && !modal;
+            HeroTab? tab;
+            bool openChampions = DrawGoals(root, w, out tab) && !modal;
             DrawMinimap(root, view, w);
             DrawHelp(view);
             if (openChampions) { root.OpenChampions(); return; }
+            if (tab.HasValue && !modal) { root.OpenHero(tab.Value); return; }
 
             if (!modal)
             {
@@ -49,6 +53,9 @@ namespace Valkyrie.Game.Screens
                 bool act = e.type == EventType.KeyDown && e.keyCode == KeyCode.E;
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M) { e.Use(); root.OpenRegionMap(); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); root.OpenChampions(); return; }
+                HeroTab pressed;
+                if (HeroScreen.TabPressed(out pressed)) { root.OpenHero(pressed); return; }
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Tab) { e.Use(); root.NextHero(); }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H) { e.Use(); _help = !_help; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F) { e.Use(); root.Toast(view.UseHorse()); }
                 if (view.HerbInReach >= 0)
@@ -134,11 +141,12 @@ namespace Valkyrie.Game.Screens
         private void DrawMenu(GameRoot root)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.45f));
-            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 170, 400, 330);
+            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 200, 400, 390);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x, r.y + 14, r.width, 42), "Пауза", new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             float y = r.y + 72;
             if (Ui.Btn(new Rect(r.x + 40, y, 320, 50), "Продолжить", true, Ui.BigButton)) _menu = false;
+            if (Ui.Btn(new Rect(r.x + 40, y + 240, 320, 50), root.Session.State.Hero.Name + ": развитие", true, Ui.BigButton)) { _menu = false; root.OpenHero(HeroTab.Growth); }
             if (Ui.Btn(new Rect(r.x + 40, y + 60, 320, 50), "Герои", true, Ui.BigButton)) { _menu = false; root.OpenChampions(); }
             if (Ui.Btn(new Rect(r.x + 40, y + 120, 320, 50), "Карта региона", true, Ui.BigButton)) { _menu = false; root.OpenRegionMap(); }
             if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
@@ -272,11 +280,21 @@ namespace Valkyrie.Game.Screens
             }
         }
 
+        private static void DrawCompanionLabels(WorldView view)
+        {
+            foreach (KeyValuePair<Vector3, string> c in view.Companions())
+            {
+                Vector2 g;
+                float dist;
+                if (ToGui(c.Key, out g, out dist) && dist < 30f) Tag(g, Ui.Colored(c.Value, Ui.Good), null);
+            }
+        }
+
         private static void Tag(Vector2 g, string line1, string line2)
         {
             float width = Mathf.Max(Ui.Small.CalcSize(new GUIContent(line1)).x, line2 == null ? 0f : Ui.Small.CalcSize(new GUIContent(line2)).x) + 18f;
             // Под панелями целей и мини-карты подписи не рисуем
-            if (g.y < 240f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
+            if (g.y < 390f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
             var r = new Rect(g.x - width / 2, g.y - (line2 == null ? 24 : 46), width, line2 == null ? 26 : 48);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.68f));
             var style = new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -285,9 +303,11 @@ namespace Valkyrie.Game.Screens
             if (line2 != null) GUI.Label(new Rect(r.x, r.y + 23, r.width, 24), line2, style);
         }
 
-        /// <summary>Цели и под ними кнопка героев. true — кнопку нажали.</summary>
-        private bool DrawGoals(GameRoot root, WorldSession w)
+        /// <summary>Цели, за кого играем и кнопки экранов. true — нажали «Герои», tab — нажали один из экранов предводительницы.</summary>
+        private bool DrawGoals(GameRoot root, WorldSession w, out HeroTab? tab)
         {
+            tab = null;
+            GameSession s = root.Session;
             List<string> goals = w.Goals();
             var r = new Rect(16, CommonPanels.TopBarHeight + 14, 390, 52 + goals.Count * 27);
             Ui.PanelBox(r);
@@ -295,7 +315,14 @@ namespace Valkyrie.Game.Screens
             for (int i = 0; i < goals.Count; i++)
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
             var button = new Rect(r.x, r.yMax + 8, r.width, 38);
-            return Ui.Btn(button, root.Session.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои  [G]");
+            bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои отряда  [G]");
+            float half = (r.width - 6) / 2f, y = button.yMax + 6;
+            if (Ui.Btn(new Rect(r.x, y, half, 36), s.AnyPerkAvailable ? Ui.Colored("Новое умение!  [K]", Ui.Accent) : "Развитие  [K]")) tab = HeroTab.Growth;
+            if (Ui.Btn(new Rect(r.x + half + 6, y, half, 36), "Снаряжение  [I]")) tab = HeroTab.Gear;
+            if (Ui.Btn(new Rect(r.x, y + 42, half, 36), "Бестиарий  [B]")) tab = HeroTab.Bestiary;
+            if (Ui.Btn(new Rect(r.x + half + 6, y + 42, half, 36), "Журнал  [J]")) tab = HeroTab.Journal;
+            if (Ui.Btn(new Rect(r.x, y + 84, r.width, 36), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good) + "  [Tab]")) root.NextHero();
+            return champions;
         }
 
         private void DrawMinimap(GameRoot root, WorldView view, WorldSession w)
@@ -327,7 +354,7 @@ namespace Valkyrie.Game.Screens
         {
             string horse = view.Mounted ? "F — спешиться" : view.HorseIsNear ? "F — сесть на коня" : "F — подозвать коня";
             string text = _help
-                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие · Alt — курсор · Esc — пауза · H — скрыть"
+                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие · Tab — сменить героя · Alt — курсор · Esc — пауза · H — скрыть"
                 : "H — подсказка";
             float width = Ui.Small.CalcSize(new GUIContent(text)).x + 24f;
             var r = new Rect(16, Ui.Height - 40, width, 28);

@@ -26,6 +26,7 @@ namespace Valkyrie.Game
         Skirmish,
         Battle,
         Champions,
+        Hero,
         Report,
         End
     }
@@ -76,6 +77,8 @@ namespace Valkyrie.Game
         private readonly BattleScreen _battle = new BattleScreen();
         private readonly ChampionScreen _champions = new ChampionScreen();
         private ScreenId _championsBack = ScreenId.Map;
+        private readonly HeroScreen _hero = new HeroScreen();
+        private ScreenId _heroBack = ScreenId.Map;
         private readonly ReportScreen _report = new ReportScreen();
         private readonly EndScreen _end = new EndScreen();
 
@@ -151,6 +154,7 @@ namespace Valkyrie.Game
         {
             Ui.Begin();
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), BackgroundColor());
+            ReadHotkeys();
             switch (Screen)
             {
                 case ScreenId.MainMenu: _mainMenu.Draw(this); break;
@@ -162,10 +166,21 @@ namespace Valkyrie.Game
                 case ScreenId.Skirmish: _skirmish.Draw(this); break;
                 case ScreenId.Battle: _battle.Draw(this); break;
                 case ScreenId.Champions: _champions.Draw(this); break;
+                case ScreenId.Hero: _hero.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
                 case ScreenId.End: _end.Draw(this); break;
             }
             DrawToasts();
+        }
+
+        /// <summary>Экраны героев открываются клавишами и из стойбища, и с карты. В открытом мире клавиши читает WorldScreen: там бывают вопросы поверх игры.</summary>
+        private void ReadHotkeys()
+        {
+            if (Screen != ScreenId.Map && Screen != ScreenId.Settlement && Screen != ScreenId.Shrine) return;
+            HeroTab tab;
+            if (HeroScreen.TabPressed(out tab)) { OpenHero(tab); return; }
+            Event e = Event.current;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); OpenChampions(); }
         }
 
         // ==================================================================
@@ -349,6 +364,28 @@ namespace Valkyrie.Game
             Screen = ScreenId.Champions;
         }
 
+        /// <summary>Развитие, снаряжение, бестиарий, журнал. Закрывается туда, откуда открыли.</summary>
+        public void OpenHero(HeroTab tab)
+        {
+            if (Screen != ScreenId.Hero) _heroBack = Screen;
+            _hero.Open(tab);
+            Screen = ScreenId.Hero;
+        }
+
+        public void CloseHero()
+        {
+            Save();
+            Screen = _heroBack;
+        }
+
+        /// <summary>Управлять следующим героем отряда.</summary>
+        public void NextHero()
+        {
+            string msg;
+            Session.NextActive(out msg);
+            Toast(msg);
+        }
+
         public void CloseChampions()
         {
             Save();
@@ -446,7 +483,9 @@ namespace Valkyrie.Game
             Screen = ScreenId.Skirmish;
             WorldView.SceneryOnly = true;
             WorldView.SetVisible(true);
-            SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera);
+            SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera,
+                HeroLook.For(Session, Session.ActiveChampion), Session.ActiveChampion == null ? Session.OwnedWeapons() : new List<GearDef>());
+            SkirmishView.WeaponTaken = g => { string msg; Session.Equip(g.Id, out msg); };
         }
 
         /// <summary>Вылазка закончена, начинается битва армий.</summary>
@@ -480,6 +519,7 @@ namespace Valkyrie.Game
         {
             if (CurrentBattle == null) return;
             LastReport = Session.FinishBattle(CurrentBattle);
+            if (LastReport.LevelsGained > 0) LastReport.Messages.Add("Новый уровень! Выберите умение: клавиша K.");
             if (CurrentBattle.Outcome != BattleOutcome.PlayerWon && !Session.IsDefeat)
             {
                 Session.ReturnToSettlement();

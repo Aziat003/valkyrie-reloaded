@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Data;
 
 namespace Valkyrie.Game.World
 {
@@ -9,13 +10,10 @@ namespace Valkyrie.Game.World
     /// </summary>
     public static class HeroOutfit
     {
-        private static readonly Color Leather = new Color(0.43f, 0.27f, 0.17f);
         private static readonly Color DarkLeather = new Color(0.27f, 0.18f, 0.13f);
         private static readonly Color Steel = new Color(0.66f, 0.69f, 0.73f);
         private static readonly Color Brass = new Color(0.84f, 0.65f, 0.28f);
-        private static readonly Color Cloth = new Color(0.20f, 0.36f, 0.55f);
         private static readonly Color Trousers = new Color(0.33f, 0.31f, 0.30f);
-        private static readonly Color Red = new Color(0.68f, 0.22f, 0.17f);
         private static readonly Color Wood = new Color(0.46f, 0.34f, 0.23f);
 
         private static readonly Dictionary<HeroFigure, List<GameObject>> Worn = new Dictionary<HeroFigure, List<GameObject>>();
@@ -34,10 +32,12 @@ namespace Valkyrie.Game.World
 
         /// <summary>
         /// Лёгкий походный доспех: нагрудник поверх рубахи, наплечник, наручи, пояс,
-        /// короткая юбка поверх штанов, высокие сапоги, накидка и копьё.
+        /// короткая юбка поверх штанов, высокие сапоги, накидка и оружие. Цвета задаёт HeroLook.
         /// </summary>
-        public static void LightArmor(HeroFigure f, WorldMaterials mats)
+        public static void LightArmor(HeroFigure f, WorldMaterials mats, HeroLook look = null)
         {
+            if (look == null) look = new HeroLook();
+            Color Leather = look.Armor, Cloth = look.Cloth, Red = look.Trim;
             Remove(f);
             foreach (HeroFigure old in new List<HeroFigure>(Worn.Keys)) if (old == null) Worn.Remove(old);
             var parts = new List<GameObject>();
@@ -82,6 +82,7 @@ namespace Valkyrie.Game.World
                 b.Triangle(low1, hem1, hem0, Brass);
             }
             f.Skirt = HeroFigure.Bone("Юбка", f.Hips, Vector3.zero);
+            f.Skirt.gameObject.SetActive(look.Female);
             parts.Add(f.Skirt.gameObject);
             b.ToObject("Ткань", f.Skirt, mats.Foliage);
 
@@ -144,19 +145,92 @@ namespace Valkyrie.Game.World
             }
             b.ToObject("Ткань", f.Cape, mats.Foliage);
 
-            // Копьё
-            f.Weapon = HeroFigure.Bone("Копьё", f.Torso, Vector3.zero);
-            parts.Add(f.Weapon.gameObject);
-            b = new LowPolyBuilder();
+            SetWeapon(f, mats, look.Weapon);
+        }
+
+        /// <summary>Сменить оружие, не трогая одежду. Остаётся за спиной, пока не вызван DrawWeapon(true).</summary>
+        public static void SetWeapon(HeroFigure f, WorldMaterials mats, WeaponKind kind)
+        {
+            if (f.Weapon != null) Object.Destroy(f.Weapon.gameObject);
+            f.WeaponKind = kind;
+            f.Weapon = HeroFigure.Bone("Оружие", f.Torso, Vector3.zero);
+            List<GameObject> parts;
+            if (Worn.TryGetValue(f, out parts)) parts.Add(f.Weapon.gameObject);
+            var b = new LowPolyBuilder();
+            switch (kind)
+            {
+                case WeaponKind.Sword: BuildSword(b); break;
+                case WeaponKind.Axe: BuildAxe(b); break;
+                case WeaponKind.Bow: BuildBow(b); break;
+                case WeaponKind.Staff: BuildStaff(b); break;
+                default: BuildSpear(b); break;
+            }
+            b.ToObject("Модель", f.Weapon, mats.Lit);
+            f.DrawWeapon(false);
+        }
+
+        // Оружие строится вдоль +Y, место хвата в нуле. Лук — исключение: плечи вдоль Y, тетива сзади (−Z)
+        private static void BuildSword(LowPolyBuilder b)
+        {
+            b.Cone(new Vector3(0, -0.09f, 0), 0.016f, 0.016f, 0.18f, 6, DarkLeather);
+            b.Ball(new Vector3(0, -0.105f, 0), new Vector3(0.026f, 0.026f, 0.026f), Brass, 6, 4);
+            b.Box(new Vector3(0, 0.10f, 0), new Vector3(0.035f, 0.025f, 0.17f), Brass);
+            b.Transform = Matrix4x4.TRS(new Vector3(0, 0.11f, 0), Quaternion.identity, new Vector3(0.3f, 1f, 1f));
+            b.Cone(Vector3.zero, 0.036f, 0.030f, 0.62f, 4, Steel);
+            b.Cone(new Vector3(0, 0.62f, 0), 0.030f, 0f, 0.13f, 4, Steel);
+            b.Transform = Matrix4x4.identity;
+        }
+
+        private static void BuildAxe(LowPolyBuilder b)
+        {
+            b.Cone(new Vector3(0, -0.28f, 0), 0.018f, 0.016f, 1.05f, 6, Wood);
+            b.Cone(new Vector3(0, -0.10f, 0), 0.021f, 0.021f, 0.20f, 6, DarkLeather);
+            b.Box(new Vector3(0, 0.66f, 0), new Vector3(0.045f, 0.12f, 0.07f), Steel);
+            // Лезвие расширяется к кромке, она смотрит вниз по ходу удара
+            Vector3 a = new Vector3(0, 0.71f, 0.03f), c = new Vector3(0, 0.61f, 0.03f), d = new Vector3(0, 0.80f, 0.23f), e = new Vector3(0, 0.50f, 0.23f);
+            Vector3 thick = new Vector3(0.012f, 0, 0);
+            b.Triangle(a + thick, d, c + thick, Steel); b.Triangle(c + thick, d, e, Steel);
+            b.Triangle(a - thick, c - thick, d, Steel); b.Triangle(c - thick, e, d, Steel);
+        }
+
+        private static void BuildBow(LowPolyBuilder b)
+        {
+            const int n = 10;
+            Vector3 before = Vector3.zero;
+            for (int i = 0; i <= n; i++)
+            {
+                float t = i / (float)n * 2f - 1f;
+                var p = new Vector3(0, t * 0.60f, 0.05f - 0.24f * t * t + (Mathf.Abs(t) > 0.85f ? 0.05f : 0f)); // концы загнуты вперёд
+                if (i > 0) Rod(b, before, p, 0.017f - 0.007f * Mathf.Abs(t), Mathf.Abs(t) < 0.15f ? DarkLeather : Wood);
+                before = p;
+            }
+            Rod(b, new Vector3(0, -0.60f, -0.14f), new Vector3(0, 0.60f, -0.14f), 0.003f, new Color(0.88f, 0.86f, 0.78f));
+        }
+
+        private static void BuildStaff(LowPolyBuilder b)
+        {
+            b.Cone(new Vector3(0, -0.80f, 0), 0.017f, 0.019f, 1.55f, 6, Wood);
+            b.Cone(new Vector3(0, 0.70f, 0), 0.026f, 0.034f, 0.07f, 6, Brass);
+            b.Ball(new Vector3(0, 0.83f, 0), new Vector3(0.055f, 0.075f, 0.055f), new Color(0.40f, 0.78f, 0.92f), 7, 5);
+        }
+
+        /// <summary>Тонкий стержень между двумя точками.</summary>
+        private static void Rod(LowPolyBuilder b, Vector3 from, Vector3 to, float radius, Color color)
+        {
+            b.Transform = Matrix4x4.TRS(from, Quaternion.FromToRotation(Vector3.up, to - from), Vector3.one);
+            b.Cone(Vector3.zero, radius, radius, (to - from).magnitude, 5, color);
+            b.Transform = Matrix4x4.identity;
+        }
+
+        private static void BuildSpear(LowPolyBuilder b)
+        {
             b.Cone(new Vector3(0, -0.85f, 0), 0.015f, 0.014f, 1.7f, 6, Wood);
             b.Cone(new Vector3(0, 0.80f, 0), 0.022f, 0.022f, 0.08f, 6, Brass);
             b.Transform = Matrix4x4.TRS(new Vector3(0, 0.87f, 0), Quaternion.identity, new Vector3(1f, 1f, 0.35f));
             b.Cone(Vector3.zero, 0.024f, 0.046f, 0.07f, 4, Steel);
             b.Cone(new Vector3(0, 0.07f, 0), 0.046f, 0f, 0.20f, 4, Steel);
             b.Transform = Matrix4x4.identity;
-            b.Cone(new Vector3(0, 0.70f, 0), 0.040f, 0.018f, 0.10f, 6, Red);
-            b.ToObject("Древко", f.Weapon, mats.Lit);
-            f.DrawWeapon(false);
+            b.Cone(new Vector3(0, 0.70f, 0), 0.040f, 0.018f, 0.10f, 6, new Color(0.68f, 0.22f, 0.17f));
         }
 
         private static Vector3 Ring(float angle, float radius, float y)

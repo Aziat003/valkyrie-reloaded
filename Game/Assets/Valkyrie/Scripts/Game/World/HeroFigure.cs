@@ -1,4 +1,5 @@
 using UnityEngine;
+using Valkyrie.Core.Data;
 
 namespace Valkyrie.Game.World
 {
@@ -21,7 +22,8 @@ namespace Valkyrie.Game.World
         public readonly Transform[] Shin = new Transform[2];
         public Transform Cape;         // может отсутствовать
         public Transform Skirt;        // может отсутствовать; на бегу раскрывается, чтобы колени не проходили насквозь
-        public Transform Weapon;       // копьё: за спиной или в правой руке
+        public Transform Weapon;       // за спиной или в руке
+        [System.NonSerialized] public WeaponKind WeaponKind;
 
         /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
         [System.NonSerialized] public bool Seated;
@@ -34,16 +36,16 @@ namespace Valkyrie.Game.World
         private float _air;
 
         private static readonly Color Skin = new Color(0.83f, 0.62f, 0.48f);
-        private static readonly Color Hair = new Color(0.17f, 0.12f, 0.10f);
         private static readonly Color Linen = new Color(0.60f, 0.55f, 0.46f); // поддёвка под любой одеждой
 
         // ------------------------------------------------------------------
         // Тело
         // ------------------------------------------------------------------
 
-        public static HeroFigure Create(Transform parent, WorldMaterials mats)
+        public static HeroFigure Create(Transform parent, WorldMaterials mats, HeroLook look = null)
         {
-            var root = new GameObject("Героиня");
+            if (look == null) look = new HeroLook();
+            var root = new GameObject(look.Name);
             root.transform.SetParent(parent, false);
             var f = root.AddComponent<HeroFigure>();
 
@@ -64,7 +66,8 @@ namespace Valkyrie.Game.World
             b.Cone(new Vector3(0, 0.38f, 0), 0.062f, 0.052f, 0.17f, 8, Skin);
             Attach(b, f.Torso, mats);
 
-            BuildHead(f, mats);
+            BuildHead(f, mats, look.Hair);
+            f.Braid.gameObject.SetActive(look.Female);
 
             for (int side = 0; side < 2; side++)
             {
@@ -98,7 +101,7 @@ namespace Valkyrie.Game.World
             return f;
         }
 
-        private static void BuildHead(HeroFigure f, WorldMaterials mats)
+        private static void BuildHead(HeroFigure f, WorldMaterials mats, Color Hair)
         {
             var b = new LowPolyBuilder();
             b.Ball(new Vector3(0, 0.135f, 0.012f), new Vector3(0.088f, 0.122f, 0.10f), Skin, 9, 6);
@@ -226,11 +229,26 @@ namespace Valkyrie.Game.World
         // Оружие
         // ------------------------------------------------------------------
 
-        /// <summary>true — копьё в правой руке, false — за спиной.</summary>
+        /// <summary>true — оружие в руке, false — за спиной.</summary>
         public void DrawWeapon(bool drawn)
         {
             if (Weapon == null) return;
+            if (WeaponKind == WeaponKind.Bow)
+            {
+                // Лук держат в левой руке стоймя, правая тянет тетиву
+                Weapon.SetParent(drawn ? Hand[0] : Torso, false);
+                Weapon.localPosition = drawn ? new Vector3(0f, -0.05f, 0.02f) : new Vector3(0f, 0.20f, -0.20f);
+                Weapon.localRotation = drawn ? Quaternion.identity : Quaternion.Euler(0f, 180f, 35f);
+                return;
+            }
             Weapon.SetParent(drawn ? Hand[1] : Torso, false);
+            if (!drawn && WeaponKind != WeaponKind.Spear && WeaponKind != WeaponKind.Staff)
+            {
+                // Меч и топор за спиной висят рукоятью к правому плечу
+                Weapon.localPosition = new Vector3(0.17f, 0.42f, -0.17f);
+                Weapon.localRotation = Quaternion.Euler(0f, 0f, 150f);
+                return;
+            }
             Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : new Vector3(0.06f, 0.22f, -0.19f);
             Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, 28f);
         }

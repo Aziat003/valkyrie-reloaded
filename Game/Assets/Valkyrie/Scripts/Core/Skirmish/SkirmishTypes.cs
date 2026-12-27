@@ -46,6 +46,7 @@ namespace Valkyrie.Core.Skirmish
     public enum SkirmishEventType
     {
         HeroSwing,
+        HeroShot,
         FoeHit,
         FoeKilled,
         FoeArrived,
@@ -64,6 +65,16 @@ namespace Valkyrie.Core.Skirmish
         public int FoeId;
         public int Amount;
         public WorldPoint Position;
+    }
+
+    /// <summary>Летящая стрела.</summary>
+    public class SkirmishArrow
+    {
+        public WorldPoint Position;
+        public float Heading;
+        public float Left;          // сколько метров ещё пролетит
+        public float Damage;
+        public bool Heavy;          // третий выстрел подряд
     }
 
     public class SkirmishFoe
@@ -94,6 +105,7 @@ namespace Valkyrie.Core.Skirmish
     public class SkirmishResult
     {
         public string EncounterId;
+        public string ChampionId;                  // кто выходил; пусто — предводительница
         public SkirmishOutcome Outcome;
         public int Slain;                          // сколько сразил герой
         public int VanguardSize;

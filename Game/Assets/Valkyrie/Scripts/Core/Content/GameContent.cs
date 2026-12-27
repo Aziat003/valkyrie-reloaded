@@ -22,6 +22,10 @@ namespace Valkyrie.Core.Content
         public readonly List<ChampionDef> Champions = new List<ChampionDef>();
         public readonly Dictionary<string, ChampionRankDef> Ranks = new Dictionary<string, ChampionRankDef>();
 
+        public readonly List<GearDef> Gear = new List<GearDef>();
+        public readonly List<PerkBranchDef> PerkBranches = new List<PerkBranchDef>();
+        public readonly List<PerkDef> Perks = new List<PerkDef>();
+
         public CampaignSettings Settings = new CampaignSettings();
 
         public UnitDef Unit(string id)
@@ -65,6 +69,18 @@ namespace Valkyrie.Core.Content
             return def;
         }
 
+        public GearDef GearItem(string id)
+        {
+            foreach (GearDef g in Gear) if (g.Id == id) return g;
+            throw new KeyNotFoundException("Нет вещи с id '" + id + "'");
+        }
+
+        public PerkDef Perk(string id)
+        {
+            foreach (PerkDef p in Perks) if (p.Id == id) return p;
+            throw new KeyNotFoundException("Нет умения с id '" + id + "'");
+        }
+
         public StoryEventDef Event(string id)
         {
             foreach (StoryEventDef e in Events) if (e.Id == id) return e;
@@ -77,6 +93,9 @@ namespace Valkyrie.Core.Content
         public void Add(MapNodeDef def) { Nodes[def.Id] = def; NodeList.Add(def); }
         public void Add(ChampionDef def) { Champions.Add(def); }
         public void Add(ChampionRankDef def) { Ranks[def.Id] = def; }
+        public void Add(GearDef def) { Gear.Add(def); }
+        public void Add(PerkBranchDef def) { PerkBranches.Add(def); }
+        public void Add(PerkDef def) { Perks.Add(def); }
         public void Add(StoryEventDef def) { Events.Add(def); }
         public void Connect(string a, string b, int days) { Edges.Add(new MapEdgeDef(a, b, days)); }
 

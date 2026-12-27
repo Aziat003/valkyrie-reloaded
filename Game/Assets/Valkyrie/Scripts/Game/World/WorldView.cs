@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
@@ -68,6 +69,22 @@ namespace Valkyrie.Game.World
         private readonly Dictionary<int, Transform> _herbs = new Dictionary<int, Transform>();
         private float _shownFog = -1f;
 
+        private readonly List<Companion> _party = new List<Companion>();
+        private string _partyKey;         // кто в отряде и как выглядит: сменилось — фигуры строим заново
+        private string _leaderId = "";
+
+        /// <summary>Спутник: идёт за тем, кем управляет игрок. Верхом отряд тоже едет верхом.</summary>
+        private class Companion
+        {
+            public string Id;             // пусто — предводительница
+            public string Name;
+            public HeroFigure Figure;
+            public RiderFigure Horse;
+            public WorldPoint Position;
+            public float Heading, Speed, Stuck;
+            public bool Walking;
+        }
+
         private class FoeActor
         {
             public FoePackDef Def;
@@ -113,6 +130,132 @@ namespace Valkyrie.Game.World
             Contact = null;
             _cameraReady = false;
             foreach (FoeActor f in _foes) f.Calm = Mathf.Max(f.Calm, 2f);
+            for (int i = 0; i < _party.Count; i++) _party[i].Position = World.Map.NearestStand(PartySlot(i));
+        }
+
+        // ------------------------------------------------------------------
+        // Отряд героев
+        // ------------------------------------------------------------------
+
+        private string PartyKey()
+        {
+            GameSession s = World.Game;
+            string key = s.State.ActiveChampionId + "|" + s.State.Hero.WeaponId + s.State.Hero.ArmorId;
+            foreach (ChampionState ch in s.State.Champions) key += "|" + ch.Id + ch.RankId + ch.IsFemale + ch.IsDown;
+            return key;
+        }
+
+        /// <summary>Построить фигуры героев заново. Тот, за кого играют, — _hero, остальные идут следом.</summary>
+        private void BuildParty()
+        {
+            GameSession s = World.Game;
+            _partyKey = PartyKey();
+            var old = new Dictionary<string, WorldPoint>();
+            foreach (Companion c in _party)
+            {
+                old[c.Id] = c.Position;
+                Destroy(c.Figure.gameObject);
+                Destroy(c.Horse.gameObject);
+            }
+            _party.Clear();
+            if (_hero != null) Destroy(_hero.gameObject);
+
+            ChampionState leader = s.ActiveChampion;
+            string leaderId = leader != null ? leader.Id : "";
+            WorldPoint there;
+            if (leaderId != _leaderId && old.TryGetValue(leaderId, out there))
+            {
+                // Меняемся местами: камера переходит к выбранному герою, прежний остаётся где стоял
+                old[_leaderId] = _heroPos;
+                _motor.Place(World.Map.NearestStand(there));
+                _heroPos = _motor.Position;
+                World.HeroPosition = _heroPos;
+                if (_motor.Mounted) { _horsePos = _heroPos; World.HorsePosition = _heroPos; }
+                foreach (FoeActor f in _foes) f.Calm = Mathf.Max(f.Calm, 1.5f);
+            }
+            _leaderId = leaderId;
+
+            HeroLook look = HeroLook.For(s, leader);
+            _hero = HeroFigure.Create(_actors, _mats, look);
+            HeroOutfit.LightArmor(_hero, _mats, look);
+            if (leader != null) AddCompanion(null, old);
+            foreach (ChampionState ch in s.State.Champions) if (ch != leader && !ch.IsDown) AddCompanion(ch, old);
+        }
+
+        private void AddCompanion(ChampionState ch, Dictionary<string, WorldPoint> old)
+        {
+            HeroLook look = HeroLook.For(World.Game, ch);
+            var c = new Companion { Id = ch != null ? ch.Id : "", Name = look.Name, Figure = HeroFigure.Create(_actors, _mats, look), Horse = WorldModels.Horse(_actors, _mats), Heading = _motor.Heading };
+            HeroOutfit.LightArmor(c.Figure, _mats, look);
+            WorldPoint p;
+            c.Position = old.TryGetValue(c.Id, out p) ? p : World.Map.NearestStand(PartySlot(_party.Count));
+            _party.Add(c);
+        }
+
+        /// <summary>Место спутника за спиной ведущего, полукругом.</summary>
+        private WorldPoint PartySlot(int index)
+        {
+            float a = (_motor.Heading + 180f + (index % 2 == 0 ? 38f : -38f) * (1 + index / 2) - (index % 2 == 0 ? 0f : 4f)) * Mathf.Deg2Rad;
+            float d = _motor.Mounted ? 5.5f : 2.8f;
+            return new WorldPoint(_heroPos.X + Mathf.Sin(a) * d, _heroPos.Z + Mathf.Cos(a) * d);
+        }
+
+        private void MoveParty(float dt)
+        {
+            for (int i = 0; i < _party.Count; i++)
+            {
+                Companion c = _party[i];
+                WorldPoint goal = PartySlot(i);
+                float d = c.Position.DistanceTo(goal);
+                // Мелкие повороты ведущего спутников не гоняют
+                c.Walking = d > (c.Walking ? 0.6f : 2.2f);
+                c.Speed = 0f;
+                if (!c.Walking) { c.Stuck = 0f; continue; }
+                float speed = Mathf.Min(d * 2.5f, _motor.Mounted ? HeroMotor.GallopSpeed + 1f : HeroMotor.SprintSpeed + 0.6f);
+                float step = Mathf.Min(speed * dt, d);
+                WorldPoint next = World.Map.Move(c.Position, (goal.X - c.Position.X) / d * step, (goal.Z - c.Position.Z) / d * step);
+                float moved = next.DistanceTo(c.Position);
+                c.Speed = moved / Mathf.Max(dt, 0.0001f);
+                c.Stuck = moved < step * 0.3f ? c.Stuck + dt : 0f;
+                c.Heading = Mathf.LerpAngle(c.Heading, Mathf.Atan2(goal.X - c.Position.X, goal.Z - c.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-9f * dt));
+                c.Position = next;
+                // Отстал или упёрся в дерево: догоняет сразу
+                if (d > 45f || c.Stuck > 1.5f) { c.Position = World.Map.NearestStand(goal); c.Stuck = 0f; }
+            }
+        }
+
+        private void PlaceParty(float dt)
+        {
+            foreach (Companion c in _party)
+            {
+                bool rides = _motor.Mounted;
+                if (c.Horse.gameObject.activeSelf != rides) c.Horse.gameObject.SetActive(rides);
+                Transform t = c.Figure.transform;
+                Transform home = rides ? c.Horse.Saddle : _actors;
+                if (t.parent != home) t.SetParent(home, false);
+                var at = new Vector3(c.Position.X, World.Map.StandHeight(c.Position.X, c.Position.Z), c.Position.Z);
+                Quaternion turn = Quaternion.Euler(0f, c.Heading, 0f);
+                if (rides)
+                {
+                    c.Horse.transform.localPosition = at;
+                    c.Horse.transform.localRotation = turn;
+                    c.Horse.Animate(c.Speed, dt);
+                    at = Vector3.zero;
+                    turn = Quaternion.identity;
+                }
+                t.localPosition = at;
+                t.localRotation = turn;
+                c.Figure.Seated = rides;
+                c.Figure.Animate(c.Speed, false, dt);
+            }
+        }
+
+        /// <summary>Спутники и точки над их головами — для подписей.</summary>
+        public IEnumerable<KeyValuePair<Vector3, string>> Companions()
+        {
+            foreach (Companion c in _party)
+                yield return new KeyValuePair<Vector3, string>(
+                    new Vector3(c.Position.X, World.Map.StandHeight(c.Position.X, c.Position.Z) + (_motor.Mounted ? 3.3f : 2.3f), c.Position.Z), c.Name);
         }
 
         private void BuildScene()
@@ -387,8 +530,11 @@ namespace Valkyrie.Game.World
             _actors.SetParent(transform, false);
             WorldMap map = World.Map;
 
-            _hero = HeroFigure.Create(_actors, _mats);
-            HeroOutfit.LightArmor(_hero, _mats);
+            _party.Clear(); // фигуры удалены вместе с прежними _actors
+            _hero = null;
+            _leaderId = World.Game.ActiveChampion != null ? World.Game.ActiveChampion.Id : "";
+            _heroPos = World.HeroPosition;
+            BuildParty();
             _horse = WorldModels.Horse(_actors, _mats);
             HerbInReach = -1;
             _herbs.Clear();
@@ -503,6 +649,7 @@ namespace Valkyrie.Game.World
             if (_actors.gameObject.activeSelf == SceneryOnly) _actors.gameObject.SetActive(!SceneryOnly);
             if (SceneryOnly) return;
 
+            if (_partyKey != PartyKey()) BuildParty();
             LockCursor(MouseLook && !Paused && !CursorFree);
             if (Paused)
             {
@@ -513,6 +660,7 @@ namespace Valkyrie.Game.World
                 if (MouseLook && !CursorFree) _view.ReadMouse();
                 MoveHero(dt);
                 MoveHorse(dt);
+                MoveParty(dt);
                 foreach (FoeActor f in _foes) MoveFoe(f, dt);
                 FindHerb();
             }
@@ -722,6 +870,7 @@ namespace Valkyrie.Game.World
                 h.localRotation = Quaternion.Euler(0f, _motor.Heading, 0f);
             }
             _hero.Animate(_motor.Speed, !_motor.Grounded, dt);
+            PlaceParty(dt);
 
             // Конь наклоняется вместе с землёй
             Transform horse = _horse.transform;

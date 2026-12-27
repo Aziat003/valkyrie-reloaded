@@ -31,6 +31,11 @@ namespace Valkyrie.Core.Skirmish
         public float WaveRadius = 6f;
         public float WaveCooldown = 4f;
 
+        // Герой отряда, если в бой идёт он
+        public float ChampionHealthScale = 1.25f;
+        public float ChampionDamageScale = 1.4f;
+        public int ChampionMana = 12;          // только у тех, кто лечит или зовёт грозу
+
         // Враги: одно существо из отряда в личном бою
         public float EnemyHealthScale = 6f;
         public float EnemyDamageScale = 4.2f;
