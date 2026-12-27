@@ -23,8 +23,28 @@ namespace Valkyrie.Core.Campaign
                 if (h.WeaponId == old) h.WeaponId = now;
                 else if (had && Content.Weapon(now).Tier > 0) State.Crafting.Store.Add(now);
             }
+            foreach (GearLevel g in h.WeaponLevels) KeepUpgrade(g);
+            h.WeaponLevels.Clear();
             if (!h.Gear.Contains(h.ArmorId ?? "")) h.ArmorId = HeroContent.TravelArmor;
             if (!string.IsNullOrEmpty(h.CharmId) && !h.Gear.Contains(h.CharmId)) h.CharmId = "";
+        }
+
+        /// <summary>Улучшенное по ступеням оружие становится таким же из мастерской, чтобы труд не пропал.</summary>
+        private void KeepUpgrade(GearLevel g)
+        {
+            if (g.Level <= 0) return;
+            for (int i = 0; i < HeroContent.OldWeapons.GetLength(0); i++)
+            {
+                if (HeroContent.OldWeapons[i, 0] != g.GearId) continue;
+                WeaponDef now = Content.Weapon(HeroContent.OldWeapons[i, 1]), better = null;
+                int tier = Math.Max(now.Tier, g.Level >= 3 ? 2 : 1);
+                foreach (WeaponDef w in Content.Weapons.Values) if (w.Kind == now.Kind && w.Tier == tier) better = w;
+                if (better == null || better == now) return;
+                Crafting.Store.Remove(now.Id);
+                if (State.Hero.WeaponId == now.Id) State.Hero.WeaponId = better.Id;
+                else Crafting.Store.Add(better.Id);
+                return;
+            }
         }
 
         // ------------------------------------------------------------------
@@ -169,7 +189,7 @@ namespace Valkyrie.Core.Campaign
             reason = null;
             if (State.Hero.Gear.Contains(g.Id)) reason = "Уже есть";
             else if (State.BattlesWon < g.MinBattlesWon) reason = "Нужно побед: " + g.MinBattlesWon + ", сейчас " + State.BattlesWon;
-            else if (!InSettlement) reason = "Продают в стойбище";
+            else if (!AtCamp) reason = "Продают в стойбище";
             else if (State.Gold < g.Price) reason = "Не хватает золота";
             return reason == null;
         }

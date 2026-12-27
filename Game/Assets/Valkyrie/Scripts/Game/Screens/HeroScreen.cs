@@ -8,19 +8,22 @@ using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
 {
-    public enum HeroTab { Growth, Gear, Bestiary, Journal }
+    public enum HeroTab { Growth, Gear, Bestiary, Journal, Bag }
 
-    /// <summary>Предводительница: развитие, снаряжение, бестиарий и журнал. Вкладки открываются клавишами K, I, B, J.</summary>
-    public class HeroScreen
+    /// <summary>Предводительница: развитие, снаряжение, бестиарий, журнал и рюкзак. Вкладки открываются клавишами K, I, B, J, R.</summary>
+    public partial class HeroScreen
     {
-        private static readonly string[] TabNames = { "Развитие  [K]", "Снаряжение  [I]", "Бестиарий  [B]", "Журнал  [J]" };
-        private static readonly KeyCode[] TabKeys = { KeyCode.K, KeyCode.I, KeyCode.B, KeyCode.J };
+        private static readonly string[] TabNames = { "Развитие  [K]", "Снаряжение  [I]", "Бестиарий  [B]", "Журнал  [J]", "Рюкзак  [R]" };
+        private static readonly KeyCode[] TabKeys = { KeyCode.K, KeyCode.I, KeyCode.B, KeyCode.J, KeyCode.R };
 
         private HeroTab _tab;
         private string _foe;
         private Vector2 _journalScroll, _foeScroll;
 
         public void Open(HeroTab tab) { _tab = tab; }
+
+        /// <summary>Рюкзак сам показывает сообщения: внизу экрана у него карточки.</summary>
+        public bool ShowsToasts { get { return _tab == HeroTab.Bag; } }
 
         /// <summary>Нажата ли сейчас клавиша одной из вкладок. Нажатие забирает себе.</summary>
         public static bool TabPressed(out HeroTab tab)
@@ -64,6 +67,7 @@ namespace Valkyrie.Game.Screens
             {
                 case HeroTab.Growth: DrawGrowth(root, area); break;
                 case HeroTab.Gear: DrawGear(root, area); break;
+                case HeroTab.Bag: DrawBag(root, area); break;
                 case HeroTab.Bestiary: DrawBestiary(root, area); break;
                 default: DrawJournal(root, area); break;
             }

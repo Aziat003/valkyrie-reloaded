@@ -311,8 +311,12 @@ namespace Valkyrie.Game
             if (_toasts.Count > 6) _toasts.RemoveAt(0);
         }
 
+        /// <summary>Последнее сообщение, пока оно не погасло.</summary>
+        public string LastToast { get { return _toasts.Count > 0 ? _toasts[_toasts.Count - 1] : null; } }
+
         private void DrawToasts()
         {
+            if (Screen == ScreenId.Hero && _hero.ShowsToasts) return;
             // В открытом мире низ экрана занят подсказками, поэтому сообщения идут сверху
             bool top = Screen == ScreenId.World;
             // На этих экранах низ занят карточками во всю ширину, сообщения прижаты к правому краю
@@ -395,7 +399,7 @@ namespace Valkyrie.Game
         /// <summary>Развитие, снаряжение, бестиарий, журнал. Закрывается туда, откуда открыли.</summary>
         public void OpenHero(HeroTab tab)
         {
-            if (Screen != ScreenId.Hero) _heroBack = Screen;
+            if (Screen != ScreenId.Hero) { _heroBack = Screen; _toasts.Clear(); } // сообщения из мира не должны закрывать вкладки
             _hero.Open(tab);
             Screen = ScreenId.Hero;
         }
@@ -513,6 +517,7 @@ namespace Valkyrie.Game
                 return;
             }
             Save();
+            _toasts.Clear();
             WorldPoint center = SkirmishStage.Find(_worldMap, SkirmishStage.Anchor(_worldMap.Def, encounterId));
             // Враги идут с той стороны, где озеро и туман
             CurrentSkirmish = Session.CreateSkirmish(encounterId, center, Mathf.PI, (p, dx, dz) => _worldMap.Move(p, dx, dz));

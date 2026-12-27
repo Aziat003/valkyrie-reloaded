@@ -20,6 +20,7 @@ namespace Valkyrie.Core.Skirmish
         Dodge,
         Wave,
         Stagger,
+        Drink,    // пьёт отвар: пропущенный удар прервёт
         Down
     }
 
@@ -42,11 +43,14 @@ namespace Valkyrie.Core.Skirmish
         public bool Attack;         // нажато в этом кадре
         public bool Dodge;
         public bool Wave;
+        public bool Drink;
     }
 
     public enum SkirmishEventType
     {
         HeroSwing,
+        NoArrows,
+        Drank,
         FoeHit,
         FoeKilled,
         FoeArrived,

@@ -71,7 +71,8 @@ namespace Valkyrie.Game.Skirmishes
         private float _sinceEnd;
         private bool _trailPending;
         private int _textSpread;
-        private bool _attack, _dodge, _wave;
+        private bool _attack, _dodge, _wave, _drink;
+        private Transform _flask;
         private int _wantWeapon = -1;
 
         /// <summary>Что можно взять в руки цифрами 1–9. Пусто, если дерётся герой отряда.</summary>
@@ -97,7 +98,7 @@ namespace Valkyrie.Game.Skirmishes
             _camera = cam;
             _eventsRead = 0;
             _sinceEnd = _freeze = _shake = HurtFlash = 0f;
-            _attack = _dodge = _wave = false;
+            _attack = _dodge = _wave = _drink = false;
             Started = false;
             Paused = true;
 
@@ -106,6 +107,8 @@ namespace Valkyrie.Game.Skirmishes
             _hero = HeroFigure.Create(_root, _mats, look);
             HeroOutfit.LightArmor(_hero, _mats, look);
             _hero.DrawWeapon(true);
+            _flask = SkirmishModels.Flask(_root, _mats);
+            _flask.gameObject.SetActive(false);
             _shield = SkirmishModels.Arc("Блок", _root, _mats, 0.95f, 1.12f, 130f, SkirmishModels.Gold, 1.2f);
             const int stakes = 28;
             for (int i = 0; i < stakes; i++)
@@ -178,6 +181,7 @@ namespace Valkyrie.Game.Skirmishes
                     _attack |= Input.GetMouseButtonDown(0);
                     _dodge |= Input.GetKeyDown(KeyCode.Space);
                     _wave |= Input.GetKeyDown(KeyCode.Q);
+                    _drink |= Input.GetKeyDown(KeyCode.E);
                     for (int i = 0; i < Weapons.Count && i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) _wantWeapon = i;
                     TakeWanted();
                     if (_freeze > 0f) _freeze -= dt;
@@ -230,9 +234,9 @@ namespace Valkyrie.Game.Skirmishes
                 MoveX = move.x, MoveZ = move.z, AimX = aim.x, AimZ = aim.z,
                 Run = keys.Sprint,
                 Block = Input.GetMouseButton(1),
-                Attack = _attack, Dodge = _dodge, Wave = _wave
+                Attack = _attack, Dodge = _dodge, Wave = _wave, Drink = _drink
             };
-            _attack = _dodge = _wave = false;
+            _attack = _dodge = _wave = _drink = false;
             return input;
         }
 
@@ -268,6 +272,12 @@ namespace Valkyrie.Game.Skirmishes
                         AddText("−" + e.Amount, at + Vector3.up * 2.1f, SkirmishModels.Danger, true);
                         HurtFlash = 1f;
                         _shake = 0.3f;
+                        break;
+                    case SkirmishEventType.NoArrows:
+                        AddText("Стрел нет", at + Vector3.up * 2.2f, SkirmishModels.Gold, false);
+                        break;
+                    case SkirmishEventType.Drank:
+                        AddText("+" + e.Amount, at + Vector3.up * 2.2f, new Color(0.55f, 0.90f, 0.55f), true);
                         break;
                     case SkirmishEventType.Blocked:
                         AddText("Блок −" + e.Amount, at + Vector3.up * 2.1f, new Color(0.85f, 0.85f, 0.85f), false);
@@ -407,12 +417,13 @@ namespace Valkyrie.Game.Skirmishes
             t.localPosition = Ground(k.HeroPosition);
             t.localRotation = Quaternion.Euler(0f, k.HeroHeading, 0f);
             _hero.Crouch = k.Action == HeroAction.Dodge ? 0.65f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.DodgeTime) * Mathf.PI) : 0f;
-            _hero.Animate(k.Action == HeroAction.Free || k.Style.IsRanged && k.Action == HeroAction.Attack ? k.HeroSpeed : 0f, false, dt);
+            _hero.Animate(k.Action == HeroAction.Free || k.Shooting && k.Action == HeroAction.Attack ? k.HeroSpeed : 0f, false, dt);
             // Копьё держим остриём вперёд, что бы ни делали руки; меч и посох почти стоймя
             WeaponKind kind = k.Style.Kind;
             float rest = kind == WeaponKind.Staff ? -78f : kind == WeaponKind.Sword || kind == WeaponKind.Axe ? -42f : -14f;
             float spearPitch = rest, spearYaw = 0f, roll = 0f;
             _hero.Hand[0].localRotation = _hero.Hand[1].localRotation = Quaternion.identity;
+            _flask.gameObject.SetActive(k.Action == HeroAction.Drink);
             _shield.gameObject.SetActive(k.Blocking);
             _shield.localPosition = t.localPosition;
             _shield.localRotation = t.localRotation;
@@ -423,7 +434,7 @@ namespace Valkyrie.Game.Skirmishes
                 {
                     bool finisher = k.ComboStep == 2;
                     float u = Mathf.Clamp01(k.ActionTime / k.SwingTime);
-                    if (kind == WeaponKind.Bow) { DrawBow(k, u); break; }
+                    if (kind == WeaponKind.Bow && k.Shooting) { DrawBow(k, u); break; }
                     // Замах — первая четверть, удар — до половины, дальше возврат
                     float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
                     float side = k.ComboStep == 1 ? -1f : 1f;
@@ -480,6 +491,17 @@ namespace Valkyrie.Game.Skirmishes
                     spearPitch = Mathf.Lerp(rest, -84f, raise);
                 }
                     break;
+                case HeroAction.Drink:
+                {
+                    // Пьёт свободной рукой: лук держат в левой, остальное в правой
+                    int free = kind == WeaponKind.Bow ? 1 : 0;
+                    float raise = Mathf.Clamp01(Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.DrinkTime) * Mathf.PI) * 1.8f);
+                    Arm(free, -62f * raise, -128f * raise, (free == 0 ? 1f : -1f) * 26f * raise);
+                    _hero.Head.localRotation = Quaternion.Euler(-16f * raise, 0f, 0f);
+                    _flask.position = _hero.Hand[free].position + t.forward * 0.05f + Vector3.up * 0.04f;
+                    _flask.rotation = t.rotation * Quaternion.Euler(-60f * raise, 0f, 0f);
+                    break;
+                }
                 case HeroAction.Stagger:
                     t.localRotation *= Quaternion.Euler(-14f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / 0.32f) * Mathf.PI), 0f, 0f);
                     break;

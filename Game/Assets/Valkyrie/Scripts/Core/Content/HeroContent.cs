@@ -19,6 +19,7 @@ namespace Valkyrie.Core.Content
 
         public static void AddTo(GameContent c)
         {
+            ItemContent.AddTo(c);
             // Доспехи и обереги
             c.Add(new GearDef { Id = TravelArmor, Slot = GearSlot.Armor, Name = "Походный доспех", Description = "Кожа и один стальной наплечник. Не мешает двигаться." });
             c.Add(new GearDef { Id = PlateArmor, Slot = GearSlot.Armor, Name = "Пластинчатый доспех", Description = "Крепче, но в нём быстрее устаёшь.", Price = 130, MinBattlesWon = 2, Health = 40, Stamina = -0.1f });

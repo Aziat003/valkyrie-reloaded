@@ -102,6 +102,12 @@ namespace Valkyrie.Core.Content
         public const string WeaponBow1 = "Лиственничный лук";
         public const string WeaponBow2 = "Лук дальнего берега";
 
+        // --- Зелья и припасы ---
+        public const string ItemArrows = "Стрелы";
+        public const string PotionMana = "Настой небесницы";
+        public const string PotionSalve = "Мазь из рудокорня";
+        public const string PotionHealth = "Медовый отвар";
+
         // --- Заклинания героя ---
         public const string SpellSkyWrath = "Гнев неба";
         public const string SpellAncestors = "Благословение предков";

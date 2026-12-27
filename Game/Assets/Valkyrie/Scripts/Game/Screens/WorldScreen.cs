@@ -321,7 +321,7 @@ namespace Valkyrie.Game.Screens
         {
             float width = Mathf.Max(Ui.Small.CalcSize(new GUIContent(line1)).x, line2 == null ? 0f : Ui.Small.CalcSize(new GUIContent(line2)).x) + 18f;
             // Под панелями целей и мини-карты подписи не рисуем
-            if (g.y < 390f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
+            if (g.y < 432f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
             var r = new Rect(g.x - width / 2, g.y - (line2 == null ? 24 : 46), width, line2 == null ? 26 : 48);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.68f));
             var style = new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -348,7 +348,8 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(r.x + half + 6, y, half, 36), "Снаряжение  [I]")) tab = HeroTab.Gear;
             if (Ui.Btn(new Rect(r.x, y + 42, half, 36), "Бестиарий  [B]")) tab = HeroTab.Bestiary;
             if (Ui.Btn(new Rect(r.x + half + 6, y + 42, half, 36), "Журнал  [J]")) tab = HeroTab.Journal;
-            if (Ui.Btn(new Rect(r.x, y + 84, r.width, 36), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good) + "  [Tab]")) root.NextHero();
+            if (Ui.Btn(new Rect(r.x, y + 84, r.width, 36), "Рюкзак и припасы  [R]")) tab = HeroTab.Bag;
+            if (Ui.Btn(new Rect(r.x, y + 126, r.width, 36), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good) + "  [Tab]")) root.NextHero();
             return champions;
         }
 

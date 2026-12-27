@@ -64,6 +64,7 @@ namespace Valkyrie.Core.Campaign
             Content = content;
             State = state;
             PrepareHero();
+            PrepareBag();
         }
 
         public CampaignSettings Settings { get { return Content.Settings; } }

@@ -95,6 +95,15 @@ namespace Valkyrie.Game.Skirmishes
             return root;
         }
 
+        /// <summary>Фляжка с отваром.</summary>
+        public static Transform Flask(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            b.Ball(Vector3.zero, new Vector3(0.06f, 0.07f, 0.045f), new Color(0.80f, 0.52f, 0.20f), 7, 4);
+            b.Cone(new Vector3(0, 0.06f, 0), 0.022f, 0.018f, 0.06f, 6, new Color(0.40f, 0.28f, 0.18f));
+            return b.ToObject("Фляжка", parent, mats.Lit).transform;
+        }
+
         /// <summary>Вешка с лентой: по кругу из них видно край поля.</summary>
         public static Transform Stake(Transform parent, WorldMaterials mats)
         {

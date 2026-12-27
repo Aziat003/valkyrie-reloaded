@@ -102,6 +102,10 @@ namespace Valkyrie.Core.Campaign
                 sk.WaveDiscount = (int)PerkSum(p => p.WaveDiscount);
             }
             sk.HeroHealth = sk.HeroMaxHealth;
+            // Стрелы и отвары общие на весь отряд: кто вышел, тот и берёт
+            sk.ArrowsLeft = ItemCount(ItemContent.Arrow);
+            sk.Potions = ItemCount(ItemContent.HealthPotion);
+            sk.PotionHealPercent = Content.Item(ItemContent.HealthPotion).HealPercent;
             RecordEncounter(encounterId);
             return sk;
         }
@@ -181,6 +185,11 @@ namespace Valkyrie.Core.Campaign
                     r.Messages.Add(name + (female ? " отошла" : " отошёл") + " к своим, не закончив дела: мораль " + s.MoraleWithdrawn + ".");
                     break;
             }
+            int found = sk.Outcome == SkirmishOutcome.Cleared ? sk.ArrowsShot * s.ArrowsFoundPercent / 100 : 0;
+            TakeItem(ItemContent.Arrow, Math.Min(ItemCount(ItemContent.Arrow), sk.ArrowsShot));
+            AddItem(ItemContent.Arrow, found);
+            TakeItem(ItemContent.HealthPotion, Math.Min(ItemCount(ItemContent.HealthPotion), sk.PotionsDrunk));
+            if (sk.ArrowsShot > 0) r.Messages.Add("Выпущено стрел: " + sk.ArrowsShot + (found > 0 ? ", найдено " + found : "") + ". Осталось " + ItemCount(ItemContent.Arrow) + ".");
             List<EnemyStackDef> stacks = Content.Encounter(sk.EncounterId).Enemies;
             for (int i = 0; i < r.LossesByStack.Length; i++) if (r.LossesByStack[i] > 0) RecordFoe(stacks[i].UnitId, r.LossesByStack[i]);
             Log(name + " в личном бою: сражено " + r.Slain + " из " + r.VanguardSize + "." + (sk.Outcome == SkirmishOutcome.Fallen ? (female ? " Ранена." : " Ранен.") : ""));

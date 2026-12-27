@@ -1,5 +1,6 @@
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Game.UI;
@@ -60,7 +61,7 @@ namespace Valkyrie.Game.Screens
                 if (sq.IsAway) line2 = Ui.Colored(AwayText(s, sq), Ui.Accent);
                 GUI.Label(new Rect(row.x + 8, row.y + 4, row.width - 16, 26), name, Ui.Label);
                 GUI.Label(new Rect(row.x + 8, row.y + 32, row.width - 16, 26),
-                    line2 + "   " + (sq.IsAway ? "" : Ui.Colored("атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted)), Ui.Small);
+                    line2 + "   " + (sq.IsAway ? "" : Ui.Colored("атк " + def.Attack + Plus(sq.HasTips, ItemContent.SquadAttackBonus) + " / защ " + def.Defense + Plus(sq.HasShields, ItemContent.SquadDefenseBonus) + " / зд " + def.Health, Ui.Muted)), Ui.Small);
                 if (extraButtons != null) extraButtons(sq, row);
                 y += 70;
             }
@@ -79,12 +80,14 @@ namespace Valkyrie.Game.Screens
             return "В походе: " + (e != null ? e.Name : "") + ", ещё " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн.";
         }
 
+        private static string Plus(bool has, int bonus) { return has ? Ui.Colored("+" + bonus, Ui.Good) : ""; }
+
         /// <summary>Короткие кнопки экранов предводительницы.</summary>
         private static void HeroButtons(GameRoot root, Rect r)
         {
-            string[] names = { root.Session.AnyPerkAvailable ? Ui.Colored("Умение!", Ui.Accent) : "Умения", "Вещи", "Враги", "Журнал" };
+            string[] names = { root.Session.AnyPerkAvailable ? Ui.Colored("Умение!", Ui.Accent) : "Умения", "Вещи", "Враги", "Журнал", "Рюкзак" };
             var style = new GUIStyle(Ui.Button) { fontSize = 15, padding = new RectOffset(2, 2, 2, 2) };
-            float w = (r.width - 12) / 4f;
+            float w = (r.width - 16) / 5f;
             for (int i = 0; i < names.Length; i++)
                 if (Ui.Btn(new Rect(r.x + i * (w + 4), r.y, w, r.height), names[i], true, style)) root.OpenHero((HeroTab)i);
         }

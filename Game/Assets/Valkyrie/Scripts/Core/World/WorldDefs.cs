@@ -74,9 +74,9 @@ namespace Valkyrie.Core.World
     /// <summary>Травы, которые герой собирает пешком.</summary>
     public enum HerbKind
     {
-        Skyleaf,  // мана
-        Redroot,  // лечит раненого
-        Honeycup  // провизия
+        Skyleaf,  // настой маны
+        Redroot,  // мазь для раненых, отвар
+        Honeycup  // провизия, отвар
     }
 
     public struct HerbSpot

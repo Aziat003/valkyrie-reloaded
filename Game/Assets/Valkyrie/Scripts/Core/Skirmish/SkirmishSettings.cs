@@ -40,6 +40,9 @@ namespace Valkyrie.Core.Skirmish
         public float EnemyHealthScale = 6f;
         public float EnemyDamageScale = 4.2f;
 
+        // Стрелы
+        public int ArrowsFoundPercent = 50;    // часть выпущенных находят, если поле осталось за героем
+
         // Итоги
         public int MoraleCleared = 5;
         public int MoraleWithdrawn = -3;

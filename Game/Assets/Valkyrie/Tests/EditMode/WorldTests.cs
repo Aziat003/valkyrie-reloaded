@@ -276,7 +276,7 @@ namespace Valkyrie.Tests
         }
 
         [Test]
-        public void Herbs_AreReachable_HelpOnce_AndRegrow()
+        public void Herbs_AreReachable_GoToTheBag_AndRegrow()
         {
             Assert.Greater(_map.Herbs.Count, 20);
             foreach (HerbKind kind in new[] { HerbKind.Skyleaf, HerbKind.Redroot, HerbKind.Honeycup })
@@ -285,21 +285,31 @@ namespace Valkyrie.Tests
 
             string message;
             int sky = _map.Herbs.FindIndex(h => h.Kind == HerbKind.Skyleaf);
-            Assert.IsFalse(_world.Gather(sky, out message), "мана полна, трава не нужна");
-            _game.State.Hero.Mana = 0;
-            Assert.IsTrue(_world.Gather(sky, out message));
-            Assert.AreEqual(4, _game.State.Hero.Mana);
+            int mana = _game.State.Hero.Mana;
+            Assert.IsTrue(_world.Gather(sky, out message), "рвать можно и при полной мане");
+            Assert.AreEqual(1, _game.ItemCount(ItemContent.Skyleaf));
+            Assert.AreEqual(mana, _game.State.Hero.Mana, "сама трава маны не даёт");
             Assert.IsFalse(_world.Gather(sky, out message));
+            Assert.AreEqual(1, _game.ItemCount(ItemContent.Skyleaf));
             _game.State.Day += WorldSession.HerbRegrowDays;
             Assert.IsTrue(_world.IsGrown(sky));
+            Assert.IsTrue(_world.Gather(sky, out message));
+            Assert.AreEqual(2, _game.ItemCount(ItemContent.Skyleaf));
 
-            int root = _map.Herbs.FindIndex(h => h.Kind == HerbKind.Redroot);
-            Assert.IsFalse(_world.Gather(root, out message));
-            _game.State.Army[0].Wounded = 2;
-            int count = _game.State.Army[0].Count;
-            Assert.IsTrue(_world.Gather(root, out message));
-            Assert.AreEqual(1, _game.State.Army[0].Wounded);
-            Assert.AreEqual(count + 1, _game.State.Army[0].Count);
+            Assert.IsTrue(_world.Gather(_map.Herbs.FindIndex(h => h.Kind == HerbKind.Redroot), out message));
+            Assert.IsTrue(_world.Gather(_map.Herbs.FindIndex(h => h.Kind == HerbKind.Honeycup), out message));
+            Assert.AreEqual(1, _game.ItemCount(ItemContent.Redroot));
+            Assert.AreEqual(1, _game.ItemCount(ItemContent.Honeycup));
+        }
+
+        [Test]
+        public void CampWorks_OnlyNearTheYurts()
+        {
+            WorldPoint camp = _map.Def.Place(UntalWorld.PlaceCamp).Position;
+            _world.HeroPosition = camp;
+            Assert.IsTrue(_game.AtCamp);
+            _world.HeroPosition = new WorldPoint(camp.X + 60f, camp.Z);
+            Assert.IsFalse(_game.AtCamp);
         }
     }
 }

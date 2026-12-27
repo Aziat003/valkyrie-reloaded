@@ -29,6 +29,9 @@ namespace Valkyrie.Core.Content
         public readonly List<PerkBranchDef> PerkBranches = new List<PerkBranchDef>();
         public readonly List<PerkDef> Perks = new List<PerkDef>();
 
+        public readonly List<ItemDef> Items = new List<ItemDef>();
+        public readonly List<RecipeDef> Recipes = new List<RecipeDef>();
+
         public CampaignSettings Settings = new CampaignSettings();
 
         public UnitDef Unit(string id)
@@ -91,6 +94,18 @@ namespace Valkyrie.Core.Content
             throw new KeyNotFoundException("Нет умения с id '" + id + "'");
         }
 
+        public ItemDef Item(string id)
+        {
+            foreach (ItemDef i in Items) if (i.Id == id) return i;
+            throw new KeyNotFoundException("Нет предмета с id '" + id + "'");
+        }
+
+        public RecipeDef Recipe(string id)
+        {
+            foreach (RecipeDef r in Recipes) if (r.Id == id) return r;
+            throw new KeyNotFoundException("Нет рецепта с id '" + id + "'");
+        }
+
         public StoryEventDef Event(string id)
         {
             foreach (StoryEventDef e in Events) if (e.Id == id) return e;
@@ -106,6 +121,8 @@ namespace Valkyrie.Core.Content
         public void Add(GearDef def) { Gear.Add(def); }
         public void Add(PerkBranchDef def) { PerkBranches.Add(def); }
         public void Add(PerkDef def) { Perks.Add(def); }
+        public void Add(ItemDef def) { Items.Add(def); }
+        public void Add(RecipeDef def) { Recipes.Add(def); }
         public void Add(StoryEventDef def) { Events.Add(def); }
         public void Connect(string a, string b, int days) { Edges.Add(new MapEdgeDef(a, b, days)); }
 
@@ -158,6 +175,11 @@ namespace Valkyrie.Core.Content
                 if (!Units.ContainsKey(rank.Id)) errors.Add("Звание " + rank.Id + ": нет юнита с тем же id");
                 foreach (string next in rank.Next)
                     if (!Ranks.ContainsKey(next)) errors.Add("Звание " + rank.Id + ": нет следующего звания " + next);
+            }
+            foreach (RecipeDef r in Recipes)
+            {
+                foreach (ItemAmount a in r.Cost) if (!Items.Exists(i => i.Id == a.Id)) errors.Add("Рецепт " + r.Id + ": нет предмета " + a.Id);
+                if (r.Kind == RecipeKind.Item && r.Provisions <= 0 && !Items.Exists(i => i.Id == r.ItemId)) errors.Add("Рецепт " + r.Id + ": нет предмета " + r.ItemId);
             }
             return errors;
         }

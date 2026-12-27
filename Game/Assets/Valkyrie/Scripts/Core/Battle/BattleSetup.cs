@@ -56,6 +56,8 @@ namespace Valkyrie.Core.Battle
                     hp += hp * s.VeteranHealthBonusPercent / 100;
                 }
                 if (sq.Trained) atk += s.MentorTrainedAttackBonus;
+                if (sq.HasTips) atk += ItemContent.SquadAttackBonus;
+                if (sq.HasShields) dfn += ItemContent.SquadDefenseBonus;
                 if (spiritBlessingActive) dfn += s.BlessingDefense;
 
                 int col = def.IsRanged ? 0 : 1;

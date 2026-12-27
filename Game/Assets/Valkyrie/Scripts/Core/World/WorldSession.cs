@@ -16,10 +16,14 @@ namespace Valkyrie.Core.World
         public readonly GameSession Game;
         public readonly WorldMap Map;
 
+        public const float CampRadius = 24f; // от костров до последней юрты
+
         public WorldSession(GameSession game, WorldMap map)
         {
             Game = game;
             Map = map;
+            // На карте региона берег и стойбище — одна точка, поэтому близость к юртам знает только мир
+            game.CampIsNear = () => !HeroIsHere || Def.Id != UntalWorld.Id || Def.Place(UntalWorld.PlaceCamp).Position.DistanceTo(HeroPosition) < CampRadius;
             // Сохранения, сделанные до бестиария: записываем уже побеждённых
             if (game.State.Bestiary.Count > 0) return;
             foreach (FoePackDef f in map.Def.Foes) if (IsDefeated(f)) game.RecordEncounter(f.EncounterId, true);
@@ -218,9 +222,14 @@ namespace Valkyrie.Core.World
             return kind == HerbKind.Skyleaf ? Names.HerbSkyleaf : kind == HerbKind.Redroot ? Names.HerbRedroot : Names.HerbHoneycup;
         }
 
+        public static string HerbItem(HerbKind kind)
+        {
+            return kind == HerbKind.Skyleaf ? ItemContent.Skyleaf : kind == HerbKind.Redroot ? ItemContent.Redroot : ItemContent.Honeycup;
+        }
+
         public static string HerbUse(HerbKind kind)
         {
-            return kind == HerbKind.Skyleaf ? "возвращает 4 маны" : kind == HerbKind.Redroot ? "ставит на ноги одного раненого" : "даёт 1 провизии";
+            return kind == HerbKind.Skyleaf ? "для настоя маны" : kind == HerbKind.Redroot ? "для мази и отвара" : "для еды и отвара";
         }
 
         public bool IsGrown(int index)
@@ -230,32 +239,13 @@ namespace Valkyrie.Core.World
             return true;
         }
 
-        /// <summary>Сорвать траву. false — сейчас она ни к чему, растение остаётся на месте.</summary>
+        /// <summary>Сорвать траву в рюкзак. false — на этом месте ещё не выросло.</summary>
         public bool Gather(int index, out string message)
         {
-            HerbKind kind = Map.Herbs[index].Kind;
             if (!IsGrown(index)) { message = "Здесь уже всё собрано."; return false; }
-            if (kind == HerbKind.Skyleaf)
-            {
-                HeroState h = Game.State.Hero;
-                if (h.Mana >= h.MaxMana) { message = "Мана и так полна. Пусть " + Names.HerbSkyleaf + " растёт."; return false; }
-                int gain = Math.Min(4, h.MaxMana - h.Mana);
-                h.Mana += gain;
-                message = Names.HerbSkyleaf + ": мана +" + gain;
-            }
-            else if (kind == HerbKind.Redroot)
-            {
-                Squad hurt = Game.State.Army.Find(s => s.Wounded > 0 && !s.IsAway);
-                if (hurt == null) { message = "Раненых нет. " + Names.HerbRedroot + " пригодится после боя."; return false; }
-                hurt.Wounded--;
-                hurt.Count++;
-                message = Names.HerbRedroot + ": " + Game.SquadName(hurt) + ", один раненый вернулся в строй";
-            }
-            else
-            {
-                Game.State.Provisions++;
-                message = Names.HerbHoneycup + ": провизия +1";
-            }
+            string item = HerbItem(Map.Herbs[index].Kind);
+            Game.AddItem(item, 1);
+            message = Game.Content.Item(item).Name + " +1, в рюкзаке " + Game.ItemCount(item);
             State.Herbs.RemoveAll(p => p.Index == index && SameWorld(p.World));
             State.Herbs.Add(new HerbPick { World = Def.Id, Index = index, Day = Game.State.Day });
             return true;
