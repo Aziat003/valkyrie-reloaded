@@ -60,6 +60,7 @@ namespace Valkyrie.Core.World
 
             foreach (StructureDef s in def.Structures)
                 if (s.BlockRadius > 0f) AddBlocker(s.Position.X, s.Position.Z, s.BlockRadius);
+            foreach (BlockDef b in def.Blocks) AddBlocker(b.Position.X, b.Position.Z, b.Radius);
             PlaceProps();
             PlaceHerbs();
         }
@@ -572,6 +573,7 @@ namespace Valkyrie.Core.World
                     if (roll < 0.03f + 0.62f * forest)
                     {
                         p.Kind = kindRoll < 0.66f ? PropKind.Larch : kindRoll < 0.93f ? PropKind.Birch : PropKind.DeadTree;
+                        if (Def.Gloomy && Def.Valleys.Count > 0) p.Kind = kindRoll < 0.45f ? PropKind.Larch : PropKind.CharredTree; // в тёмном ущелье деревья сохнут
                         if (Burnt(x, z) > 0.5f) p.Kind = PropKind.CharredTree;
                         p.BlockRadius = 0.35f * scale;
                     }

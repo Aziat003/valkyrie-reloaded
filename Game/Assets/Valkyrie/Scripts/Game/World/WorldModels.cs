@@ -72,7 +72,9 @@ namespace Valkyrie.Game.World
         // Природа: добавляется в общий меш участка
         // ------------------------------------------------------------------
 
-        public static void AddProp(LowPolyBuilder b, Prop p, float y)
+        private static readonly Color GloomLeaf = new Color(0.22f, 0.27f, 0.24f);
+
+        public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false)
         {
             float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
             b.Transform = Matrix4x4.TRS(new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), Vector3.one * p.Scale);
@@ -81,6 +83,7 @@ namespace Valkyrie.Game.World
                 case PropKind.Larch:
                 {
                     Color c = Vary(Color.Lerp(LarchB, LarchA, rnd), Mathf.Repeat(rnd * 7f, 1f), 0.25f);
+                    if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.65f);
                     b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 5, Bark);
                     b.Sway = 0.35f;
                     b.SwayFrom = 1f;
@@ -93,6 +96,7 @@ namespace Valkyrie.Game.World
                 case PropKind.Birch:
                 {
                     Color c = Vary(BirchLeaf, rnd, 0.35f);
+                    if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.45f);
                     b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 5, BirchBark);
                     b.Box(new Vector3(0.02f, 1.1f, 0.12f), new Vector3(0.16f, 0.07f, 0.1f), Bark);
                     b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
@@ -242,6 +246,56 @@ namespace Valkyrie.Game.World
                     b.Box(new Vector3(0, 2.12f, 0), new Vector3(0.14f, 0.14f, 4.1f), Bark);
                     b.Box(new Vector3(0, 0.95f, -1.8f), new Vector3(1.1f, 1.9f, 0.06f), Vary(canvas, 0f, 0.4f));
                     b.Box(new Vector3(0, 0.12f, 0.2f), new Vector3(1.5f, 0.16f, 2.6f), RegulRed);
+                    break;
+                }
+                case StructureKind.CagedCart:
+                {
+                    var iron = new Color(0.24f, 0.24f, 0.27f);
+                    b.Box(new Vector3(0, 0.80f, 0), new Vector3(1.7f, 0.16f, 3f), Wood);
+                    b.Box(new Vector3(0, 0.92f, 0), new Vector3(1.4f, 0.10f, 2.7f), new Color(0.72f, 0.61f, 0.34f)); // солома
+                    b.Box(new Vector3(0, 2.35f, 0), new Vector3(1.8f, 0.12f, 3.1f), Vary(Wood, 0f, 0.3f));
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        for (int i = 0; i < 8; i++) b.Box(new Vector3(side * 0.78f, 1.6f, -1.4f + i * 0.4f), new Vector3(0.06f, 1.45f, 0.06f), iron);
+                        for (int i = 0; i < 4; i++) b.Box(new Vector3(-0.6f + i * 0.4f, 1.6f, side * 1.42f), new Vector3(0.06f, 1.45f, 0.06f), iron);
+                        for (int end = -1; end <= 1; end += 2)
+                        {
+                            b.Transform = Matrix4x4.TRS(new Vector3(side * 0.94f, 0.55f, end * 0.95f), Quaternion.Euler(0, 0, 90f), Vector3.one);
+                            b.Cone(new Vector3(0, -0.06f, 0), 0.55f, 0.55f, 0.13f, 9, Bark);
+                        }
+                        b.Transform = Matrix4x4.identity;
+                    }
+                    b.Box(new Vector3(0, 0.75f, 2.4f), new Vector3(0.10f, 0.10f, 1.9f), Bark);
+                    break;
+                }
+                case StructureKind.Cage:
+                {
+                    // Открыта вперёд (+Z): створки распахнуты, цепи лежат на земле
+                    var iron = new Color(0.26f, 0.27f, 0.31f);
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float t = -4.4f + i * 1.1f;
+                        b.Cone(new Vector3(t, -0.3f, -4.5f), 0.14f, 0.12f, 5.6f, 6, iron);
+                        if (i > 7) continue;
+                        for (int side = -1; side <= 1; side += 2) b.Cone(new Vector3(side * 4.4f, -0.3f, -4.4f + i * 1.1f), 0.14f, 0.12f, 5.6f, 6, iron);
+                    }
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Box(new Vector3(side * 4.4f, 5.2f, -0.6f), new Vector3(0.34f, 0.34f, 8f), iron);
+                        b.Box(new Vector3(side * 4.4f, 2.6f, -0.6f), new Vector3(0.22f, 0.22f, 8f), iron);
+                        b.Transform = Matrix4x4.TRS(new Vector3(side * 4.4f, 0, 3.4f), Quaternion.Euler(0f, side * -62f, 0f), Vector3.one);
+                        for (int i = 0; i < 4; i++) b.Cone(new Vector3(side * -(0.4f + i * 1.05f), 0f, 0f), 0.12f, 0.10f, 4.9f, 6, iron);
+                        b.Box(new Vector3(side * -2f, 4.6f, 0f), new Vector3(3.8f, 0.2f, 0.2f), iron);
+                        b.Transform = Matrix4x4.identity;
+                    }
+                    for (int i = 0; i < 5; i++) b.Box(new Vector3(0, 5.3f, -4.4f + i * 1.9f), new Vector3(9f, 0.24f, 0.24f), iron);
+                    for (int i = 0; i < 14; i++)
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(Mathf.Sin(i * 1.9f) * 2.6f, 0.10f, -1.2f + Mathf.Cos(i * 1.3f) * 2.4f), Quaternion.Euler(0f, i * 67f, 0f), Vector3.one);
+                        b.Box(Vector3.zero, new Vector3(0.5f, 0.14f, 0.24f), Vary(iron, Mathf.Repeat(i * 0.4f, 1f), 0.5f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    glow.Cone(new Vector3(0, 0.03f, -1.2f), 2.7f, 2.4f, 0.03f, 10, new Color(0.18f, 0.42f, 0.46f)); // лужа озёрной воды
                     break;
                 }
                 case StructureKind.WhiteStone:

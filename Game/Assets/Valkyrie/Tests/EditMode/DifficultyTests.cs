@@ -18,8 +18,8 @@ namespace Valkyrie.Tests
         public static IEnumerable<string> PacksAround(string storyEncounter)
         {
             foreach (string[] land in Lands)
-                if (land != Lands[Lands.Length - 1] && Array.IndexOf(land, storyEncounter) >= 0)
-                    foreach (string id in land) if (id != storyEncounter) yield return id;
+                if (storyEncounter != "e_wolf" && Array.IndexOf(land, storyEncounter) >= 0)
+                    foreach (string id in land) if (!id.StartsWith("e_")) yield return id;
         }
 
         private static readonly string[][] Lands =
@@ -28,9 +28,10 @@ namespace Valkyrie.Tests
             new[] { "h_gate", "h_wagons", "e_hollow", "h_north" },
             new[] { "g_embers", "g_creek", "g_patrol", "e_burnt" },
             new[] { "r_bank", "r_hills", "r_riders", "r_east", "e_ford" },
-            new[] { "e_wolf", "e_ravine", "e_boss" }
+            new[] { "v_west", "v_scouts", "v_gully", "v_rear", "e_ravine" },
+            new[] { "e_wolf", "l_pickets", "l_hounds", "l_drowned", "l_dock", "e_boss" }
         };
-        private static readonly string[] LandNames = { "берег", "падь", "гарь", "брод", "дальше" };
+        private static readonly string[] LandNames = { "берег", "падь", "гарь", "брод", "распадок", "лагерь" };
 
         private class Tally
         {

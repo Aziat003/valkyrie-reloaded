@@ -330,6 +330,13 @@ namespace Valkyrie.Game.World
 
             if (h < -0.05f) return Color.Lerp(sand, new Color(0.25f, 0.33f, 0.33f), Mathf.Clamp01(-h / 2f)) * (0.95f + 0.1f * n);
             Color c = Color.Lerp(steppe, forest, map.Forest(x, z) * 0.75f);
+            if (map.Def.Gloomy)
+            {
+                // В ущелье голая каменная осыпь, в открытой низине трава остаётся травой
+                c = map.Def.Valleys.Count > 0 ? Color.Lerp(c, new Color(0.33f, 0.31f, 0.31f), 0.8f) : Color.Lerp(c, new Color(0.27f, 0.30f, 0.28f), 0.6f);
+                rock = new Color(0.27f, 0.27f, 0.31f);
+                dirt = new Color(0.42f, 0.37f, 0.32f);
+            }
             float burnt = map.Burnt(x, z);
             if (burnt > 0f)
             {
@@ -454,7 +461,7 @@ namespace Valkyrie.Game.World
         {
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             foreach (Prop p in map.Props)
-                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z));
+                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z), map.Def.Gloomy);
             foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Forest);
         }
 
@@ -619,7 +626,8 @@ namespace Valkyrie.Game.World
             {
                 if (talk.Kind != PlaceKind.Talk || talk.NoPerson) continue;
                 float x = talk.Position.X + 1.5f, z = talk.Position.Z - 1f;
-                Transform person = WorldModels.Person(_actors, _mats);
+                Transform person = talk.Look == PersonLook.Captive ? FoeModels.Captive(_actors, _mats, 0.3f)
+                    : talk.Look == PersonLook.Hunter ? FoeModels.Hunter(_actors, _mats) : WorldModels.Person(_actors, _mats);
                 person.localPosition = new Vector3(x, map.GroundHeight(x, z), z);
                 person.localRotation = Quaternion.Euler(0f, 160f, 0f);
             }
@@ -648,11 +656,18 @@ namespace Valkyrie.Game.World
                         float rnd = Mathf.Repeat(slot * 0.618f, 1f);
                         Transform m = WorldModels.Foe(e.UnitId, f.Root, _mats, rnd);
                         float a = slot * 2.4f, r = 0.4f + 0.95f * Mathf.Sqrt(slot);
+                        if (slot > 0 && enc.Enemies[0].UnitId == DefaultContent.Boss) r += 2.4f; // свита держится поодаль
                         m.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                         m.localScale = Vector3.one * (1.05f + 0.3f * rnd);
                         f.Members.Add(m);
                         slot++;
                     }
+                for (int i = 0; i < def.Captives; i++) // пленных ведут вереницей позади
+                {
+                    Transform m = FoeModels.Captive(f.Root, _mats, Mathf.Repeat(i * 0.37f, 1f));
+                    m.localPosition = new Vector3((i % 2 == 0 ? -0.5f : 0.5f), 0f, -5.2f - 0.9f * i);
+                    f.Members.Add(m);
+                }
                 f.Heading = def.Home.Z * 7f;
                 _foes.Add(f);
             }
@@ -1078,6 +1093,7 @@ namespace Valkyrie.Game.World
             _mats.Mist.SetFloat("_Amount", _shownFog);
             // С каждой победой воздух светлее и дальше видно
             Color haze = Color.Lerp(new Color(0.80f, 0.76f, 0.74f), new Color(0.55f, 0.54f, 0.62f), _shownFog);
+            if (World.Def.Gloomy) haze = Color.Lerp(haze, new Color(0.40f, 0.42f, 0.48f), 0.65f);
             if (World.Def.Burnt) haze = Color.Lerp(haze, new Color(0.62f, 0.50f, 0.42f), 0.6f); // дым
             Shader.SetGlobalColor("_ValkFogColor", new Color(haze.r, haze.g, haze.b, 0.96f));
             Shader.SetGlobalVector("_ValkFogRange", new Vector4(55f, Mathf.Lerp(620f, 380f, _shownFog), 0f, 0f));

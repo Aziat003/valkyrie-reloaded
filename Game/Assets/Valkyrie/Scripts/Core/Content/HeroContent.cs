@@ -105,6 +105,7 @@ namespace Valkyrie.Core.Content
                 case DefaultContent.RegulShield: return "Щит в рост прикрывает и соседей. Отрежь его от своих или бей молнией: от неё щит не спасёт.";
                 case DefaultContent.RegulRider: return "Быстрый, с разбега бьёт сильнее, а броня держит удары. Не давай ему разогнаться и прикрывай стрелков.";
                 case DefaultContent.RegulMedic: return "Каждый ход лечит самый раненый отряд и поднимает павших. Сам слаб, бей его первым.";
+                case DefaultContent.RegulWarden: return "Гонит вперёд и пленных, и своих: рядом с ним Регулы бьют злее. Кнут достаёт сразу нескольких. Убери его первым, и строй ослабнет.";
                 default: return "О нём пока мало что известно.";
             }
         }

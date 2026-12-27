@@ -21,7 +21,9 @@ namespace Valkyrie.Game.World
                 case "drowned": return Drowned(parent, mats, rnd);
                 case "mist_hound": return MistHound(parent, mats, rnd);
                 case "regul_shield": return Regul("Латник Регулов", parent, mats, rnd, Gear.Shield);
+                case "regul_warden": return Regul("Надзиратель", parent, mats, rnd, Gear.Warden);
                 case "regul_medic": return Regul("Лекарь Регулов", parent, mats, rnd, Gear.Medic);
+                case "boss_manyhead": return Manyhead(parent, mats);
                 case "regul_rider": return RegulRider(parent, mats, rnd);
                 default: return null;
             }
@@ -190,7 +192,90 @@ namespace Valkyrie.Game.World
             return Finish(Root("Мглистый пёс", parent), b, glow, mats);
         }
 
-        private enum Gear { Shield, Medic, Rider }
+        /// <summary>Многоглав: дух озера, пять шей из грузного тела, в боках железо, которым его ломали.</summary>
+        private static Transform Manyhead(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            var hide = new Color(0.16f, 0.29f, 0.34f);
+            var belly = new Color(0.36f, 0.50f, 0.50f);
+            var iron = new Color(0.30f, 0.30f, 0.33f);
+            var light = new Color(0.55f, 0.95f, 1f);
+            b.Ball(new Vector3(0, 1.0f, -0.4f), new Vector3(1.45f, 1.15f, 1.75f), hide, 9, 6, 0.06f, 3);
+            b.Ball(new Vector3(0, 0.75f, 0.55f), new Vector3(1.10f, 0.80f, 0.95f), belly, 8, 5, 0.05f, 5);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Limb(b, new Vector3(side * 1.0f, 0.75f, 0.55f), 140f, side * 40f, 0.38f, 0.24f, 1.05f, hide, 6);
+                Limb(b, new Vector3(side * 1.05f, 0.75f, -1.1f), 140f, side * 130f, 0.40f, 0.24f, 1.05f, hide, 6);
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 1.28f, 1.35f, -0.4f), Quaternion.Euler(0f, 0f, side * -28f), Vector3.one);
+                b.Box(Vector3.zero, new Vector3(0.10f, 0.9f, 0.14f), iron);
+                b.Transform = Matrix4x4.identity;
+            }
+            Limb(b, new Vector3(0, 0.8f, -1.8f), -104f, 0f, 0.55f, 0.05f, 2.6f, hide, 6);
+            for (int i = 0; i < 5; i++) b.Cone(new Vector3(0, 1.95f - 0.12f * i, -0.2f - 0.42f * i), 0.20f, 0f, 0.6f, 4, belly);
+            float[] yaw = { -64f, -32f, 0f, 32f, 64f };
+            float[] rise = { 2.0f, 2.6f, 3.1f, 2.7f, 2.1f };
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, yaw[i], 0f) * Vector3.forward;
+                Vector3 root = new Vector3(0, 1.45f, 0.2f) + dir * 0.55f;
+                Limb(b, root, 34f, yaw[i], 0.36f, 0.27f, rise[i] * 0.52f, hide, 6);
+                Vector3 bend = root + (dir * Mathf.Sin(34f * Mathf.Deg2Rad) + Vector3.up * Mathf.Cos(34f * Mathf.Deg2Rad)) * rise[i] * 0.50f;
+                Limb(b, bend, 6f, yaw[i], 0.28f, 0.20f, rise[i] * 0.45f, hide, 6);
+                Vector3 head = bend + Vector3.up * rise[i] * 0.45f + dir * 0.12f;
+                Matrix4x4 at = Matrix4x4.TRS(head, Quaternion.Euler(14f, yaw[i], 0f), Vector3.one);
+                b.Transform = at;
+                b.Ball(new Vector3(0, 0.05f, 0.1f), new Vector3(0.30f, 0.26f, 0.38f), hide, 7, 4);
+                Limb(b, new Vector3(0, 0.08f, 0.32f), 90f, 0f, 0.22f, 0.12f, 0.55f, hide, 6);
+                Limb(b, new Vector3(0, -0.10f, 0.30f), 106f, 0f, 0.17f, 0.08f, 0.48f, belly, 5);
+                for (int side = -1; side <= 1; side += 2) Limb(b, new Vector3(side * 0.15f, 0.24f, -0.08f), -40f, side * -20f, 0.07f, 0f, 0.48f, belly, 4);
+                if (i != 2) b.Cone(new Vector3(0, -0.52f, 0.0f), 0.31f, 0.31f, 0.13f, 7, iron); // обрывок ошейника
+                b.Transform = Matrix4x4.identity;
+                glow.Transform = at;
+                Eyes(glow, 0.20f, 0.15f, 0.36f, 0.06f, light);
+                glow.Transform = Matrix4x4.identity;
+            }
+            return Finish(Root("Многоглав", parent), b, glow, mats);
+        }
+
+        /// <summary>Охотник Унари: меховая шапка, накидка из шкуры, лук за спиной.</summary>
+        public static Transform Hunter(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            var coat = new Color(0.36f, 0.30f, 0.20f);
+            var fur = new Color(0.58f, 0.46f, 0.32f);
+            var wood = new Color(0.42f, 0.27f, 0.15f);
+            b.Cone(Vector3.zero, 0.36f, 0.25f, 1.0f, 7, coat);
+            b.Cone(new Vector3(0, 0.95f, 0), 0.25f, 0.31f, 0.5f, 7, coat);
+            b.Cone(new Vector3(0, 1.22f, 0), 0.42f, 0.17f, 0.32f, 8, fur);
+            b.Ball(new Vector3(0, 1.66f, 0.03f), new Vector3(0.16f, 0.19f, 0.17f), new Color(0.80f, 0.60f, 0.45f), 7, 4);
+            b.Cone(new Vector3(0, 1.72f, 0), 0.23f, 0.21f, 0.12f, 8, fur);
+            b.Cone(new Vector3(0, 1.82f, 0), 0.20f, 0.04f, 0.22f, 7, new Color(0.24f, 0.34f, 0.42f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Limb(b, new Vector3(side * 0.30f, 1.38f, 0), 160f, side * 60f, 0.085f, 0.06f, 0.62f, coat);
+                Limb(b, new Vector3(0, 1.15f, -0.34f), side > 0 ? 24f : 156f, 90f, 0.035f, 0.025f, 0.55f, wood, 4); // лук за спиной
+                Limb(b, new Vector3(0.22f, 1.15f + side * 0.50f, -0.34f), side > 0 ? -14f : 194f, 90f, 0.025f, 0.012f, 0.38f, wood, 4);
+            }
+            return Finish(Root("Охотник", parent), b, new LowPolyBuilder(), mats);
+        }
+
+        /// <summary>Пленный: простая одежда, голова опущена, руки связаны впереди.</summary>
+        public static Transform Captive(Transform parent, WorldMaterials mats, float rnd)
+        {
+            var b = new LowPolyBuilder();
+            Color cloth = Color.Lerp(new Color(0.46f, 0.38f, 0.28f), new Color(0.34f, 0.40f, 0.46f), rnd);
+            var skin = new Color(0.80f, 0.60f, 0.45f);
+            b.Cone(Vector3.zero, 0.34f, 0.22f, 0.95f, 7, cloth);
+            b.Cone(new Vector3(0, 0.88f, 0), 0.22f, 0.29f, 0.48f, 7, Vary(cloth, 1f, 0.25f));
+            b.Ball(new Vector3(0, 1.50f, 0.08f), new Vector3(0.15f, 0.18f, 0.16f), skin, 7, 4);
+            b.Ball(new Vector3(0, 1.57f, 0.03f), new Vector3(0.17f, 0.15f, 0.18f), Color.Lerp(new Color(0.12f, 0.09f, 0.08f), new Color(0.62f, 0.60f, 0.58f), rnd > 0.8f ? 1f : 0f), 6, 4);
+            for (int side = -1; side <= 1; side += 2) Limb(b, new Vector3(side * 0.27f, 1.30f, 0.02f), 142f, side * -34f, 0.07f, 0.05f, 0.52f, cloth);
+            b.Box(new Vector3(0, 0.90f, 0.36f), new Vector3(0.20f, 0.10f, 0.12f), new Color(0.74f, 0.64f, 0.42f));
+            return Finish(Root("Пленный", parent), b, new LowPolyBuilder(), mats);
+        }
+
+        private enum Gear { Shield, Medic, Rider, Warden }
 
         private static Transform Regul(string name, Transform parent, WorldMaterials mats, float rnd, Gear gear)
         {
@@ -240,6 +325,14 @@ namespace Valkyrie.Game.World
                     b.Box(Vector3.zero, new Vector3(0.07f, 0.80f, 0.04f), new Color(0.42f, 0.29f, 0.18f));
                     b.Transform = Matrix4x4.identity;
                     glow.Cone(new Vector3(-0.36f, 0.88f, 0.32f), 0.07f, 0.04f, 0.18f, 6, new Color(0.55f, 0.95f, 0.70f));
+                    break;
+                case Gear.Warden: // кнут в руке, фонарь на поясе, перо на шлеме
+                    Limb(b, new Vector3(0.40f, 0.98f, 0.36f), 40f, 0f, 0.04f, 0.035f, 0.42f, Wood, 5);
+                    Limb(b, new Vector3(0.40f, 1.29f, 0.62f), 108f, 12f, 0.030f, 0.022f, 0.75f, Dark, 4);
+                    Limb(b, new Vector3(0.55f, 1.07f, 1.30f), 150f, 30f, 0.022f, 0.008f, 0.95f, Dark, 4);
+                    for (int i = 0; i < 3; i++) Limb(b, new Vector3(0, 1.84f, 0.04f - 0.05f * i), -18f - 26f * i, 0f, 0.05f, 0.01f, 0.40f, Cloak, 4);
+                    b.Box(new Vector3(-0.34f, 0.80f, 0.12f), new Vector3(0.18f, 0.05f, 0.18f), Dark);
+                    glow.Box(new Vector3(-0.34f, 0.68f, 0.12f), new Vector3(0.13f, 0.18f, 0.13f), new Color(1f, 0.72f, 0.30f));
                     break;
                 case Gear.Rider:
                     Limb(b, new Vector3(0.42f, 0.72f, -0.55f), 66f, 0f, 0.03f, 0.025f, 2.9f, Wood);

@@ -31,6 +31,7 @@ namespace Valkyrie.Core.Content
         public const string RegulShield = "regul_shield";
         public const string RegulRider = "regul_rider";
         public const string RegulMedic = "regul_medic";
+        public const string RegulWarden = "regul_warden";
         public const string Shieldman = "shieldman";
         public const string Axeman = "axeman";
         public const string Herbalist = "herbalist";
@@ -62,6 +63,8 @@ namespace Valkyrie.Core.Content
             HollowWorld.AddEncounters(c);
             BurntWorld.AddEncounters(c);
             FordWorld.AddEncounters(c);
+            RavineWorld.AddEncounters(c);
+            LairWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
             StoryContent.AddTo(c);
@@ -216,6 +219,13 @@ namespace Valkyrie.Core.Content
             });
             c.Add(new UnitDef
             {
+                Id = RegulWarden, Name = Names.RegulWarden, NamePlural = Names.RegulWardenPl, ShortName = "РНд",
+                Faction = Faction.Regul, Tags = UnitTags.Cleave, Level = 3,
+                Health = 18, Attack = 7, Defense = 6, DamageMin = 2, DamageMax = 5,
+                Speed = 5, Move = 4, AuraAttack = 4, ExperienceValue = 15
+            });
+            c.Add(new UnitDef
+            {
                 Id = Shieldman, Name = Names.Shieldman, NamePlural = Names.ShieldmanPl, ShortName = "Щит",
                 Faction = Faction.Player, Level = 2,
                 Health = 18, Attack = 4, Defense = 9, DamageMin = 1, DamageMax = 3,
@@ -278,7 +288,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
             c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
             c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 15), E(Haunt, 17), E(RootBrute, 7), E(MistHound, 13), E(AshThrower, 10)));
-            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulRider, 10), E(Regul, 22), E(RegulShooter, 16), E(RegulShield, 12), E(RegulMedic, 6)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 12), E(Regul, 25), E(RegulShooter, 20), E(RegulShield, 15), E(RegulRider, 12), E(RegulMedic, 6)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
@@ -288,7 +298,7 @@ namespace Valkyrie.Core.Content
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 
-            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 20), E(RegulShield, 11), E(RegulShooter, 14), E(RegulRider, 10), E(RegulMedic, 6));
+            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 26), E(RegulShield, 15), E(RegulShooter, 20), E(RegulWarden, 12), E(RegulMedic, 6));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);

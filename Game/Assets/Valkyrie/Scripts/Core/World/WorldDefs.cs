@@ -48,6 +48,7 @@ namespace Valkyrie.Core.World
         public string RepeatLine;        // Talk: что говорит потом
         public string EarlyLine;         // Talk: что видно, пока условие разговора не выполнено
         public string Action;            // Talk: подпись кнопки; пусто — «Поговорить»
+        public PersonLook Look;          // кто стоит у места разговора
         public bool NoPerson;            // Talk: здесь никто не стоит, осматривают само место
     }
 
@@ -60,6 +61,7 @@ namespace Valkyrie.Core.World
         public WorldPoint Home;
         public WorldPoint? Approach;     // где появляется герой, придя к стае по карте региона
         public float RoamRadius = 10f;
+        public int Captives;             // сколько пленных ведут с собой: видны, пока стая не разбита
         public float SightRadius = 24f;  // с какого расстояния замечает героя
         public float LeashRadius = 45f;  // дальше от дома не гонится
     }
@@ -112,7 +114,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;
     }
 
-    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone }
+    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone, CagedCart, Cage }
 
     /// <summary>Постройка или сооружение. Модель выбирает Unity-слой, проходимость считает WorldMap.</summary>
     public class StructureDef
@@ -122,6 +124,17 @@ namespace Valkyrie.Core.World
         public float Rotation;     // градусы, 0 — лицом на север
         public float Scale = 1f;
         public float BlockRadius;  // 0 — не мешает ходить
+    }
+
+    public enum PersonLook { Fisher, Captive, Hunter }
+
+    /// <summary>Невидимое препятствие: стенка большой постройки, которую не описать одним кругом.</summary>
+    public struct BlockDef
+    {
+        public WorldPoint Position;
+        public float Radius;
+
+        public BlockDef(float x, float z, float radius) { Position = new WorldPoint(x, z); Radius = radius; }
     }
 
     /// <summary>Описание локации: места, стаи, находки, дороги, река. Рельеф строит WorldMap.</summary>
@@ -137,6 +150,7 @@ namespace Valkyrie.Core.World
         public string BackLabel;         // кнопка возврата с карты региона
         public string FoesGoal;          // цель «победить все стаи»
         public bool HasLake = true;      // южнее линии берега озеро; иначе горы со всех сторон
+        public bool Gloomy;              // тёмный камень и густая мгла
         public bool Burnt;               // лес выгорел: обугленные стволы, зола, дым
         /// <summary>Где на гари уцелел живой лес.</summary>
         public readonly List<WorldPoint> LivingTrees = new List<WorldPoint>();
@@ -147,6 +161,7 @@ namespace Valkyrie.Core.World
         public readonly List<FoePackDef> Foes = new List<FoePackDef>();
         public readonly List<LootDef> Loot = new List<LootDef>();
         public readonly List<StructureDef> Structures = new List<StructureDef>();
+        public readonly List<BlockDef> Blocks = new List<BlockDef>();
         public readonly List<WorldPoint[]> Roads = new List<WorldPoint[]>();
         public WorldPoint[] River;
         public float RiverBed = 3.5f;    // полуширина самого глубокого места

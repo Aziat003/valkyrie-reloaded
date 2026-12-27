@@ -9,7 +9,7 @@ namespace Valkyrie.Tests
     public class WorldTests
     {
         private static WorldMap _map;
-        private static WorldMap _hollow, _burnt, _ford;
+        private static WorldMap _hollow, _burnt, _ford, _ravine, _lair;
         private GameContent _content;
         private GameSession _game;
         private WorldSession _world;
@@ -21,6 +21,8 @@ namespace Valkyrie.Tests
             _hollow = new WorldMap(HollowWorld.Create());
             _burnt = new WorldMap(BurntWorld.Create());
             _ford = new WorldMap(FordWorld.Create());
+            _ravine = new WorldMap(RavineWorld.Create());
+            _lair = new WorldMap(LairWorld.Create());
         }
 
         [SetUp]
@@ -31,12 +33,14 @@ namespace Valkyrie.Tests
             _world = new WorldSession(_game, _map);
         }
 
-        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : id == HollowWorld.Id ? _hollow : id == BurntWorld.Id ? _burnt : _ford; }
+        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : id == HollowWorld.Id ? _hollow : id == BurntWorld.Id ? _burnt : id == FordWorld.Id ? _ford : id == RavineWorld.Id ? _ravine : _lair; }
 
         [TestCase(UntalWorld.Id)]
         [TestCase(HollowWorld.Id)]
         [TestCase(BurntWorld.Id)]
         [TestCase(FordWorld.Id)]
+        [TestCase(RavineWorld.Id)]
+        [TestCase(LairWorld.Id)]
         public void References_AreValid(string world)
         {
             WorldDef def = MapOf(world).Def;
@@ -67,6 +71,8 @@ namespace Valkyrie.Tests
         [TestCase(HollowWorld.Id)]
         [TestCase(BurntWorld.Id)]
         [TestCase(FordWorld.Id)]
+        [TestCase(RavineWorld.Id)]
+        [TestCase(LairWorld.Id)]
         public void EverythingIsReachableFromTheStart(string world)
         {
             WorldMap map = MapOf(world);
@@ -124,6 +130,30 @@ namespace Valkyrie.Tests
                 at = p;
             }
             Assert.IsTrue(wet);
+        }
+
+        /// <summary>Колонну можно обойти расщелиной и выйти ей за спину.</summary>
+        [Test]
+        public void Ravine_HasAWayAroundTheColumn()
+        {
+            FoePackDef column = _ravine.Def.Foe("vf_column");
+            var blocked = new WorldMap(RavineWorld.Create());
+            blocked.AddBlocker(column.Home.X, column.Home.Z, 26f);
+            WorldPoint east = blocked.Def.Place(RavineWorld.PlaceEast).Position;
+            Assert.NotNull(blocked.FindPath(blocked.Def.Start, east));
+        }
+
+        /// <summary>В лагерь попадают только через ворота.</summary>
+        [Test]
+        public void Lair_IsEnteredThroughTheGates()
+        {
+            var closed = new WorldMap(LairWorld.Create());
+            WorldPoint inside = closed.Def.Place(LairWorld.PlaceCamp).Position;
+            Assert.NotNull(closed.FindPath(closed.Def.Start, inside));
+            closed.AddBlocker(150f, 162f, 6f);
+            Assert.NotNull(closed.FindPath(closed.Def.Start, inside), "южные ворота");
+            closed.AddBlocker(190f, 124f, 6f);
+            Assert.IsNull(closed.FindPath(closed.Def.Start, inside), "в частоколе щель");
         }
 
         /// <summary>Все дороги между готовыми землями двусторонние: по какой ушёл, у такой же и появился.</summary>

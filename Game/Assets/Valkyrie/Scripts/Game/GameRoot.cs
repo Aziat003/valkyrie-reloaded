@@ -269,6 +269,9 @@ namespace Valkyrie.Game
         public void FightFoe(FoePackDef foe, bool alone = false)
         {
             string encounter = World.BeginFight(foe);
+            // Разговор перед боем за точку карты: в открытом мире он случается у самой стаи, а не на въезде
+            StoryEventDef before = string.IsNullOrEmpty(foe.NodeId) ? null : Session.NextEvent(EventTrigger.EnterNode, foe.NodeId);
+            if (before != null) { ShowEvent(before, () => FightFoe(foe, alone)); return; }
             _worldFoe = foe;
             if (alone) StartSkirmish(encounter);
             else StartBattle(encounter);
@@ -448,7 +451,7 @@ namespace Valkyrie.Game
             Toast(r.Message);
             if (!r.Success) return;
             PlaceHeroInWorld(nodeId, from);
-            StoryEventDef ev = Session.NextEvent(EventTrigger.EnterNode, nodeId);
+            StoryEventDef ev = World.HeroIsHere ? null : Session.NextEvent(EventTrigger.EnterNode, nodeId); // в открытом мире — см. FightFoe
             if (ev != null) ShowEvent(ev, AfterArrival);
             else AfterArrival();
         }

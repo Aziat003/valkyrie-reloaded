@@ -50,6 +50,8 @@ namespace Valkyrie.Core.Content
         public const string Fisher = "Рыбак Осмар";
         public const string Tracker = "Следопыт Веймур";
         public const string Ferryman = "Перевозчик";
+        public const string Runaway = "Беглец";
+        public const string Hunter = "Старший охотник";
 
         // --- Наши воины ---
         public const string Spearman = "Копейщик";
@@ -104,6 +106,8 @@ namespace Valkyrie.Core.Content
         public const string RegulRiderPl = "Конники Регулов";
         public const string RegulMedic = "Лекарь Регулов";
         public const string RegulMedicPl = "Лекари Регулов";
+        public const string RegulWarden = "Надзиратель";            // Чёрный Распадок
+        public const string RegulWardenPl = "Надзиратели";
 
         // Нечисть дальних земель: в каждой земле своя
         public const string RootBrute = "Корневик";                 // Кривая Падь
