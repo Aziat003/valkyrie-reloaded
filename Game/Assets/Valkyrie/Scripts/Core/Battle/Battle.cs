@@ -338,7 +338,7 @@ namespace Valkyrie.Core.Battle
                 UpdateAuras();
                 if (active.Side == BattleSide.Player && !active.HasWaited && Random.Chance(PanicChance))
                 {
-                    Log.Add(active.DisplayName + (active.Def.IsChampion ? " не решается и пропускает" : " дрогнули и пропускают") + " ход (низкая мораль).");
+                    Log.Add(active.DisplayName + (active.Def.IsSingle ? " не решается и пропускает" : " дрогнули и пропускают") + " ход (низкая мораль).");
                     Emit(new BattleEvent { Type = BattleEventType.Panic, ActorId = active.Id });
                     active.HasActed = true;
                     _queue.RemoveAt(0);
@@ -388,7 +388,7 @@ namespace Valkyrie.Core.Battle
             if (amount <= 0) return;
             int raised = target.Heal(amount);
             target.Resurrected += raised;
-            Log.Add(healer.DisplayName + (healer.Def.IsChampion ? " лечит: " : " лечат: ") + target.DisplayName + " +" + amount + " здоровья" + (raised > 0 ? ", поднято " + raised : "") + ".");
+            Log.Add(healer.DisplayName + (healer.Def.IsSingle ? " лечит: " : " лечат: ") + target.DisplayName + " +" + amount + " здоровья" + (raised > 0 ? ", поднято " + raised : "") + ".");
             Emit(new BattleEvent { Type = BattleEventType.Heal, ActorId = healer.Id, TargetId = target.Id, Amount = amount, Killed = -raised, Text = "Лечение" });
         }
 
@@ -489,7 +489,7 @@ namespace Valkyrie.Core.Battle
             BattleUnit u = Active;
             if (u == null) return false;
             u.IsDefending = true;
-            Log.Add(u.DisplayName + (u.Def.IsChampion ? " встаёт" : " встают") + " в оборону.");
+            Log.Add(u.DisplayName + (u.Def.IsSingle ? " встаёт" : " встают") + " в оборону.");
             Emit(new BattleEvent { Type = BattleEventType.Defend, ActorId = u.Id });
             EndTurn();
             return true;
@@ -503,7 +503,7 @@ namespace Valkyrie.Core.Battle
             u.HasWaited = true;
             _queue.RemoveAt(0);
             _queue.Add(u.Id);
-            Log.Add(u.DisplayName + (u.Def.IsChampion ? " ждёт." : " ждут."));
+            Log.Add(u.DisplayName + (u.Def.IsSingle ? " ждёт." : " ждут."));
             Emit(new BattleEvent { Type = BattleEventType.Wait, ActorId = u.Id });
             BeginTurn();
             return true;
@@ -635,7 +635,7 @@ namespace Valkyrie.Core.Battle
 
         private static string StrikeVerb(BattleUnit attacker, BattleEventType kind)
         {
-            bool one = attacker.Def.IsChampion;
+            bool one = attacker.Def.IsSingle;
             if (kind == BattleEventType.Shoot) return one ? "стреляет" : "стреляют";
             if (kind == BattleEventType.Retaliate) return one ? "отвечает" : "отвечают";
             return one ? "бьёт" : "бьют";
@@ -649,7 +649,7 @@ namespace Valkyrie.Core.Battle
             int killed = defender.TakeDamage(dmg);
             attacker.Kills += killed;
             string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");
-            string result = defender.Def.IsChampion ? ", осталось " + defender.TotalHealth + " здоровья." : ", погибло " + killed + ".";
+            string result = defender.Def.IsSingle ? ", осталось " + defender.TotalHealth + " здоровья." : ", погибло " + killed + ".";
             Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + ". " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });

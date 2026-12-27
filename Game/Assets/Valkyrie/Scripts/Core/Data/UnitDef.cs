@@ -67,6 +67,9 @@ namespace Valkyrie.Core.Data
         public bool IsRanged { get { return Has(UnitTags.Ranged); } }
         public bool IsChampion { get { return Has(UnitTags.Champion); } }
 
+        /// <summary>На поле он один: журнал говорит о нём в единственном числе.</summary>
+        public bool IsSingle { get { return IsChampion || Has(UnitTags.Boss); } }
+
         /// <summary>Описания особых умений для игрока, по одному на строку. Обычные отряды без умений дают пустой список.</summary>
         public System.Collections.Generic.List<string> AbilityLines()
         {
