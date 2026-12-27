@@ -148,7 +148,8 @@ namespace Valkyrie.Core.Campaign
                 WindupTime = heavy ? 1f : ghost ? 0.5f : 0.6f,
                 RecoverTime = heavy ? 1.3f : 0.8f,
                 Flanks = ghost,
-                Steady = heavy
+                Steady = heavy,
+                Girth = heavy ? 1.15f : 0.85f
             };
         }
 
