@@ -388,7 +388,7 @@ namespace Valkyrie.Core.Battle
             if (amount <= 0) return;
             int raised = target.Heal(amount);
             target.Resurrected += raised;
-            Log.Add(healer.DisplayName + " лечит: " + target.DisplayName + " +" + amount + " здоровья" + (raised > 0 ? ", поднято " + raised : "") + ".");
+            Log.Add(healer.DisplayName + (healer.Def.IsChampion ? " лечит: " : " лечат: ") + target.DisplayName + " +" + amount + " здоровья" + (raised > 0 ? ", поднято " + raised : "") + ".");
             Emit(new BattleEvent { Type = BattleEventType.Heal, ActorId = healer.Id, TargetId = target.Id, Amount = amount, Killed = -raised, Text = "Лечение" });
         }
 

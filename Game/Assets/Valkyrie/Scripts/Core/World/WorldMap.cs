@@ -619,6 +619,7 @@ namespace Valkyrie.Core.World
             foreach (FoePackDef f in Def.Foes) if (f.Home.DistanceTo(at) < 5f) return true;
             foreach (StructureDef s in Def.Structures) if (s.Position.DistanceTo(at) < s.BlockRadius + 3f) return true;
             foreach (LootDef l in Def.Loot) if (l.Position.DistanceTo(at) < 3f) return true;
+            if (Def.Opening != null && Def.OpeningView != null && DistanceToPath(new[] { Def.Opening.Value, Def.OpeningView.Value }, x, z) < 5f) return true;
             return false;
         }
 

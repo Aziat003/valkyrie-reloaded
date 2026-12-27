@@ -132,6 +132,7 @@ namespace Valkyrie.Core.World
         public float Size = 320f;        // играбельный квадрат от 0 до Size
         public uint Seed = 7;
         public WorldPoint Start;         // где появляется герой, если неизвестно, откуда он пришёл
+        public WorldPoint? OpeningView;  // что должно быть видно с этого места: на линии взгляда деревья не растут
         public WorldPoint? Opening;      // где начинается новая партия; пусто — там же, где Start
         public string BackLabel;         // кнопка возврата с карты региона
         public string FoesGoal;          // цель «победить все стаи»

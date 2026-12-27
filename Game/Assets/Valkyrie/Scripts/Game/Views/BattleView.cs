@@ -29,6 +29,7 @@ namespace Valkyrie.Game.Views
         private readonly Dictionary<HexCoord, Color> _cellColors = new Dictionary<HexCoord, Color>();
         private readonly Dictionary<int, Transform> _tokens = new Dictionary<int, Transform>();
         private readonly List<Popup> _popups = new List<Popup>();
+        private readonly List<Rect> _popupRects = new List<Rect>();
         private int _eventCursor;
         private Camera _camera;
         private Vector2 _gridMin, _gridMax;
@@ -266,12 +267,19 @@ namespace Valkyrie.Game.Views
                 if (u.IsDefending) GUI.Label(new Rect(g.x - 50, g.y - 30, 40, 20), Ui.Colored("щит", Ui.Accent), Ui.Small);
             }
             if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
-            foreach (Popup p in _popups)
+            // Свежие числа стоят у отряда, прежние поднимаются над ними и не ложатся друг на друга
+            _popupRects.Clear();
+            for (int i = _popups.Count - 1; i >= 0; i--)
             {
+                Popup p = _popups[i];
                 Vector2 g = GuiOf(p.World);
                 float a = Mathf.Clamp01(1.4f - p.Age);
-                GUI.Label(new Rect(g.x - 80, g.y - 50 - p.Age * 40f, 160, 26),
-                    "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
+                float width = Ui.Center.CalcSize(new GUIContent("<b>" + p.Text + "</b>")).x + 8f;
+                var r = new Rect(g.x - width / 2f, g.y - 50 - p.Age * 40f, width, 26);
+                for (int k = 0; k < _popupRects.Count; k++)
+                    if (r.Overlaps(_popupRects[k])) { r.y = _popupRects[k].y - r.height; k = -1; }
+                _popupRects.Add(r);
+                GUI.Label(r, "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
             }
         }
     }

@@ -317,8 +317,10 @@ namespace Valkyrie.Game.Screens
             float d = at.DistanceTo(view.HeroPoint);
             Vector2 g;
             float dist;
-            if (d > 14f && ToGui(new Vector3(at.X, w.Map.GroundHeight(at.X, at.Z) + 8f, at.Z), out g, out dist))
-                Tag(g, "<b>" + Ui.Colored("Цель", Ui.Accent) + "</b> · " + Mathf.RoundToInt(d) + " м", null);
+            float height = goal.PlaceId != null ? 5.5f : 8f; // над подписью самого места
+            if (d <= 14f || !ToGui(new Vector3(at.X, w.Map.GroundHeight(at.X, at.Z) + height, at.Z), out g, out dist)) return;
+            g.y = Mathf.Max(g.y, CommonPanels.TopBarHeight + 34f); // не прячется под верхней панелью
+            Tag(g, "<b>" + Ui.Colored("Цель", Ui.Accent) + "</b> · " + Mathf.RoundToInt(d) + " м", null);
         }
 
         private static void DrawCompanionLabels(WorldView view)

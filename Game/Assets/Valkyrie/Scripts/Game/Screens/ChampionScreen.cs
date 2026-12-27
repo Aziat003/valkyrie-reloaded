@@ -68,7 +68,7 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(row, Ui.PanelLight);
                 if (!s.ChampionMet(def))
                 {
-                    GUI.Label(new Rect(row.x + 14, row.y + 4, row.width - 28, 24), "Ещё не встретился", Ui.Label);
+                    GUI.Label(new Rect(row.x + 14, row.y + 4, row.width - 28, 24), def.IsFemale ? "Ещё не встретилась" : "Ещё не встретился", Ui.Label);
                     GUI.Label(new Rect(row.x + 14, row.y + 28, row.width - 28, 54), def.Rumor, Ui.Small);
                     y += 92;
                     continue;

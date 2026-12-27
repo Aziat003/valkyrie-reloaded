@@ -160,6 +160,7 @@ namespace Valkyrie.Core.Content
 
             w.Build(StructureKind.BurntYurt, 83f, 123f, 40f, 3.5f); // крайняя, ближе всех к воде
             WorldPoint grave = w.Place(PlaceGrave).Position;
+            w.OpeningView = grave;
             w.Build(StructureKind.Grave, grave.X, grave.Z - 2.8f, 0f, 1.3f);
 
             w.Pier = P(fisher.X + 5f, WorldMap.ShoreZ(fisher.X + 5f));
