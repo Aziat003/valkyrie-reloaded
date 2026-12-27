@@ -70,6 +70,7 @@ public class CraftCapture : MonoBehaviour
         GameSession s = R.Session;
         string msg;
         yield return Wait(1f);
+        WorldPoint home = R.World.HeroPosition; // тихое место без врагов
 
         // Добыча на берегу: по одному месту каждого вида
         foreach (MaterialKind kind in new[] { MaterialKind.Wood, MaterialKind.Stone })
@@ -90,6 +91,10 @@ public class CraftCapture : MonoBehaviour
         Debug.Log("CAP wood " + s.Crafting.Wood + " stone " + s.Crafting.Stone);
 
         // Оружие за спиной
+        R.WorldView.Contact = null;
+        R.World.HeroPosition = home;
+        R.WorldView.SyncHero();
+        yield return Wait(1f);
         foreach (string id in new[] { WeaponContent.Sword0, WeaponContent.Staff0, WeaponContent.Spear0 })
         {
             s.EquipHero(id, out msg);
@@ -120,8 +125,9 @@ public class CraftCapture : MonoBehaviour
         foreach (string id in new[] { WeaponContent.Sword0, WeaponContent.Sword2, WeaponContent.Staff0, WeaponContent.Staff2, WeaponContent.Spear2 })
         {
             s.State.Hero.InjuredUntilDay = 0;
+            s.EquipHero(id, out msg); // в списке боя только лучшее каждого вида, походное берём заранее
             R.StartSkirmish("e_shore");
-            R.SkirmishView.WantWeapon(R.SkirmishView.Weapons.FindIndex(w => w.Id == id));
+            Debug.Log("CAP held " + id + " = " + R.SkirmishView.HeldWeapon.Id);
             yield return Wait(0.4f);
             if (id == WeaponContent.Sword0) yield return Shot("08_intro");
             R.SkirmishView.Resume();
@@ -132,7 +138,8 @@ public class CraftCapture : MonoBehaviour
             yield return WaitFor(() => k.Action == HeroAction.Attack && k.ComboStep == 2 || k.Outcome != SkirmishOutcome.InProgress, 10f);
             for (int i = 0; i < 5; i++) { yield return Shot("09_" + id + "_finisher" + i); yield return Wait(0.06f); }
             block = true;
-            yield return Wait(0.5f); yield return Shot("09_" + id + "_block");
+            yield return WaitFor(() => k.Blocking || k.Outcome != SkirmishOutcome.InProgress, 3f);
+            yield return Wait(0.15f); yield return Shot("09_" + id + "_block");
             block = false;
             yield return WaitFor(() => k.Outcome != SkirmishOutcome.InProgress, 60f);
             Debug.Log("CAP " + id + " " + k.Outcome + " slain " + k.Slain + "/" + k.VanguardSize + " t " + k.Elapsed);

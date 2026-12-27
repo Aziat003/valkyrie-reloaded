@@ -319,12 +319,14 @@ namespace Valkyrie.Game
             if (Screen == ScreenId.Hero && _hero.ShowsToasts) return;
             // В открытом мире низ экрана занят подсказками, поэтому сообщения идут сверху
             bool top = Screen == ScreenId.World;
-            // На этих экранах низ занят карточками во всю ширину, сообщения прижаты к правому краю
-            bool side = Screen == ScreenId.Settlement || Screen == ScreenId.Workshop || Screen == ScreenId.Champions;
-            float y = top ? CommonPanels.TopBarHeight + 14 : Ui.Height - 60;
+            // На этих экранах низ занят карточками и кнопками, у каждого своё свободное место
+            float x = Ui.Width / 2 - 380, w = 760, y = top ? CommonPanels.TopBarHeight + 14 : Ui.Height - 60;
+            if (Screen == ScreenId.Settlement) { x = Ui.Width - 516; w = 500; }
+            else if (Screen == ScreenId.Workshop) { x = Ui.Width / 2 - 200; w = 464; }
+            else if (Screen == ScreenId.Champions) { x = 20; w = 352; y = Ui.Height - 264; }
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
-                var r = side ? new Rect(Ui.Width - 516, y, 500, 44) : new Rect(Ui.Width / 2 - 380, y, 760, 44);
+                var r = new Rect(x, y, w, 44);
                 Ui.Fill(r, new Color(0, 0, 0, 0.75f));
                 GUI.Label(r, _toasts[i], Ui.Center);
                 y += top ? 50 : -50;

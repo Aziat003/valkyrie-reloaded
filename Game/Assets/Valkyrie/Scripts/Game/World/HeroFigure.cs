@@ -245,7 +245,8 @@ namespace Valkyrie.Game.World
             bool hilt = WeaponKind == WeaponKind.Sword || WeaponKind == WeaponKind.Axe;
             Weapon.SetParent(drawn ? Hand[1] : Torso, false);
             Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : hilt ? new Vector3(0.21f, 0.50f, -0.19f) : new Vector3(0.06f, 0.22f, -0.19f);
-            Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, hilt ? 152f : 28f);
+            Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(hilt ? 10f : 0f, 0f, hilt ? 152f : 28f); // клинок лежит поверх накидки
+            if (!drawn && WeaponKind == WeaponKind.Axe) Weapon.localRotation *= Quaternion.Euler(0f, 90f, 0f); // лезвие плашмя к спине
         }
     }
 }

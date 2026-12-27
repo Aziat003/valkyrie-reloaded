@@ -98,7 +98,7 @@ namespace Valkyrie.Game.Screens
                         root.Save();
                     }
                 }
-                if (sq.IsVeteran && Ui.Btn(new Rect(bx, row.y + 34, 160, 26), "Оставить наставником")) _confirmMentor = sq;
+                if (sq.IsVeteran && Ui.Btn(new Rect(bx, row.y + 34, 160, 26), "Оставить наставником", true, new GUIStyle(Ui.Button) { fontSize = 14, wordWrap = false, padding = new RectOffset(2, 2, 2, 2) })) _confirmMentor = sq;
             });
 
             GUI.enabled = true;
