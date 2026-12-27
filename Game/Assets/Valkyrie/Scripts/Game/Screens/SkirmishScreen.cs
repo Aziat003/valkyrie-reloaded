@@ -141,7 +141,7 @@ namespace Valkyrie.Game.Screens
             SkirmishResult res = root.SkirmishResult;
             string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Героиня ранена" : "Отход к армии";
             Rect r = Window(380, title);
-            string text = "Сражено врагов: " + Ui.Colored(res.Slain.ToString(), Ui.Accent) + " из " + res.VanguardSize + "\n" +
+            string text = "Сражено врагов: " + Ui.Colored(res.Slain.ToString(), Ui.Accent) + " из " + res.VanguardSize + (res.TotalLosses < res.Slain ? ", но враг поднял " + Ui.Colored((res.Slain - res.TotalLosses).ToString(), Ui.Bad) : "") + "\n" +
                           "На битву не выйдут: " + Ui.Colored(LossesText(root, res), Ui.Good) + "\n";
             foreach (string m in res.Messages) text += "\n" + m;
             GUI.Label(new Rect(r.x + 36, r.y + 70, r.width - 72, 220), text, Ui.Body);

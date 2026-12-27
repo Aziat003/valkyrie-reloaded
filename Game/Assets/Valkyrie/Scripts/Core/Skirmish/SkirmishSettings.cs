@@ -32,8 +32,8 @@ namespace Valkyrie.Core.Skirmish
         public float WaveCooldown = 4f;
 
         // Враги: одно существо из отряда в личном бою
-        public float EnemyHealthScale = 5f;
-        public float EnemyDamageScale = 4.6f;
+        public float EnemyHealthScale = 6f;
+        public float EnemyDamageScale = 4.2f;
 
         // Итоги
         public int MoraleCleared = 5;

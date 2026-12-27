@@ -25,6 +25,7 @@ namespace Valkyrie.Game.Skirmishes
         {
             public SkirmishFoe Foe;
             public Transform Root;
+            public Renderer Body;
             public Transform Mark;     // красный след: враг замахнулся
             public float Phase;
             public float Flinch;       // дёргается от удара
@@ -267,6 +268,7 @@ namespace Valkyrie.Game.Skirmishes
         private void AddFoe(SkirmishFoe f)
         {
             var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
+            a.Body = a.Root.Find("Модель").GetComponent<Renderer>();
             a.Mark = SkirmishModels.Arc("Замах", _root, _mats, f.Reach - 0.25f, f.Reach + 0.25f, 100f, SkirmishModels.Danger);
             a.Mark.gameObject.SetActive(false);
             _foes.Add(a);
@@ -430,6 +432,17 @@ namespace Valkyrie.Game.Skirmishes
             _rig.Follow(false, Skirmish.HeroSpeed, dt);
             if (_shake > 0f) focus += Random.insideUnitSphere * _shake * 0.35f;
             _rig.Place(_camera, focus, _map.GroundHeight, dt);
+
+            // Враг между камерой и героиней становится сквозным, как деревья
+            Vector3 eye = _camera.transform.position;
+            Vector3 line = focus - eye;
+            foreach (FoeActor a in _foes)
+            {
+                Vector3 to = a.Root.position + Vector3.up * 1.2f - eye;
+                float along = Vector3.Dot(to, line) / Mathf.Max(0.01f, line.sqrMagnitude);
+                Material m = along < 0.8f && (to - line * Mathf.Clamp01(along)).magnitude < 3f ? _mats.Forest : _mats.Lit;
+                if (a.Body.sharedMaterial != m) a.Body.sharedMaterial = m;
+            }
         }
 
         /// <summary>Точка мира в координатах интерфейса.</summary>

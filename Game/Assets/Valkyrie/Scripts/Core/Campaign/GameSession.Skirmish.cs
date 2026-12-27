@@ -131,7 +131,6 @@ namespace Valkyrie.Core.Campaign
                     r.Messages.Add("Свои вынесли героиню без сознания. В этой битве она не колдует.");
                     r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор одна она не выйдет.");
                     r.Messages.Add("Мораль " + s.MoraleFallen + ". Враг ободрён: +" + s.FallenEnemyAttackBonus + " к атаке в этой битве.");
-                    if (r.TotalLosses < r.Slain) r.Messages.Add("Часть сражённых враг успел поднять.");
                     break;
                 default:
                     ChangeMorale(s.MoraleWithdrawn);
