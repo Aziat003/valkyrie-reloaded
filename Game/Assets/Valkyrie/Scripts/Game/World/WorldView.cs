@@ -191,6 +191,7 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(s, leader);
             _hero = HeroFigure.Create(_actors, _mats, look);
             HeroOutfit.LightArmor(_hero, _mats, look);
+            _hero.UseModel(leaderId);
             _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
             _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
             if (leader != null) AddCompanion(null, old);
@@ -202,15 +203,16 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(World.Game, ch);
             var c = new Companion { Id = ch != null ? ch.Id : "", Name = look.Name, Figure = HeroFigure.Create(_actors, _mats, look), Horse = WorldModels.Horse(_actors, _mats), Heading = _motor.Heading };
             HeroOutfit.LightArmor(c.Figure, _mats, look);
+            c.Figure.UseModel(c.Id);
             WorldPoint p;
             c.Position = old.TryGetValue(c.Id, out p) ? p : World.Map.NearestStand(PartySlot(_party.Count));
             _party.Add(c);
         }
 
-        /// <summary>Место спутника за спиной ведущего, полукругом.</summary>
+        /// <summary>Место спутника за плечом ведущего, в стороне от взгляда камеры. Второй ряд ближе к середине и дальше.</summary>
         private WorldPoint PartySlot(int index)
         {
-            float a = (_motor.Heading + 180f + (index % 2 == 0 ? 38f : -38f) * (1 + index / 2) - (index % 2 == 0 ? 0f : 4f)) * Mathf.Deg2Rad;
+            float a = (_motor.Heading + 180f + (index % 2 == 0 ? 60f : -64f) * (index / 2 % 2 == 0 ? 1f : 0.6f)) * Mathf.Deg2Rad;
             float d = (_motor.Mounted ? 5.5f : 2.8f) + index / 2 * 1.4f; // второй ряд дальше, чтобы не стоять вплотную
             return new WorldPoint(_heroPos.X + Mathf.Sin(a) * d, _heroPos.Z + Mathf.Cos(a) * d);
         }
@@ -262,6 +264,7 @@ namespace Valkyrie.Game.World
                 t.localRotation = turn;
                 c.Figure.Seated = rides;
                 c.Figure.Animate(c.Speed, false, dt);
+                c.Figure.Veil((c.Figure.Hips.position - _camera.transform.position).magnitude < 1.7f);
             }
         }
 
@@ -1132,6 +1135,7 @@ namespace Valkyrie.Game.World
             Transform home = mounted ? _horse.Saddle : _actors;
             if (h.parent != home) h.SetParent(home, false);
             _hero.Seated = mounted;
+            _hero.Working = _chop > 0f;
             _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / 0.7f) * Mathf.PI) : 0f;
             if (mounted)
             {
@@ -1233,7 +1237,7 @@ namespace Valkyrie.Game.World
             Vector3 eye = _camera.transform.position;
             for (int i = 0; i < _walls.Count; i++)
             {
-                bool inside = _walls[i].Contains(eye.x, eye.y, eye.z);
+                bool inside = _view.Cornered && _walls[i].Contains(eye.x, eye.y, eye.z);
                 if (inside == _wallHidden[i]) continue;
                 _wallHidden[i] = inside;
                 foreach (Renderer r in _wallRoots[i].GetComponentsInChildren<Renderer>()) r.shadowCastingMode = inside ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;

@@ -155,7 +155,7 @@ public class PolishCapture : MonoBehaviour
             yield return Shot("11_" + node);
         }
         // Новые постройки вблизи: загон и сруб, коновязь, вышка у брода
-        foreach (var v in new[] { ("camp", 56f, 156f, 0f), ("camp", 98f, 157f, 50f), ("camp", 101f, 146f, 25f), ("camp", 102f, 163f, 233f), ("camp", 99f, 160.7f, 233f), ("ford", 211f, 178f, 320f) })
+        foreach (var v in new[] { ("camp", 56f, 156f, 0f), ("camp", 100f, 157f, 50f), ("camp", 101f, 146f, 25f), ("camp", 102f, 163f, 233f), ("camp", 101f, 160.7f, 233f), ("ford", 211f, 178f, 320f) })
         {
             R.Session.State.CurrentNodeId = v.Item1;
             place.Invoke(R, new object[] { v.Item1, null });

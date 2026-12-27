@@ -27,6 +27,8 @@ namespace Valkyrie.Game.World
 
         /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
         [System.NonSerialized] public bool Seated;
+        /// <summary>Рубит дерево или камень: руки двигает вызывающий.</summary>
+        [System.NonSerialized] public bool Working;
         /// <summary>0..1: наклон к земле, когда собирает траву.</summary>
         [System.NonSerialized] public float Crouch;
 
@@ -167,6 +169,7 @@ namespace Valkyrie.Game.World
         /// <summary>speed — метры в секунду по земле, airborne — в прыжке или падении.</summary>
         public void Animate(float speed, bool airborne, float dt)
         {
+            if (_model != null) MoveModel(speed);
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * dt));
             _air = Mathf.MoveTowards(_air, airborne && !Seated ? 1f : 0f, dt * 7f);
             if (Seated) { Sit(); return; }
@@ -210,6 +213,54 @@ namespace Valkyrie.Game.World
             Head.localRotation = Quaternion.Euler(-4f * run - 6f * sprint - 14f * Crouch, Mathf.Sin(_phase) * -5f * run, 0f);
             Braid.localRotation = Quaternion.Euler(8f + 34f * run + 14f * sprint + Mathf.Sin(_phase * 2f) * 6f * run + breath, Mathf.Sin(_phase) * 10f * run, 0f);
             Drape(run, sprint);
+        }
+
+        // ------------------------------------------------------------------
+        // Готовая модель
+        // ------------------------------------------------------------------
+
+        private Transform _model;
+        private Animator _animator;
+        private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
+        private bool _plainShown = true, _veiled;
+
+        /// <summary>
+        /// Показать вместо фигуры из кода модель Resources/Models/&lt;id&gt;, если она есть. Вызывать, когда герой уже одет.
+        /// Движений для седла и для работы топором у моделей пока нет, там видна прежняя фигура.
+        /// </summary>
+        public void UseModel(string id)
+        {
+            GameObject prefab = string.IsNullOrEmpty(id) ? null : Resources.Load<GameObject>("Models/" + id);
+            if (prefab == null) return;
+            _plain = GetComponentsInChildren<Renderer>(true);
+            _model = Instantiate(prefab, transform, false).transform;
+            _model.gameObject.AddComponent<ReadyModel>();
+            _animator = _model.GetComponentInChildren<Animator>();
+            if (_animator != null) _animator.applyRootMotion = false;
+            MoveModel(0f);
+        }
+
+        private void MoveModel(float speed)
+        {
+            bool plain = Seated || Working;
+            if (_plainShown != plain)
+            {
+                _plainShown = plain;
+                foreach (Renderer r in _plain) if (r != null) r.enabled = plain;
+                _model.gameObject.SetActive(!plain);
+            }
+            if (plain) return;
+            if (_animator != null) _animator.SetFloat("Speed", speed);
+            _model.localRotation = Quaternion.Euler(28f * Crouch, 0f, 0f);
+        }
+
+        /// <summary>Фигура у самой камеры: остаётся только тень.</summary>
+        public void Veil(bool on)
+        {
+            if (_veiled == on) return;
+            _veiled = on;
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+                r.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         private void Sit()
@@ -260,7 +311,7 @@ namespace Valkyrie.Game.World
             // Меч и топор за спиной висят рукоятью вверх, древки торчат над плечом
             bool hilt = WeaponKind == WeaponKind.Sword || WeaponKind == WeaponKind.Axe;
             Weapon.SetParent(drawn ? Hand[1] : Torso, false);
-            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : hilt ? new Vector3(0.21f, 0.50f, -0.19f) : new Vector3(0.06f, 0.22f, -0.19f);
+            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : hilt ? new Vector3(0.21f, 0.50f, -0.21f) : new Vector3(0.06f, 0.22f, -0.21f);
             Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(hilt ? 10f : 0f, 0f, hilt ? 152f : 28f); // клинок лежит поверх накидки
             if (!drawn && WeaponKind == WeaponKind.Axe) Weapon.localRotation *= Quaternion.Euler(0f, 90f, 0f); // лезвие плашмя к спине
         }

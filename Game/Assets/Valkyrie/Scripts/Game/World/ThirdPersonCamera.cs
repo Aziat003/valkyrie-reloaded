@@ -18,6 +18,9 @@ namespace Valkyrie.Game.World
         public float Sensitivity = 2.6f;
 
         private const float MountedScale = 1.55f;
+        private const float Closest = 1.6f;
+        /// <summary>Стена за спиной так близко, что отойти некуда: камера окажется внутри дома.</summary>
+        public bool Cornered { get; private set; }
         private float _shownDistance = 5.2f;
         private float _fov = 55f;
         private float _clear = 5.2f; // сколько места за спиной до ближайшей стены
@@ -60,11 +63,12 @@ namespace Valkyrie.Game.World
             }
             if (walls != null)
             {
-                // К стене камера прижимается сразу, а отъезжает плавно
+                // К стене камера прижимается за десятую долю секунды, а отъезжает не спеша
                 float clear = _shownDistance;
                 foreach (SightWall w in walls) clear = Mathf.Min(clear, w.Clear(focus.x, focus.y, focus.z, back.x, back.y, back.z, _shownDistance));
-                _clear = clear < _clear ? clear : Mathf.Lerp(_clear, clear, 1f - Mathf.Exp(-6f * dt));
-                dist = Mathf.Min(dist, Mathf.Max(1.6f, _clear - 0.2f));
+                _clear = Mathf.Lerp(Mathf.Min(_clear, _shownDistance), clear, 1f - Mathf.Exp((clear < _clear ? -28f : -6f) * dt));
+                Cornered = clear < Closest + 0.2f;
+                dist = Mathf.Min(dist, Mathf.Max(Closest, _clear - 0.2f));
             }
             Vector3 pos = focus + back * dist;
             pos.y = Mathf.Max(pos.y, Mathf.Max(0f, ground(pos.x, pos.z)) + 0.35f);
