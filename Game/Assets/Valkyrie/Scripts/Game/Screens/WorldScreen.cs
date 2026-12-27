@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
 using Valkyrie.Game.UI;
@@ -16,6 +17,8 @@ namespace Valkyrie.Game.Screens
     public class WorldScreen
     {
         private const float MapSize = 250f;
+        private static readonly Color WoodDot = new Color(0.80f, 0.55f, 0.30f);
+        private static readonly Color StoneDot = new Color(0.62f, 0.76f, 0.86f);
 
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
         private bool _help = true;
@@ -44,6 +47,7 @@ namespace Valkyrie.Game.Screens
             if (!modal)
             {
                 Collect(root, view, w);
+                root.Toast(view.TakeMinedText());
                 PlaceDef near = NearestPlace(view, w);
                 Event e = Event.current;
                 bool act = e.type == EventType.KeyDown && e.keyCode == KeyCode.E;
@@ -57,6 +61,14 @@ namespace Valkyrie.Game.Screens
                     {
                         if (act) e.Use();
                         root.Toast(view.GatherHerb());
+                    }
+                }
+                else if (view.DepositInReach >= 0)
+                {
+                    if (DrawDeposit(view, w) || act)
+                    {
+                        if (act) e.Use();
+                        root.Toast(view.Chop());
                     }
                 }
                 else if (near != null)
@@ -129,6 +141,16 @@ namespace Valkyrie.Game.Screens
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 10, r.y + 5, r.width - 20, 28), "<b>" + Ui.Colored(WorldSession.HerbName(kind), Ui.Accent) + "</b>, " + WorldSession.HerbUse(kind), Ui.Center);
             return Ui.Btn(new Rect(r.x + 110, r.y + 50, 240, 40), "Собрать  [E]");
+        }
+
+        private static bool DrawDeposit(WorldView view, WorldSession w)
+        {
+            bool wood = w.Deposits[view.DepositInReach].Material == MaterialKind.Wood;
+            var r = new Rect(Ui.Width / 2 - 230, Ui.Height - 190, 460, 104);
+            Ui.PanelBox(r);
+            GUI.Label(new Rect(r.x + 10, r.y + 5, r.width - 20, 28),
+                "<b>" + Ui.Colored(wood ? "Поваленные стволы" : "Годный камень", Ui.Accent) + "</b>, для мастерской +" + w.Game.Settings.Crafting.DepositYield, Ui.Center);
+            return Ui.Btn(new Rect(r.x + 110, r.y + 50, 240, 40), (wood ? "Рубить" : "Колоть") + "  [E]");
         }
 
         private void DrawMenu(GameRoot root)
@@ -306,6 +328,9 @@ namespace Valkyrie.Game.Screens
             GUI.DrawTexture(map, view.MapTexture);
             foreach (PlaceDef p in w.Def.Places)
                 if (w.IsFound(p)) Dot(map, w, p.Position, 9f, Ui.Accent);
+            for (int i = 0; i < w.Deposits.Count; i++) // добычу видно только поблизости: её всё равно нужно поискать
+                if (w.Deposits[i].Position.DistanceTo(view.HeroPoint) < 60f && w.DepositIsFull(i))
+                    Dot(map, w, w.Deposits[i].Position, 5f, w.Deposits[i].Material == MaterialKind.Wood ? WoodDot : StoneDot);
             foreach (WorldView.FoeInfo f in view.Foes())
                 if (f.Position.DistanceTo(view.HeroPoint) < 80f) Dot(map, w, f.Position, 8f, Ui.Bad);
 
@@ -327,7 +352,7 @@ namespace Valkyrie.Game.Screens
         {
             string horse = view.Mounted ? "F — спешиться" : view.HorseIsNear ? "F — сесть на коня" : "F — подозвать коня";
             string text = _help
-                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие · Alt — курсор · Esc — пауза · H — скрыть"
+                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие, сбор · Alt — курсор · Esc — пауза · H — скрыть"
                 : "H — подсказка";
             float width = Ui.Small.CalcSize(new GUIContent(text)).x + 24f;
             var r = new Rect(16, Ui.Height - 40, width, 28);

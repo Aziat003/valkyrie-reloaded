@@ -15,7 +15,7 @@ namespace Valkyrie.Core.Content
         {
             Add(c, new WeaponDef { Id = Spear0, Name = Names.WeaponSpear0, Kind = WeaponKind.Spear, Description = "Держит врага на расстоянии. Ровный урон, широкий взмах." });
             Add(c, new WeaponDef { Id = Sword0, Name = Names.WeaponSword0, Kind = WeaponKind.Sword, Description = "Бьёт быстро и вблизи, легче отбивает удары." });
-            Add(c, new WeaponDef { Id = Staff0, Name = Names.WeaponStaff0, Kind = WeaponKind.Staff, Description = "Магия издалека. Вблизи опасно: блок слабый, удар медленный." });
+            Add(c, new WeaponDef { Id = Staff0, Name = Names.WeaponStaff0, Kind = WeaponKind.Staff, Description = "Магия издалека. Волна силы мощнее и дешевле, зато блок слабый." });
 
             Add(c, new WeaponDef { Id = Spear1, Name = Names.WeaponSpear1, Kind = WeaponKind.Spear, Tier = 1, Wood = 10, Stone = 4, Gold = 40, DamagePercent = 20, Attack = 1, Defense = 2,
                 Description = "Лёгкое древко и каменный наконечник." });

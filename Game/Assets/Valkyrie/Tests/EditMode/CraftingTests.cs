@@ -53,6 +53,13 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Hero_BestWeapons_OnePerKind()
+        {
+            _s.Crafting.Store.AddRange(new[] { WeaponContent.Staff1, WeaponContent.Staff2, WeaponContent.Bow2 });
+            CollectionAssert.AreEquivalent(new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff2 }, _s.HeroBestWeapons().ConvertAll(w => w.Id));
+        }
+
+        [Test]
         public void Champion_WeaponAddsStats_AndLeavesWhenPathChanges()
         {
             _s.State.Champions.Add(new ChampionState { Id = ChampionContent.Archer, RankId = ChampionContent.Hunter, Experience = 1000 });

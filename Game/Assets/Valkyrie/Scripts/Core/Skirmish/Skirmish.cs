@@ -230,6 +230,11 @@ namespace Valkyrie.Core.Skirmish
                     // Короткий выпад вперёд, чтобы удары доставали отступающих
                     if (!Style.IsRanged && ActionTime < (finisher ? Style.FinisherHitAt : Style.AttackHitAt))
                         HeroPosition = Walk(HeroPosition, Sin(HeroHeading) * 4.5f * dt, Cos(HeroHeading) * 4.5f * dt);
+                    if (Style.IsRanged && moving) // с посохом можно медленно отходить, не прекращая стрелять
+                    {
+                        HeroSpeed = WalkSpeed * 0.5f;
+                        HeroPosition = Walk(HeroPosition, mx * HeroSpeed * dt, mz * HeroSpeed * dt);
+                    }
                     if (!_hitDone && ActionTime >= (finisher ? Style.FinisherHitAt : Style.AttackHitAt))
                     {
                         _hitDone = true;
@@ -287,8 +292,9 @@ namespace Valkyrie.Core.Skirmish
             if (HeroStamina < Style.Stamina) return;
             Spend(Style.Stamina);
             Begin(HeroAction.Attack);
-            // Бьём туда, куда жмёт игрок, а без направления — куда смотрит камера; доводим на ближнего врага
-            float want = moving ? HeadingOf(mx, mz, HeroHeading) : HeadingOf(input.AimX, input.AimZ, HeroHeading);
+            // Стреляем туда, куда смотрит камера, чтобы можно было отступать и отстреливаться.
+            // Вблизи бьём туда, куда жмёт игрок, а без направления — куда смотрит камера; доводим на ближнего врага
+            float want = moving && !Style.IsRanged ? HeadingOf(mx, mz, HeroHeading) : HeadingOf(input.AimX, input.AimZ, HeroHeading);
             SkirmishFoe best = null;
             float bestScore = float.MaxValue;
             foreach (SkirmishFoe f in Foes)

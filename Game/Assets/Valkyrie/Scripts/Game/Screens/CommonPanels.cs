@@ -1,5 +1,6 @@
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Game.UI;
 
@@ -24,11 +25,16 @@ namespace Valkyrie.Game.Screens
                 "    Золото: " + Ui.Colored(st.Gold.ToString(), Ui.Accent) +
                 "    Провизия: " + Ui.Colored(st.Provisions.ToString(), st.Provisions < s.ProvisionsPerDay * 2 ? Ui.Bad : Ui.Good) +
                 " (−" + s.ProvisionsPerDay + "/день)" +
+                "    Дерево: " + Ui.Colored(s.Crafting.Wood.ToString(), Ui.Accent) +
+                "    Камень: " + Ui.Colored(s.Crafting.Stone.ToString(), Ui.Accent) +
                 "    Мораль: " + Ui.Colored(st.Morale + " · " + morale, mc) +
                 "    " + st.Hero.Name + ", ур. " + st.Hero.Level + " (" + st.Hero.Experience + "/" + s.XpToNextLevel + ")" +
                 "    Лидерство: " + s.LeadershipUsed + "/" + st.Hero.Leadership +
                 "    Мана: " + st.Hero.Mana + "/" + st.Hero.MaxMana;
-            GUI.Label(new Rect(16, 0, Ui.Width - 140, TopBarHeight), text, Ui.LabelMiddle);
+            var line = new GUIStyle(Ui.LabelMiddle);
+            float room = Ui.Width - 150;
+            while (line.fontSize > 13 && line.CalcSize(new GUIContent(text)).x > room) line.fontSize--;
+            GUI.Label(new Rect(16, 0, room, TopBarHeight), text, line);
             if (Ui.Btn(new Rect(Ui.Width - 120, 10, 108, 36), "Меню")) root.GoToMainMenu();
         }
 
@@ -50,9 +56,10 @@ namespace Valkyrie.Game.Screens
                                (sq.Wounded > 0 ? Ui.Colored("  раненых: " + sq.Wounded, Ui.Bad) : "") +
                                "  боёв: " + sq.BattlesSurvived +
                                (sq.Trained ? Ui.Colored("  обучены", Ui.Good) : "");
+                if (sq.IsAway) line2 = Ui.Colored(AwayText(s, sq), Ui.Accent);
                 GUI.Label(new Rect(row.x + 8, row.y + 4, row.width - 16, 26), name, Ui.Label);
                 GUI.Label(new Rect(row.x + 8, row.y + 32, row.width - 16, 26),
-                    line2 + "   " + Ui.Colored("атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted), Ui.Small);
+                    line2 + "   " + (sq.IsAway ? "" : Ui.Colored("атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted)), Ui.Small);
                 if (extraButtons != null) extraButtons(sq, row);
                 y += 70;
             }
@@ -62,6 +69,13 @@ namespace Valkyrie.Game.Screens
                 y += 36;
             }
             Champions(root, area, y + 6);
+        }
+
+        /// <summary>Куда ушёл отряд и когда вернётся.</summary>
+        public static string AwayText(GameSession s, Squad sq)
+        {
+            ExpeditionDef e = s.Content.Expeditions.Find(x => x.Id == sq.AwayTo);
+            return "В походе: " + (e != null ? e.Name : "") + ", ещё " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн.";
         }
 
         /// <summary>Герои отряда под списком отрядов и вход на их экран.</summary>
@@ -76,9 +90,11 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(row, Ui.PanelLight);
                 UnitDef def = s.Content.Unit(ch.RankId);
                 GUI.Label(new Rect(row.x + 8, row.y + 3, row.width - 16, 26), s.ChampionTitle(ch), Ui.Label);
+                WeaponDef w = s.ChampionWeapon(ch);
+                int attack = def.Attack + (w != null ? w.Attack : 0), defense = def.Defense + (w != null ? w.Defense : 0);
                 string status = ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
                 GUI.Label(new Rect(row.x + 8, row.y + 30, row.width - 16, 22),
-                    status + "   " + Ui.Colored("опыт " + ch.Experience + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health, Ui.Muted), Ui.Small);
+                    status + "   " + Ui.Colored("опыт " + ch.Experience + "   атк " + attack + " / защ " + defense + " / зд " + def.Health + (w != null ? "   " + w.Name : ""), Ui.Muted), Ui.Small);
                 y += 62;
             }
             string label = s.AnyChampionCanPromote ? Ui.Colored("Герои: выберите новое звание!", Ui.Accent)

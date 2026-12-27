@@ -1,4 +1,5 @@
 using UnityEngine;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.World;
 
 namespace Valkyrie.Game.World
@@ -372,6 +373,65 @@ namespace Valkyrie.Game.World
             leaves.ToObject("Листья", root, mats.Foliage, false);
             glow.ToObject("Свет", root, mats.Glow, false);
             return root;
+        }
+
+        /// <summary>Место добычи: поваленные стволы с пнём или россыпь камня с жилами.</summary>
+        public static Transform Deposit(MaterialKind kind, Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            if (kind == MaterialKind.Wood)
+            {
+                var bark = new Color(0.40f, 0.29f, 0.20f);
+                var cut = new Color(0.86f, 0.68f, 0.42f);
+                Vector3[] at = { new Vector3(-0.34f, 0.19f, 0f), new Vector3(0.10f, 0.19f, 0.08f), new Vector3(0.52f, 0.17f, -0.05f), new Vector3(-0.11f, 0.52f, 0.02f), new Vector3(0.30f, 0.50f, -0.04f) };
+                for (int i = 0; i < at.Length; i++)
+                {
+                    float r = 0.19f - 0.012f * i, length = 1.9f - 0.13f * i;
+                    b.Transform = Matrix4x4.TRS(at[i], Quaternion.Euler(90f, (i % 2 == 0 ? 3f : -4f), 0f), Vector3.one);
+                    b.Cone(new Vector3(0, -length / 2f, 0), r, r * 0.92f, length, 7, bark);
+                    b.Cone(new Vector3(0, -length / 2f - 0.012f, 0), r * 0.82f, r * 0.82f, 0.02f, 7, cut);
+                    b.Cone(new Vector3(0, length / 2f - 0.008f, 0), r * 0.76f, r * 0.76f, 0.02f, 7, cut);
+                }
+                b.Transform = Matrix4x4.identity;
+                b.Cone(new Vector3(-1.05f, -0.1f, 0.3f), 0.30f, 0.24f, 0.55f, 8, bark);
+                b.Cone(new Vector3(-1.05f, 0.44f, 0.3f), 0.21f, 0.21f, 0.03f, 8, cut);
+            }
+            else
+            {
+                var stone = new Color(0.53f, 0.56f, 0.60f);
+                var dark = new Color(0.40f, 0.43f, 0.48f);
+                var vein = new Color(0.52f, 0.72f, 0.84f);
+                b.Ball(new Vector3(0f, 0.38f, 0f), new Vector3(0.62f, 0.55f, 0.52f), stone, 7, 4, 0.18f, 3);
+                b.Ball(new Vector3(0.68f, 0.22f, 0.22f), new Vector3(0.38f, 0.32f, 0.36f), dark, 6, 4, 0.18f, 5);
+                b.Ball(new Vector3(-0.58f, 0.18f, 0.34f), new Vector3(0.34f, 0.26f, 0.30f), dark, 6, 4, 0.18f, 8);
+                b.Ball(new Vector3(0.18f, 0.12f, 0.72f), new Vector3(0.22f, 0.17f, 0.20f), stone, 6, 3, 0.18f, 9);
+                for (int i = 0; i < 4; i++) // светлые жилы: по ним видно, что камень годный
+                {
+                    b.Transform = Matrix4x4.TRS(new Vector3(-0.28f + 0.2f * i, 0.72f - 0.05f * Mathf.Abs(i - 1.5f), 0.18f - 0.1f * (i % 2)), Quaternion.Euler(20f * i - 25f, 40f * i, 24f - 18f * i), Vector3.one);
+                    b.Cone(Vector3.zero, 0.07f, 0f, 0.26f + 0.05f * (i % 2), 4, vein);
+                }
+                b.Transform = Matrix4x4.identity;
+            }
+            Transform t = b.ToObject(kind == MaterialKind.Wood ? "Поваленные стволы" : "Годный камень", parent, mats.Lit).transform;
+            return t;
+        }
+
+        /// <summary>Топор или кирка в руке, древко вдоль +Z.</summary>
+        public static Transform Tool(MaterialKind kind, Transform hand, WorldMaterials mats)
+        {
+            var steel = new Color(0.62f, 0.65f, 0.69f);
+            var b = new LowPolyBuilder { Transform = Matrix4x4.TRS(new Vector3(0f, -0.06f, 0f), Quaternion.Euler(90f, 0f, 0f), Vector3.one) };
+            b.Cone(new Vector3(0, -0.12f, 0), 0.018f, 0.016f, 0.72f, 6, new Color(0.46f, 0.34f, 0.23f));
+            // После поворота древко смотрит вперёд, а лезвие вниз, по ходу удара
+            if (kind == MaterialKind.Wood) b.Box(new Vector3(0, 0.54f, 0.07f), new Vector3(0.03f, 0.13f, 0.18f), steel);
+            else
+            {
+                b.Box(new Vector3(0, 0.55f, 0.10f), new Vector3(0.035f, 0.05f, 0.24f), steel);
+                b.Box(new Vector3(0, 0.55f, -0.09f), new Vector3(0.035f, 0.04f, 0.16f), steel);
+            }
+            Transform t = b.ToObject("Инструмент", hand, mats.Lit).transform;
+            t.gameObject.SetActive(false);
+            return t;
         }
 
         /// <summary>Человек на ногах (рыбак).</summary>

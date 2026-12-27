@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Crafting;
 
 namespace Valkyrie.Game.World
 {
@@ -29,12 +30,11 @@ namespace Valkyrie.Game.World
             Worn.Remove(f);
             f.Cape = null;
             f.Skirt = null;
-            f.Weapon = null;
         }
 
         /// <summary>
         /// Лёгкий походный доспех: нагрудник поверх рубахи, наплечник, наручи, пояс,
-        /// короткая юбка поверх штанов, высокие сапоги, накидка и копьё.
+        /// короткая юбка поверх штанов, высокие сапоги, накидка. Оружие отдельно: Arm.
         /// </summary>
         public static void LightArmor(HeroFigure f, WorldMaterials mats)
         {
@@ -143,20 +143,83 @@ namespace Valkyrie.Game.World
                 b.Triangle(c, d, e, Red);
             }
             b.ToObject("Ткань", f.Cape, mats.Foliage);
+        }
 
-            // Копьё
-            f.Weapon = HeroFigure.Bone("Копьё", f.Torso, Vector3.zero);
-            parts.Add(f.Weapon.gameObject);
-            b = new LowPolyBuilder();
-            b.Cone(new Vector3(0, -0.85f, 0), 0.015f, 0.014f, 1.7f, 6, Wood);
+        // ------------------------------------------------------------------
+        // Оружие. Рукоять в начале координат, остриё или навершие вдоль +Y.
+        // ------------------------------------------------------------------
+
+        /// <summary>Дать оружие; прежнее исчезает. После этого вызовите DrawWeapon, если его нужно держать в руке.</summary>
+        public static void Arm(HeroFigure f, WorldMaterials mats, WeaponDef weapon)
+        {
+            if (f.Weapon != null) Object.Destroy(f.Weapon.gameObject);
+            f.Weapon = HeroFigure.Bone(weapon.Name, f.Torso, Vector3.zero);
+            f.WeaponKind = weapon.Kind;
+            var b = new LowPolyBuilder();
+            var glow = new LowPolyBuilder();
+            if (weapon.Kind == WeaponKind.Sword) Sword(b, glow, weapon.Tier);
+            else if (weapon.Kind == WeaponKind.Staff) Staff(b, glow, weapon.Tier);
+            else Spear(b, glow, weapon.Tier);
+            b.ToObject("Модель", f.Weapon, mats.Lit);
+            if (glow.VertexCount > 0) glow.ToObject("Свет", f.Weapon, mats.Glow, false);
+            f.DrawWeapon(false);
+        }
+
+        private static readonly Color Bluestone = new Color(0.42f, 0.50f, 0.58f);
+        private static readonly Color Dawn = new Color(1f, 0.80f, 0.45f);
+        private static readonly Color Ice = new Color(0.50f, 0.86f, 1f);
+
+        private static void Spear(LowPolyBuilder b, LowPolyBuilder glow, int tier)
+        {
+            Color head = tier == 1 ? Bluestone : Steel;
+            float k = 1f + 0.22f * tier;
+            b.Cone(new Vector3(0, -0.85f, 0), 0.015f, 0.014f, 1.7f, 6, tier == 0 ? Wood : DarkLeather);
             b.Cone(new Vector3(0, 0.80f, 0), 0.022f, 0.022f, 0.08f, 6, Brass);
-            b.Transform = Matrix4x4.TRS(new Vector3(0, 0.87f, 0), Quaternion.identity, new Vector3(1f, 1f, 0.35f));
-            b.Cone(Vector3.zero, 0.024f, 0.046f, 0.07f, 4, Steel);
-            b.Cone(new Vector3(0, 0.07f, 0), 0.046f, 0f, 0.20f, 4, Steel);
+            b.Transform = Matrix4x4.TRS(new Vector3(0, 0.87f, 0), Quaternion.identity, new Vector3(k, k, 0.35f));
+            b.Cone(Vector3.zero, 0.024f, 0.046f, 0.07f, 4, head);
+            b.Cone(new Vector3(0, 0.07f, 0), 0.046f, 0f, 0.20f, 4, head);
             b.Transform = Matrix4x4.identity;
             b.Cone(new Vector3(0, 0.70f, 0), 0.040f, 0.018f, 0.10f, 6, Red);
-            b.ToObject("Древко", f.Weapon, mats.Lit);
-            f.DrawWeapon(false);
+            if (tier < 2) return;
+            // Светлая жила по обе стороны острия
+            for (int side = -1; side <= 1; side += 2)
+                glow.Box(new Vector3(0, 0.99f, side * 0.017f), new Vector3(0.014f, 0.17f, 0.006f), Dawn);
+        }
+
+        private static void Sword(LowPolyBuilder b, LowPolyBuilder glow, int tier)
+        {
+            Color blade = tier == 1 ? Bluestone : Steel;
+            float width = 0.052f + 0.012f * tier, length = 0.62f + 0.05f * tier;
+            b.Cone(new Vector3(0, -0.10f, 0), 0.017f, 0.015f, 0.18f, 6, DarkLeather);
+            b.Ball(new Vector3(0, -0.12f, 0), new Vector3(0.026f, 0.024f, 0.022f), Brass, 6, 4);
+            b.Box(new Vector3(0, 0.09f, 0), new Vector3(0.17f + 0.02f * tier, 0.026f, 0.034f), Brass);
+            // Клинок: сплющенный четырёхгранник с остриём
+            b.Transform = Matrix4x4.TRS(new Vector3(0, 0.10f, 0), Quaternion.identity, new Vector3(1f, 1f, 0.24f));
+            b.Cone(Vector3.zero, width * 0.92f, width, length, 4, blade);
+            b.Cone(new Vector3(0, length, 0), width, 0f, 0.13f, 4, blade);
+            b.Transform = Matrix4x4.identity;
+            if (tier < 2) return;
+            for (int side = -1; side <= 1; side += 2)
+                glow.Box(new Vector3(0, 0.12f + length * 0.45f, side * 0.0175f), new Vector3(0.012f, length * 0.8f, 0.006f), Ice);
+        }
+
+        private static void Staff(LowPolyBuilder b, LowPolyBuilder glow, int tier)
+        {
+            b.Cone(new Vector3(0, -0.80f, 0), 0.016f, 0.021f, 1.5f, 6, tier == 2 ? new Color(0.30f, 0.27f, 0.27f) : Wood);
+            b.Cone(new Vector3(0, 0.56f, 0), 0.028f, 0.030f, 0.10f, 6, Brass);
+            int claws = 3 + tier;
+            for (int i = 0; i < claws; i++) // ветви вокруг камня
+            {
+                b.Transform = Matrix4x4.TRS(new Vector3(0, 0.68f, 0), Quaternion.Euler(0, i * 360f / claws, 0) * Quaternion.Euler(24f, 0, 0), Vector3.one);
+                b.Cone(Vector3.zero, 0.015f, 0.011f, 0.11f, 5, Wood);
+                b.Transform *= Matrix4x4.TRS(new Vector3(0, 0.11f, 0), Quaternion.Euler(-48f, 0, 0), Vector3.one);
+                b.Cone(Vector3.zero, 0.011f, 0.003f, 0.13f, 5, Wood);
+            }
+            b.Transform = Matrix4x4.identity;
+            float r = 0.042f + 0.010f * tier;
+            glow.Cone(new Vector3(0, 0.80f, 0), r, 0f, 0.13f, 5, Ice);
+            glow.Transform = Matrix4x4.TRS(new Vector3(0, 0.80f, 0), Quaternion.Euler(180f, 0, 0), Vector3.one);
+            glow.Cone(Vector3.zero, r, 0f, 0.08f, 5, Ice);
         }
 
         private static Vector3 Ring(float angle, float radius, float y)

@@ -189,6 +189,19 @@ namespace Valkyrie.Core.Campaign
             return list;
         }
 
+        /// <summary>Лучшее из доступного героине, по одному каждого вида: копьё, меч, посох.</summary>
+        public List<WeaponDef> HeroBestWeapons()
+        {
+            var best = new List<WeaponDef>();
+            foreach (WeaponDef w in HeroWeaponChoices())
+            {
+                int i = best.FindIndex(x => x.Kind == w.Kind);
+                if (i < 0) best.Add(w);
+                else if (w.Tier > best[i].Tier) best[i] = w;
+            }
+            return best;
+        }
+
         public bool EquipHero(string weaponId, out string message)
         {
             WeaponDef w = Content.Weapon(weaponId);

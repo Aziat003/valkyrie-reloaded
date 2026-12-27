@@ -26,6 +26,7 @@ namespace Valkyrie.Game
         Skirmish,
         Battle,
         Champions,
+        Workshop,
         Report,
         End
     }
@@ -75,6 +76,7 @@ namespace Valkyrie.Game
         private readonly SkirmishScreen _skirmish = new SkirmishScreen();
         private readonly BattleScreen _battle = new BattleScreen();
         private readonly ChampionScreen _champions = new ChampionScreen();
+        private readonly WorkshopScreen _workshop = new WorkshopScreen();
         private ScreenId _championsBack = ScreenId.Map;
         private readonly ReportScreen _report = new ReportScreen();
         private readonly EndScreen _end = new EndScreen();
@@ -121,6 +123,12 @@ namespace Valkyrie.Game
                 }
             }
 
+            if (Session != null && Session.News.Count > 0)
+            {
+                foreach (string news in Session.News) Toast(news);
+                Session.News.Clear();
+            }
+
             UpdateWorld();
             if (Screen == ScreenId.Skirmish && SkirmishResult == null && CurrentSkirmish.Outcome != SkirmishOutcome.InProgress)
             {
@@ -162,6 +170,7 @@ namespace Valkyrie.Game
                 case ScreenId.Skirmish: _skirmish.Draw(this); break;
                 case ScreenId.Battle: _battle.Draw(this); break;
                 case ScreenId.Champions: _champions.Draw(this); break;
+                case ScreenId.Workshop: _workshop.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
                 case ScreenId.End: _end.Draw(this); break;
             }
@@ -178,7 +187,7 @@ namespace Valkyrie.Game
             get
             {
                 if (World == null || !World.HeroIsHere) return false;
-                return Screen == ScreenId.World || Screen == ScreenId.Event || Screen == ScreenId.Settlement || Screen == ScreenId.Report;
+                return Screen == ScreenId.World || Screen == ScreenId.Event || Screen == ScreenId.Settlement || Screen == ScreenId.Workshop || Screen == ScreenId.Report;
             }
         }
 
@@ -267,7 +276,7 @@ namespace Valkyrie.Game
             if (string.IsNullOrEmpty(message)) return;
             if (_toasts.Count == 0) _toastTimer = 3f;
             _toasts.Add(message);
-            if (_toasts.Count > 4) _toasts.RemoveAt(0);
+            if (_toasts.Count > 6) _toasts.RemoveAt(0);
         }
 
         private void DrawToasts()
@@ -353,6 +362,15 @@ namespace Valkyrie.Game
         {
             Save();
             Screen = _championsBack;
+        }
+
+        /// <summary>Мастерская и добыча: только из стойбища.</summary>
+        public void OpenWorkshop() { Screen = ScreenId.Workshop; }
+
+        public void CloseWorkshop()
+        {
+            Save();
+            Screen = ScreenId.Settlement;
         }
 
         public void TravelTo(string nodeId)
@@ -446,7 +464,15 @@ namespace Valkyrie.Game
             Screen = ScreenId.Skirmish;
             WorldView.SceneryOnly = true;
             WorldView.SetVisible(true);
-            SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera);
+            SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera, Session.HeroWeapon);
+        }
+
+        /// <summary>Сменить оружие перед личным боем: вылазка собирается заново с новым оружием.</summary>
+        public void ChangeSkirmishWeapon(string weaponId)
+        {
+            string msg;
+            if (!Session.EquipHero(weaponId, out msg)) { Toast(msg); return; }
+            StartSkirmish(CurrentSkirmish.EncounterId);
         }
 
         /// <summary>Вылазка закончена, начинается битва армий.</summary>
@@ -463,7 +489,7 @@ namespace Valkyrie.Game
         {
             if (!Session.CanFight)
             {
-                Toast("Некому сражаться: все воины ранены. Вылечите их в стойбище.");
+                Toast("Некому сражаться: воины ранены или в походе.");
                 return;
             }
             Save();

@@ -80,10 +80,12 @@ namespace Valkyrie.Game.Screens
             }
 
             if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, 320, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
+            if (Ui.Btn(new Rect(left.x + 350, left.yMax - 64, 380, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
 
             // --- Армия с кнопками лечения и наставничества ---
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, top, sideW, Ui.Height - top - 16), (sq, row) =>
             {
+                if (sq.IsAway) return;
                 float bx = row.xMax - 170;
                 if (sq.Wounded > 0)
                 {

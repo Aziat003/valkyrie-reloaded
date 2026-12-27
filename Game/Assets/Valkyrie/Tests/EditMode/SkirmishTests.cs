@@ -257,6 +257,26 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Staff_ShootsWhereCameraLooks_WhileRetreating()
+        {
+            _s.State.Hero.WeaponId = WeaponContent.Staff0;
+            Skirmish k = Start();
+            SkirmishFoe f = Nearest(k);
+            float before = f.Position.DistanceTo(k.HeroPosition);
+            SkirmishInput input = Toward(k.HeroPosition, f.Position);
+            input.MoveX = -input.MoveX;
+            input.MoveZ = -input.MoveZ;
+            input.Attack = true;
+            WorldPoint from = k.HeroPosition;
+            k.Step(Dt, input);
+            for (int i = 0; i < 14; i++) k.Step(Dt, input);
+            Assert.AreEqual(1, k.Bolts.Count);
+            Assert.Less(Math.Abs(Skirmish.DeltaAngle(k.Bolts[0].Heading, Skirmish.HeadingTo(from, f.Position))), 45f);
+            Assert.Greater(from.DistanceTo(k.HeroPosition), 0.2f, "Отступает, не прекращая стрелять");
+            Assert.Greater(before, 0f);
+        }
+
+        [Test]
         public void Staff_HitsFromAfar()
         {
             _s.State.Hero.WeaponId = WeaponContent.Staff0;

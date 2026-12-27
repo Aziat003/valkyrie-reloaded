@@ -61,6 +61,15 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
 - Вожаки (`UnitTags.Boss`) в личный бой не выходят. Опыт за сражённых даётся только после победы в битве, чтобы его нельзя было набирать отступлениями.
 - `SkirmishTests.Balance_SkillAndLevelMatter` печатает, как часто бот побеждает на разных уровнях. `tools/UnityCheck/SkirmishCapture.cs` снимает бой в собранной игре.
 
+## Оружие, материалы и мастерская
+
+- `Core/Crafting/WeaponDef` — оружие: цена, прибавки. `WeaponStyle` — как вид оружия ведёт себя в личном бою: дальность, скорость, отбив, снаряды. Новый вид: ещё один `WeaponStyle`, модель в `HeroOutfit.Arm` и поза в `SkirmishView.ShowHero`.
+- `WeaponContent` — список оружия и походов с ценами, `CraftingSettings` — добыча стойбища и мест на карте.
+- `GameSession.Crafting.cs` — дни идут только через `PassDays`: там работает стойбище и возвращаются отряды. Новости складываются в `News`, их показывает `GameRoot`.
+- Стойбище работает ограниченное число дней между победами: копить материалы отдыхом нельзя, нужно выбирать, что добывать и кого посылать.
+- `DepositField` расставляет места добычи по рельефу одинаково для всех партий, опустошённые помнит `CraftingState.Deposits` (по id локации).
+- `SkirmishTests.Balance_StarterWeaponsAreComparable` следит, чтобы ни одно походное оружие не стало заведомо лучшим. Снимки: `tools/UnityCheck/CraftCapture.cs`.
+
 ## Бой
 
 - Поле 11×8, гексы «остриём вверх», осевые координаты. Перевод в экранные — `HexLayout`.

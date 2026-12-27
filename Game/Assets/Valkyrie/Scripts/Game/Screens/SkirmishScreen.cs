@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Game.Skirmishes;
@@ -44,7 +45,7 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(warn, new Color(0, 0, 0, 0.7f));
                 GUI.Label(warn, Ui.Colored("За вешками вы отойдёте к своей армии", Ui.Accent), Ui.Center);
             }
-            string help = "ЛКМ — удар · ПКМ — блок · Пробел — уклонение · Q — волна силы · Shift — бег · Esc — пауза";
+            string help = "ЛКМ — " + (k.Style.IsRanged ? "выстрел" : "удар") + " · ПКМ — блок · Пробел — уклонение · Q — волна силы · Shift — бег · Esc — пауза";
             float width = Ui.Small.CalcSize(new GUIContent(help)).x + 24f;
             var r = new Rect(Ui.Width / 2 - width / 2, Ui.Height - 34, width, 26);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
@@ -69,7 +70,7 @@ namespace Valkyrie.Game.Screens
             Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.RoundToInt(k.HeroMaxHealth));
             Bar(new Rect(x, y + 32, 360, 12), k.HeroStamina / Skirmish.MaxStamina, StaminaColor, null);
             int max = root.Session.State.Hero.MaxMana;
-            Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.Settings.WaveManaCost);
+            Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.WaveCost);
         }
 
         private static void DrawFoes(GameRoot root, Skirmish k)
@@ -132,23 +133,69 @@ namespace Valkyrie.Game.Screens
 
         private static void DrawPause(GameRoot root, Skirmish k, SkirmishView view)
         {
-            Rect r = Window(430, view.Started ? "Пауза" : "Одна против передового отряда");
+            if (!view.Started && ChooseWeapon(root)) return;
+            Rect r = Window(view.Started ? 430 : 580, view.Started ? "Пауза" : "Одна против передового отряда");
             SkirmishSettings s = k.Settings;
             string text =
                 "Навстречу выйдут " + Ui.Colored(k.VanguardSize.ToString(), Ui.Bad) + " врагов. Кого сразите, тот не выйдет на битву.\n\n" +
                 Ui.Colored("WASD", Ui.Accent) + " — двигаться, " + Ui.Colored("мышь", Ui.Accent) + " — смотреть, " + Ui.Colored("Shift", Ui.Accent) + " — бежать\n" +
-                Ui.Colored("Левая кнопка", Ui.Accent) + " — удар, третий подряд самый сильный\n" +
+                Ui.Colored("Левая кнопка", Ui.Accent) + (k.Style.IsRanged ? " — выстрел туда, куда смотрит камера; третий подряд взрывается\n" : " — удар, третий подряд самый сильный\n") +
                 Ui.Colored("Правая кнопка", Ui.Accent) + " — блок; поднятый в последний миг отбивает удар и открывает врага\n" +
-                Ui.Colored("Пробел", Ui.Accent) + " — уклонение, " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + s.WaveManaCost + " маны\n\n" +
+                Ui.Colored("Пробел", Ui.Accent) + " — уклонение, " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + k.WaveCost + " маны\n\n" +
                 "Красный след под врагом — он замахнулся. Уйти к армии можно за край с вешками.\n" +
                 Ui.Colored("Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
             GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 270), text, Ui.Body);
+            if (!view.Started && DrawWeapons(root, new Rect(r.x + 36, r.y + 336, r.width - 72, 146))) return;
             bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
             if (Ui.Btn(new Rect(r.x + r.width / 2 - 170, r.yMax - 76, 340, 54), view.Started ? "Продолжить" : "К бою", true, Ui.BigButton) || enter)
             {
                 if (enter) Event.current.Use();
                 view.Resume();
             }
+        }
+
+        /// <summary>Клавиши 1, 2, 3 перед боем. true — оружие сменили, экран надо рисовать заново.</summary>
+        private static bool ChooseWeapon(GameRoot root)
+        {
+            Event e = Event.current;
+            if (e.type != EventType.KeyDown) return false;
+            int i = e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha9 ? e.keyCode - KeyCode.Alpha1
+                  : e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad9 ? e.keyCode - KeyCode.Keypad1 : -1;
+            List<WeaponDef> list = root.Session.HeroBestWeapons();
+            if (i < 0 || i >= list.Count) return false;
+            e.Use();
+            if (list[i] == root.Session.HeroWeapon) return false;
+            root.ChangeSkirmishWeapon(list[i].Id);
+            return true;
+        }
+
+        private static bool DrawWeapons(GameRoot root, Rect r)
+        {
+            List<WeaponDef> list = root.Session.HeroBestWeapons();
+            GUI.Label(new Rect(r.x, r.y, r.width, 26), "С чем выйти:", Ui.Label);
+            float gap = 12f, w = (r.width - gap * (list.Count - 1)) / list.Count;
+            for (int i = 0; i < list.Count; i++)
+            {
+                WeaponDef d = list[i];
+                bool on = d == root.Session.HeroWeapon;
+                var card = new Rect(r.x + i * (w + gap), r.y + 30, w, r.height - 30);
+                if (on) Ui.Fill(new Rect(card.x - 2, card.y - 2, card.width + 4, card.height + 4), Ui.Accent);
+                bool click = Ui.Btn(card, "");
+                GUI.Label(new Rect(card.x + 10, card.y + 6, w - 20, 26), Ui.Colored((i + 1) + ". " + d.Name, on ? Ui.Accent : Color.white), Ui.Label);
+                GUI.Label(new Rect(card.x + 10, card.y + 34, w - 20, card.height - 38), HeroWeaponText(root.Session, d), Ui.Small);
+                if (!click || on) continue;
+                root.ChangeSkirmishWeapon(d.Id);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Как этим видом оружия дерутся и насколько оно сильнее походного.</summary>
+        public static string HeroWeaponText(GameSession s, WeaponDef w)
+        {
+            foreach (WeaponDef basic in s.Content.Weapons.Values)
+                if (basic.Kind == w.Kind && basic.Tier == 0) return basic.Description + (w.DamagePercent > 0 ? Ui.Colored(" Урон +" + w.DamagePercent + "%.", Ui.Good) : "");
+            return w.Description;
         }
 
         private static void DrawResult(GameRoot root, Skirmish k)

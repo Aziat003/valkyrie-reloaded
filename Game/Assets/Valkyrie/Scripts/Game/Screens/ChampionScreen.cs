@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Game.UI;
 
@@ -180,6 +181,8 @@ namespace Valkyrie.Game.Screens
                 if (!s.InSettlement) GUI.Label(new Rect(r.x, r.y + 52, r.width, 24), "Лечить можно только в стойбище.", Ui.Small);
                 return;
             }
+            WeaponDef weapon = s.ChampionWeapon(ch);
+            GUI.Label(new Rect(r.x, r.y + 76, r.width, 24), "Оружие: " + (weapon != null ? Ui.Colored(weapon.Name, Ui.Accent) : "обычное, лучшее делают в мастерской"), Ui.Small);
             GUI.Label(new Rect(r.x, r.y, r.width, 26), "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, Ui.Label);
             List<string> next = s.Content.Rank(ch.RankId).Next;
             if (next.Count == 0)

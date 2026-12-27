@@ -34,6 +34,7 @@ namespace Valkyrie.Core.Crafting
     /// <summary>Как оружие ведёт себя в личном бою.</summary>
     public class WeaponStyle
     {
+        public WeaponKind Kind;
         public float Reach;
         public float Arc;             // полный угол удара, градусы
         public float DamageScale;
@@ -57,12 +58,14 @@ namespace Valkyrie.Core.Crafting
 
         public static readonly WeaponStyle Sword = new WeaponStyle
         {
+            Kind = WeaponKind.Sword,
             Reach = 2.2f, Arc = 150f, DamageScale = 0.82f, AttackTime = 0.34f, AttackHitAt = 0.13f, FinisherTime = 0.54f, FinisherHitAt = 0.22f,
             Stamina = 7f, BlockedShare = 0.12f, ParryWindow = 0.32f
         };
 
         public static readonly WeaponStyle Staff = new WeaponStyle
         {
+            Kind = WeaponKind.Staff,
             Reach = 13f, Arc = 60f, DamageScale = 0.95f, AttackTime = 0.5f, AttackHitAt = 0.2f, FinisherTime = 0.75f, FinisherHitAt = 0.34f,
             Stamina = 8f, BlockedShare = 0.5f, ParryWindow = 0.12f, WaveScale = 1.3f, WaveDiscount = 2, BoltSpeed = 17f, BoltSplash = 2.4f
         };

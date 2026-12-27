@@ -47,7 +47,7 @@ namespace Valkyrie.Core.Campaign
         public bool CanSkirmish(string encounterId, out string reason)
         {
             reason = null;
-            if (!CanFight) { reason = "Некому сражаться: все воины ранены."; return false; }
+            if (!CanFight) { reason = "Некому сражаться: воины ранены или в походе."; return false; }
             if (HeroIsInjured) { reason = State.Hero.Name + " ранена. Одна выйти сможет через " + HeroInjuryDaysLeft + " дн."; return false; }
             int n = 0;
             foreach (int c in SkirmishVanguard(Content.Encounter(encounterId))) n += c;

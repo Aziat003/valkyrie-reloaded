@@ -66,6 +66,17 @@ namespace Valkyrie.Game.Skirmishes
             return b.ToObject(name, parent, mats.Glow, false).transform;
         }
 
+        /// <summary>Снаряд посоха: ледяной осколок с хвостом, летит вдоль +Z.</summary>
+        public static Transform Bolt(bool big, Transform parent, WorldMaterials mats)
+        {
+            float k = big ? 1.8f : 1f;
+            var b = new LowPolyBuilder { Transform = Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)) };
+            b.Cone(Vector3.zero, 0.11f * k, 0f, 0.26f * k, 5, Color.white);
+            b.Transform = Matrix4x4.Rotate(Quaternion.Euler(-90f, 0f, 0f));
+            b.Cone(Vector3.zero, 0.11f * k, 0f, 0.85f * k, 5, big ? Gold : Water);
+            return b.ToObject("Снаряд", parent, mats.Glow, false).transform;
+        }
+
         private static Vector3 Direction(float degrees)
         {
             return new Vector3(Mathf.Sin(degrees * Mathf.Deg2Rad), 0f, Mathf.Cos(degrees * Mathf.Deg2Rad));

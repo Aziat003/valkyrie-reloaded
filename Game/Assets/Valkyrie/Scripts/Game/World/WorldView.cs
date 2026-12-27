@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
 
@@ -39,6 +40,10 @@ namespace Valkyrie.Game.World
         /// <summary>Номер травы, до которой герой может дотянуться, или -1.</summary>
         public int HerbInReach { get; private set; }
 
+        /// <summary>Номер места добычи рядом с героиней или -1.</summary>
+        public int DepositInReach { get; private set; }
+
+        private const float ChopTime = 1.7f; // три удара
         private WorldMaterials _mats;
         private Camera _camera;
         private Transform _scene;
@@ -57,6 +62,12 @@ namespace Valkyrie.Game.World
         private bool _cameraReady;
         private float _shownY;            // высота фигуры, сглаженная на кочках
         private float _gather;            // сколько ещё длится сбор травы
+        private float _chop;              // сколько ещё длится добыча
+        private int _chopping = -1;       // что именно добывает
+        private string _minedText;        // готовое сообщение о добыче
+        private readonly List<Transform> _deposits = new List<Transform>();
+        private Transform _axe, _pick;    // инструмент в руке, виден только за работой
+        private string _shownWeapon;
 
         private WorldPoint _horsePos;
         private float _horseHeading = 200f;
@@ -109,7 +120,8 @@ namespace Valkyrie.Game.World
             _motor.Mounted = World.State.Mounted;
             _horsePos = World.HorsePosition;
             _horsePath = null;
-            _gather = 0f;
+            _gather = _chop = 0f;
+            _chopping = -1;
             Contact = null;
             _cameraReady = false;
             foreach (FoeActor f in _foes) f.Calm = Mathf.Max(f.Calm, 2f);
@@ -389,6 +401,9 @@ namespace Valkyrie.Game.World
 
             _hero = HeroFigure.Create(_actors, _mats);
             HeroOutfit.LightArmor(_hero, _mats);
+            _shownWeapon = null;
+            _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
+            _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
             _horse = WorldModels.Horse(_actors, _mats);
             HerbInReach = -1;
             _herbs.Clear();
@@ -399,6 +414,16 @@ namespace Valkyrie.Game.World
                 t.localPosition = new Vector3(p.X, map.GroundHeight(p.X, p.Z), p.Z);
                 t.localRotation = Quaternion.Euler(0f, p.X * 31f, 0f);
                 _herbs[i] = t;
+            }
+
+            DepositInReach = -1;
+            _deposits.Clear();
+            foreach (DepositSpot d in World.Deposits)
+            {
+                Transform t = WorldModels.Deposit(d.Material, _actors, _mats);
+                t.localPosition = new Vector3(d.Position.X, map.GroundHeight(d.Position.X, d.Position.Z), d.Position.Z);
+                t.localRotation = Quaternion.Euler(0f, d.Position.X * 47f, 0f);
+                _deposits.Add(t);
             }
 
             PlaceDef fisher = map.Def.Place(UntalWorld.PlaceFisher);
@@ -515,6 +540,7 @@ namespace Valkyrie.Game.World
                 MoveHorse(dt);
                 foreach (FoeActor f in _foes) MoveFoe(f, dt);
                 FindHerb();
+                FindDeposit();
             }
             PlaceFigures(dt);
         }
@@ -536,7 +562,8 @@ namespace Valkyrie.Game.World
         {
             HeroInput input = InputSource();
             _gather = Mathf.Max(0f, _gather - dt);
-            if (_gather > 0f) input = default(HeroInput);
+            TickChop(dt);
+            if (_gather > 0f || _chop > 0f) input = default(HeroInput);
             if (input.Jump) _motor.Jump();
             Vector3 dir = _view.ToWorld(input.Right, input.Forward);
             _motor.Step(dir.x, dir.z, input.Sprint, dt);
@@ -556,7 +583,7 @@ namespace Valkyrie.Game.World
         /// <summary>Сесть на коня, спешиться или подозвать его, если он далеко. Возвращает сообщение или null.</summary>
         public string UseHorse()
         {
-            if (Paused || !_motor.Grounded) return null;
+            if (Paused || !_motor.Grounded || _chop > 0f) return null;
             if (_motor.Mounted)
             {
                 _motor.Mounted = false;
@@ -637,6 +664,74 @@ namespace Valkyrie.Game.World
             return message;
         }
 
+        // ------------------------------------------------------------------
+        // Дерево и камень
+        // ------------------------------------------------------------------
+
+        private void FindDeposit()
+        {
+            DepositInReach = -1;
+            if (_chop > 0f) return;
+            float best = 2.8f;
+            for (int i = 0; i < World.Deposits.Count; i++)
+            {
+                float d = World.Deposits[i].Position.DistanceTo(_heroPos);
+                if (d >= best || !World.DepositIsFull(i)) continue;
+                best = d;
+                DepositInReach = i;
+            }
+        }
+
+        /// <summary>Взяться за топор или кирку. Материал достанется в конце работы: если нападут раньше, придётся начать заново.</summary>
+        public string Chop()
+        {
+            if (DepositInReach < 0 || _chop > 0f || _gather > 0f || !_motor.Grounded) return null;
+            if (_motor.Mounted) return "Сначала спешьтесь: F.";
+            _chopping = DepositInReach;
+            _chop = ChopTime;
+            _motor.Stop();
+            WorldPoint p = World.Deposits[_chopping].Position;
+            _motor.Heading = Mathf.Atan2(p.X - _heroPos.X, p.Z - _heroPos.Z) * Mathf.Rad2Deg;
+            DepositInReach = -1;
+            return null;
+        }
+
+        private void TickChop(float dt)
+        {
+            if (_chop <= 0f) return;
+            _chop -= dt;
+            if (_chop > 0f) return;
+            _minedText = World.Mine(_chopping);
+            _chopping = -1;
+        }
+
+        /// <summary>Сообщение о только что законченной добыче (отдаётся один раз) или null.</summary>
+        public string TakeMinedText()
+        {
+            string text = _minedText;
+            _minedText = null;
+            return text;
+        }
+
+        /// <summary>Три удара сверху вниз поверх обычной позы.</summary>
+        private void ShowChop()
+        {
+            bool work = _chop > 0f;
+            bool wood = work && World.Deposits[_chopping].Material == MaterialKind.Wood;
+            if (_axe.gameObject.activeSelf != wood) _axe.gameObject.SetActive(wood);
+            if (_pick.gameObject.activeSelf != (work && !wood)) _pick.gameObject.SetActive(work && !wood);
+            if (!work) return;
+            float u = Mathf.Repeat((ChopTime - _chop) / ChopTime * 3f, 1f);
+            float up = u < 0.55f ? Mathf.SmoothStep(0f, 1f, u / 0.55f) : 1f - Mathf.Clamp01((u - 0.55f) / 0.18f); // медленно вверх, резко вниз
+            for (int side = 0; side < 2; side++)
+            {
+                _hero.UpperArm[side].localRotation = Quaternion.Euler(Mathf.Lerp(-48f, -158f, up), 0f, side == 0 ? 12f : -12f);
+                _hero.Forearm[side].localRotation = Quaternion.Euler(Mathf.Lerp(-10f, -48f, up), 0f, 0f);
+            }
+            _hero.Torso.localRotation = Quaternion.Euler(Mathf.Lerp(38f, -8f, up), 0f, 0f);
+            _hero.Hand[1].rotation = _hero.transform.rotation * Quaternion.Euler(Mathf.Lerp(28f, -115f, up), 0f, 0f);
+        }
+
         private void MoveFoe(FoeActor f, float dt)
         {
             f.Speed = 0f;
@@ -650,6 +745,8 @@ namespace Valkyrie.Game.World
             if (f.Calm <= 0f && toHero < 3.2f && Contact == null)
             {
                 Contact = f.Def;
+                _chop = 0f; // не до добычи
+                _chopping = -1;
                 return;
             }
 
@@ -721,7 +818,14 @@ namespace Valkyrie.Game.World
                 h.localPosition = new Vector3(_heroPos.X, _shownY, _heroPos.Z);
                 h.localRotation = Quaternion.Euler(0f, _motor.Heading, 0f);
             }
+            if (_shownWeapon != World.Game.HeroWeapon.Id)
+            {
+                _shownWeapon = World.Game.HeroWeapon.Id;
+                HeroOutfit.Arm(_hero, _mats, World.Game.HeroWeapon);
+            }
+            _hero.Hand[1].localRotation = Quaternion.identity;
             _hero.Animate(_motor.Speed, !_motor.Grounded, dt);
+            ShowChop();
 
             // Конь наклоняется вместе с землёй
             Transform horse = _horse.transform;
@@ -738,6 +842,12 @@ namespace Valkyrie.Game.World
             {
                 bool grown = World.IsGrown(herb.Key);
                 if (herb.Value.gameObject.activeSelf != grown) herb.Value.gameObject.SetActive(grown);
+            }
+
+            for (int i = 0; i < _deposits.Count; i++)
+            {
+                bool full = World.DepositIsFull(i);
+                if (_deposits[i].gameObject.activeSelf != full) _deposits[i].gameObject.SetActive(full);
             }
 
             foreach (FoeActor foe in _foes)

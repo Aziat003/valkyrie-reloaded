@@ -1,4 +1,5 @@
 using UnityEngine;
+using Valkyrie.Core.Crafting;
 
 namespace Valkyrie.Game.World
 {
@@ -21,7 +22,8 @@ namespace Valkyrie.Game.World
         public readonly Transform[] Shin = new Transform[2];
         public Transform Cape;         // может отсутствовать
         public Transform Skirt;        // может отсутствовать; на бегу раскрывается, чтобы колени не проходили насквозь
-        public Transform Weapon;       // копьё: за спиной или в правой руке
+        public Transform Weapon;       // за спиной или в правой руке
+        [System.NonSerialized] public WeaponKind WeaponKind;
 
         /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
         [System.NonSerialized] public bool Seated;
@@ -226,13 +228,14 @@ namespace Valkyrie.Game.World
         // Оружие
         // ------------------------------------------------------------------
 
-        /// <summary>true — копьё в правой руке, false — за спиной.</summary>
+        /// <summary>true — оружие в правой руке, false — за спиной.</summary>
         public void DrawWeapon(bool drawn)
         {
             if (Weapon == null) return;
+            bool sword = WeaponKind == WeaponKind.Sword;
             Weapon.SetParent(drawn ? Hand[1] : Torso, false);
-            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : new Vector3(0.06f, 0.22f, -0.19f);
-            Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, 28f);
+            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : sword ? new Vector3(0.21f, 0.50f, -0.19f) : new Vector3(0.06f, 0.22f, -0.19f);
+            Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, sword ? 152f : 28f); // меч висит рукоятью вверх
         }
     }
 }
