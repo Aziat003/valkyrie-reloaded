@@ -100,7 +100,7 @@ namespace Valkyrie.Core.World
         public int Day;
     }
 
-    public enum PropKind { Larch, Birch, Bush, Rock, DeadTree }
+    public enum PropKind { Larch, Birch, Bush, Rock, DeadTree, CharredTree }
 
     /// <summary>Дерево, камень или куст. BlockRadius больше нуля — сквозь него не пройти.</summary>
     public struct Prop
@@ -112,7 +112,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;
     }
 
-    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave }
+    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone }
 
     /// <summary>Постройка или сооружение. Модель выбирает Unity-слой, проходимость считает WorldMap.</summary>
     public class StructureDef
@@ -136,6 +136,9 @@ namespace Valkyrie.Core.World
         public string BackLabel;         // кнопка возврата с карты региона
         public string FoesGoal;          // цель «победить все стаи»
         public bool HasLake = true;      // южнее линии берега озеро; иначе горы со всех сторон
+        public bool Burnt;               // лес выгорел: обугленные стволы, зола, дым
+        /// <summary>Где на гари уцелел живой лес.</summary>
+        public readonly List<WorldPoint> LivingTrees = new List<WorldPoint>();
         /// <summary>Дно долин. Если задано, земля вокруг поднимается крутыми склонами.</summary>
         public readonly List<WorldPoint[]> Valleys = new List<WorldPoint[]>();
         public readonly List<string> NodeIds = new List<string>(); // точки карты региона внутри локации
@@ -147,8 +150,10 @@ namespace Valkyrie.Core.World
         public WorldPoint[] River;
         public float RiverBed = 3.5f;    // полуширина самого глубокого места
         public float RiverBank = 24f;    // на таком расстоянии от русла берег уже обычный
+        public bool HasBridge = true;
         public WorldPoint Bridge;        // мост идёт с запада на восток
         public WorldPoint Ford;
+        public WorldPoint[] FordLine;    // брод через широкую реку: мелко вдоль всей линии
         public WorldPoint Island;
         public WorldPoint Pier;          // начало настила у берега, тянется на юг
 

@@ -83,7 +83,8 @@ namespace Valkyrie.Core.World
         public float PlaceHeroAt(string nodeId, string fromNodeId = null)
         {
             WorldPoint p = Def.Start;
-            float heading = Def.HasLake ? 200f : 0f;
+            // К озеру лицом, а в других землях — вглубь
+            float heading = Def.HasLake ? 200f : (float)(Math.Atan2(Def.Size / 2 - p.X, Def.Size / 2 - p.Z) * 180.0 / Math.PI);
             foreach (FoePackDef f in Def.Foes)
                 if (f.NodeId == nodeId && f.Approach != null) p = f.Approach.Value; // на подходе, а не вплотную
             PlaceDef road = fromNodeId == null ? null : Def.Exit(nodeId, fromNodeId);

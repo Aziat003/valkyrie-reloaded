@@ -59,6 +59,7 @@ namespace Valkyrie.Game.World
         private static readonly Color Felt = new Color(0.88f, 0.84f, 0.75f);
         private static readonly Color Red = new Color(0.66f, 0.22f, 0.17f);
         private static readonly Color Blue = new Color(0.20f, 0.36f, 0.58f);
+        private static readonly Color RegulRed = new Color(0.60f, 0.15f, 0.16f);
         private static readonly Color Skin = new Color(0.80f, 0.60f, 0.45f);
 
         private static Color Vary(Color c, float rnd, float amount)
@@ -104,6 +105,19 @@ namespace Valkyrie.Game.World
                 case PropKind.DeadTree:
                     b.Cone(new Vector3(0, -0.4f, 0), 0.24f, 0.05f, 4.2f, 5, new Color(0.30f, 0.27f, 0.26f));
                     break;
+                case PropKind.CharredTree:
+                {
+                    var coal = Vary(new Color(0.13f, 0.12f, 0.12f), rnd, 0.5f);
+                    float height = 2.6f + 3.4f * rnd;
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.27f, 0.07f, height, 5, coal);
+                    Matrix4x4 trunk = b.Transform;
+                    for (int i = 0; i < 3; i++) // обгоревшие сучья
+                    {
+                        b.Transform = trunk * Matrix4x4.TRS(new Vector3(0, height * (0.38f + 0.17f * i), 0), Quaternion.Euler(52f, i * 130f + 40f * rnd, 0f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.07f, 0.02f, 1.15f - 0.25f * i, 4, coal);
+                    }
+                    break;
+                }
                 case PropKind.Bush:
                     b.Sway = 0.12f;
                     b.SwayFrom = 0.3f;
@@ -199,6 +213,53 @@ namespace Valkyrie.Game.World
                     cloth.Triangle(new Vector3(0.05f, 4.9f, 0), new Vector3(0.05f, 3.2f, 0), new Vector3(1.9f, 4.3f, 0), Blue);
                     cloth.Triangle(new Vector3(0.05f, 3.1f, 0), new Vector3(0.05f, 2.4f, 0), new Vector3(1.0f, 2.8f, 0), Felt);
                     break;
+                case StructureKind.RegulBanner:
+                    b.Cone(new Vector3(0, -0.3f, 0), 0.08f, 0.07f, 5f, 5, Bark);
+                    b.Box(new Vector3(0, 4.5f, 0), new Vector3(1.5f, 0.09f, 0.09f), Bark);
+                    cloth.Sway = 0.4f;
+                    cloth.SwayFrom = -10f;
+                    cloth.Triangle(new Vector3(-0.65f, 4.45f, 0), new Vector3(-0.65f, 2.4f, 0), new Vector3(0.65f, 4.45f, 0), RegulRed);
+                    cloth.Triangle(new Vector3(0.65f, 4.45f, 0), new Vector3(-0.65f, 2.4f, 0), new Vector3(0.65f, 2.4f, 0), RegulRed);
+                    cloth.Triangle(new Vector3(-0.65f, 2.4f, 0), new Vector3(0f, 1.7f, 0), new Vector3(0.65f, 2.4f, 0), RegulRed);
+                    b.Box(new Vector3(0, 3.4f, 0), new Vector3(0.12f, 1.5f, 0.05f), new Color(0.70f, 0.72f, 0.76f));
+                    break;
+                case StructureKind.Palisade:
+                    for (int i = 0; i < 9; i++)
+                        b.Cone(new Vector3(-1.8f + i * 0.45f, -0.6f, 0), 0.24f, 0.20f, 2.9f + 0.25f * Mathf.Repeat(i * 0.61f, 1f), 6, Vary(Wood, Mathf.Repeat(i * 0.37f, 1f), 0.35f));
+                    for (int i = 0; i < 9; i++)
+                        b.Cone(new Vector3(-1.8f + i * 0.45f, 2.3f + 0.25f * Mathf.Repeat(i * 0.61f, 1f), 0), 0.20f, 0f, 0.45f, 6, new Color(0.62f, 0.49f, 0.34f));
+                    b.Box(new Vector3(0, 1.6f, -0.24f), new Vector3(4f, 0.16f, 0.12f), Bark);
+                    break;
+                case StructureKind.Tent:
+                {
+                    var canvas = new Color(0.58f, 0.56f, 0.52f);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(side * 0.85f, 1.05f, 0), Quaternion.Euler(0, 0, side * 38f), Vector3.one);
+                        b.Box(Vector3.zero, new Vector3(0.08f, 2.75f, 3.8f), Vary(canvas, side > 0 ? 1f : 0f, 0.15f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    b.Box(new Vector3(0, 2.12f, 0), new Vector3(0.14f, 0.14f, 4.1f), Bark);
+                    b.Box(new Vector3(0, 0.95f, -1.8f), new Vector3(1.1f, 1.9f, 0.06f), Vary(canvas, 0f, 0.4f));
+                    b.Box(new Vector3(0, 0.12f, 0.2f), new Vector3(1.5f, 0.16f, 2.6f), RegulRed);
+                    break;
+                }
+                case StructureKind.WhiteStone:
+                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.0f, 1.05f, 0.85f), Vary(new Color(0.90f, 0.90f, 0.87f), Mathf.Repeat(s.Rotation * 0.13f, 1f), 0.12f), 7, 5, 0.14f, (int)s.Rotation);
+                    break;
+                case StructureKind.EmberLog:
+                {
+                    var coal = new Color(0.12f, 0.11f, 0.11f);
+                    b.Transform = Matrix4x4.TRS(new Vector3(0, 0.2f, -1.9f), Quaternion.Euler(88f, 0f, 0f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.30f, 0.17f, 3.8f, 6, coal);
+                    b.Transform = Matrix4x4.TRS(new Vector3(0.1f, 0.3f, -0.3f), Quaternion.Euler(50f, 70f, 0f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.09f, 0.03f, 1.1f, 4, coal);
+                    b.Transform = Matrix4x4.identity;
+                    b.Cone(new Vector3(0, -0.05f, 0), 1.3f, 1.0f, 0.08f, 9, new Color(0.24f, 0.22f, 0.21f));
+                    for (int i = 0; i < 6; i++)
+                        glow.Box(new Vector3((i % 2 == 0 ? 0.24f : -0.25f), 0.16f + 0.05f * (i % 3), -1.3f + i * 0.5f), new Vector3(0.09f, 0.07f, 0.26f), new Color(0.95f, 0.34f + 0.05f * (i % 3), 0.10f));
+                    break;
+                }
                 case StructureKind.StandingStone:
                     b.Transform = Matrix4x4.Rotate(Quaternion.Euler(4f, 0f, -5f));
                     b.Cone(new Vector3(0, -0.5f, 0), 0.75f, 0.42f, 3.6f, 5, Vary(Stone, Mathf.Repeat(s.Rotation * 0.07f, 1f), 0.25f));

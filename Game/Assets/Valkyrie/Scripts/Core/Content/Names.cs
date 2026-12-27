@@ -49,6 +49,7 @@ namespace Valkyrie.Core.Content
         public const string Wanderer = "Странник";
         public const string Fisher = "Рыбак Осмар";
         public const string Tracker = "Следопыт Веймур";
+        public const string Ferryman = "Перевозчик";
 
         // --- Наши воины ---
         public const string Spearman = "Копейщик";

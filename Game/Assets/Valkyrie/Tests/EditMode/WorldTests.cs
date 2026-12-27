@@ -9,7 +9,7 @@ namespace Valkyrie.Tests
     public class WorldTests
     {
         private static WorldMap _map;
-        private static WorldMap _hollow;
+        private static WorldMap _hollow, _burnt, _ford;
         private GameContent _content;
         private GameSession _game;
         private WorldSession _world;
@@ -19,6 +19,8 @@ namespace Valkyrie.Tests
         {
             _map = new WorldMap(UntalWorld.Create());
             _hollow = new WorldMap(HollowWorld.Create());
+            _burnt = new WorldMap(BurntWorld.Create());
+            _ford = new WorldMap(FordWorld.Create());
         }
 
         [SetUp]
@@ -29,10 +31,12 @@ namespace Valkyrie.Tests
             _world = new WorldSession(_game, _map);
         }
 
-        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : _hollow; }
+        private static WorldMap MapOf(string id) { return id == UntalWorld.Id ? _map : id == HollowWorld.Id ? _hollow : id == BurntWorld.Id ? _burnt : _ford; }
 
         [TestCase(UntalWorld.Id)]
         [TestCase(HollowWorld.Id)]
+        [TestCase(BurntWorld.Id)]
+        [TestCase(FordWorld.Id)]
         public void References_AreValid(string world)
         {
             WorldDef def = MapOf(world).Def;
@@ -61,6 +65,8 @@ namespace Valkyrie.Tests
 
         [TestCase(UntalWorld.Id)]
         [TestCase(HollowWorld.Id)]
+        [TestCase(BurntWorld.Id)]
+        [TestCase(FordWorld.Id)]
         public void EverythingIsReachableFromTheStart(string world)
         {
             WorldMap map = MapOf(world);
@@ -93,6 +99,64 @@ namespace Valkyrie.Tests
                 for (float x = 10; x < 310; x += 6)
                     if (_hollow.GroundHeight(x, z) > 25f && _hollow.CanStand(x, z) && _hollow.FindPath(def.Start, new WorldPoint(x, z)) != null) high++;
             Assert.AreEqual(0, high, "по склону можно подняться наверх");
+        }
+
+        [Test]
+        public void Ford_IsTheOnlyWayAcross()
+        {
+            WorldDef def = _ford.Def;
+            for (float x = def.FordLine[0].X; x <= def.FordLine[1].X; x += 2f) Assert.IsTrue(_ford.CanStand(x, 166f), "брод перекрыт на x=" + x);
+            // Поперёк реки нигде, кроме брода, не пройти
+            var river = new List<WorldPoint>(def.River);
+            for (int i = 0; i < river.Count; i++)
+                if (river[i].Z > 10f && river[i].Z < 310f && System.Math.Abs(river[i].Z - 166f) > 14f) Assert.IsFalse(_ford.CanStand(river[i].X, river[i].Z), river[i].ToString());
+            bool wet = false;
+            WorldPoint at = def.Start;
+            foreach (WorldPoint p in _ford.FindPath(def.Start, def.Place(FordWorld.PlacePost).Position))
+            {
+                for (float t = 0; t <= 1f; t += 0.02f)
+                {
+                    float x = at.X + (p.X - at.X) * t, z = at.Z + (p.Z - at.Z) * t;
+                    if (_ford.RiverDistance(x, z) > 3f) continue;
+                    wet = true;
+                    Assert.Less(System.Math.Abs(z - 166f), 10f, "перешёл реку мимо брода");
+                }
+                at = p;
+            }
+            Assert.IsTrue(wet);
+        }
+
+        /// <summary>Все дороги между готовыми землями двусторонние: по какой ушёл, у такой же и появился.</summary>
+        [Test]
+        public void EveryRoadBetweenLands_HasItsOtherEnd()
+        {
+            List<WorldDef> lands = WorldCatalog.CreateAll();
+            foreach (WorldDef from in lands)
+                foreach (PlaceDef exit in from.Places)
+                {
+                    if (exit.Kind != PlaceKind.Exit) continue;
+                    WorldDef to = lands.Find(d => d.NodeIds.Contains(exit.NodeId));
+                    if (to == null) continue;
+                    PlaceDef back = to.Exit(exit.NodeId, exit.ExitFromNodeId);
+                    Assert.NotNull(back, exit.Id);
+                    var land = new WorldSession(_game, MapOf(to.Id));
+                    land.PlaceHeroAt(exit.NodeId, exit.ExitFromNodeId);
+                    Assert.Greater(land.HeroPosition.DistanceTo(back.Position), back.Radius, exit.Id);
+                    Assert.Less(land.HeroPosition.DistanceTo(back.Position), 20f, exit.Id);
+                }
+        }
+
+        [Test]
+        public void Burnt_ForestIsCharred_ExceptTheLivingEdge()
+        {
+            int charred = 0, alive = 0;
+            foreach (Prop p in _burnt.Props)
+                if (p.Kind == PropKind.CharredTree) charred++;
+                else if (p.Kind == PropKind.Larch || p.Kind == PropKind.Birch) alive++;
+            Assert.Greater(charred, 300);
+            Assert.Greater(alive, 20);
+            Assert.Greater(charred, alive * 2);
+            foreach (Prop p in _map.Props) Assert.AreNotEqual(PropKind.CharredTree, p.Kind);
         }
 
         [Test]

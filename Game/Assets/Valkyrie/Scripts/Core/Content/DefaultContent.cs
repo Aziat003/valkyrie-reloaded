@@ -48,6 +48,8 @@ namespace Valkyrie.Core.Content
             AddEncounters(c);
             UntalWorld.AddEncounters(c);
             HollowWorld.AddEncounters(c);
+            BurntWorld.AddEncounters(c);
+            FordWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
             StoryContent.AddTo(c);
@@ -331,15 +333,7 @@ namespace Valkyrie.Core.Content
                 new Effect(EffectType.MaxMana, 8), new Effect(EffectType.HeroExperience, 40)));
             c.Add(mentor);
 
-            // 6. Странник на гари
-            var wanderer = new StoryEventDef { Id = "burnt_wanderer", Title = Names.Wanderer, Trigger = EventTrigger.EnterNode, NodeId = "burnt", Priority = 5 };
-            wanderer.Lines.Add(new EventLine(Names.Wanderer, "Не ходи туда ночью. Блазни бьют со спины и не дают ответить. А за бродом уже Регулы. Многие из них сами были пленными, оттого и не жалеют никого. Дай хлеба, расскажу, как бить блазней."));
-            var wYes = Choice("Дать 5 провизии", "«Ставь копья в первый ряд и не гонись за ними. Лучники пусть бьют, пока блазни вязнут». Армия ободрилась.",
-                new Effect(EffectType.Provisions, -5), new Effect(EffectType.Morale, 5), new Effect(EffectType.HeroExperience, 40));
-            wYes.Requirement = new Requirement { MinProvisions = 5 };
-            wanderer.Choices.Add(wYes);
-            wanderer.Choices.Add(Choice("Прогнать", "Странник плюёт под ноги и исчезает в дыму."));
-            c.Add(wanderer);
+            // 6. Странник на гари — в BurntWorld: он ждёт у костра в открытом мире
 
             // 7. Перед боссом
             var bossTalk = new StoryEventDef { Id = "boss_intro", Title = Names.NodeLair, Trigger = EventTrigger.EnterNode, NodeId = "lair", Priority = 5 };
