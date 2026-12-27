@@ -6,7 +6,7 @@ using Valkyrie.Core.Data;
 
 namespace Valkyrie.Core.Campaign
 {
-    /// <summary>Развитие и снаряжение предводительницы, журнал, бестиарий, выбор героя, за которого играют.</summary>
+    /// <summary>Развитие и снаряжение предводителя, журнал, бестиарий, выбор героя, за которого играют.</summary>
     public partial class GameSession
     {
         public const int JournalLimit = 200;
@@ -108,7 +108,7 @@ namespace Valkyrie.Core.Campaign
             return n;
         }
 
-        // Сила предводительницы в личном бою. Ими же пользуется экран развития, чтобы числа не разошлись
+        // Сила предводителя в личном бою. Ими же пользуется экран развития, чтобы числа не разошлись
         public float HeroDuelHealth
         {
             get
@@ -206,10 +206,10 @@ namespace Valkyrie.Core.Campaign
         }
 
         // ------------------------------------------------------------------
-        // Герой, за которого играют: пусто — сама предводительница
+        // Герой, за которого играют: пусто — сама предводитель
         // ------------------------------------------------------------------
 
-        /// <summary>Герой отряда, за которого играют, или null, если это предводительница.</summary>
+        /// <summary>Герой отряда, за которого играют, или null, если это предводитель.</summary>
         public ChampionState ActiveChampion
         {
             get
@@ -222,7 +222,7 @@ namespace Valkyrie.Core.Campaign
 
         public string ActiveName { get { ChampionState ch = ActiveChampion; return ch != null ? ChampionName(ch) : State.Hero.Name; } }
 
-        /// <summary>Играть за другого. Пустой id — за предводительницу.</summary>
+        /// <summary>Играть за другого. Пустой id — за предводителя.</summary>
         public bool SetActive(string championId, out string message)
         {
             if (!string.IsNullOrEmpty(championId))

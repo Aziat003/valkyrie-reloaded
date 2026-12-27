@@ -22,8 +22,8 @@ namespace Valkyrie.Game.UI
             Paint(r, Find(content, def, rankId, female ? "_f" : "_m"), def.Name.For(female));
         }
 
-        /// <summary>Портрет предводительницы: файл hero_f.</summary>
-        public static void DrawHero(Rect r, string name) { Paint(r, Load("hero_f"), name); }
+        /// <summary>Портрет предводителя: файл hero_m.</summary>
+        public static void DrawHero(Rect r, string name) { Paint(r, Load("hero_m"), name); }
 
         private static void Paint(Rect r, Texture2D tex, string name)
         {

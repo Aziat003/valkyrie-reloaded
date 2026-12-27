@@ -5,7 +5,7 @@ using Valkyrie.Core.Crafting;
 namespace Valkyrie.Game.World
 {
     /// <summary>
-    /// Одежда и доспехи героини. Каждый наряд — одна функция, которая навешивает детали на кости HeroFigure.
+    /// Одежда и доспехи героя. Каждый наряд — одна функция, которая навешивает детали на кости HeroFigure.
     /// Новый доспех: ещё одна такая функция, тело и управление менять не нужно.
     /// </summary>
     public static class HeroOutfit

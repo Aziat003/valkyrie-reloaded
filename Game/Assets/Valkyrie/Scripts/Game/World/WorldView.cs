@@ -21,7 +21,7 @@ namespace Valkyrie.Game.World
         [System.NonSerialized] public bool Paused;
         /// <summary>Курсор свободен (нажат Alt): мышь не вращает камеру, можно нажимать кнопки.</summary>
         [System.NonSerialized] public bool CursorFree;
-        /// <summary>Мышь вращает камеру. Выключают, когда героиней управляет не игрок: запись, проверка.</summary>
+        /// <summary>Мышь вращает камеру. Выключают, когда героем управляет не игрок: запись, проверка.</summary>
         [System.NonSerialized] public bool MouseLook = true;
         /// <summary>Только пейзаж: фигуры скрыты, управление и камера выключены. Камерой распоряжается вызывающий.</summary>
         [System.NonSerialized] public bool SceneryOnly;
@@ -41,7 +41,7 @@ namespace Valkyrie.Game.World
         /// <summary>Номер травы, до которой герой может дотянуться, или -1.</summary>
         public int HerbInReach { get; private set; }
 
-        /// <summary>Номер места добычи рядом с героиней или -1.</summary>
+        /// <summary>Номер места добычи рядом с героем или -1.</summary>
         public int DepositInReach { get; private set; }
 
         private const float ChopTime = 1.7f; // три удара
@@ -85,7 +85,7 @@ namespace Valkyrie.Game.World
         /// <summary>Спутник: идёт за тем, кем управляет игрок. Верхом отряд тоже едет верхом.</summary>
         private class Companion
         {
-            public string Id;             // пусто — предводительница
+            public string Id;             // пусто — предводитель
             public string Name;
             public HeroFigure Figure;
             public RiderFigure Horse;
@@ -270,7 +270,7 @@ namespace Valkyrie.Game.World
                     new Vector3(c.Position.X, World.Map.StandHeight(c.Position.X, c.Position.Z) + (_motor.Mounted ? 3.3f : 2.3f), c.Position.Z), c.Name);
         }
 
-        /// <summary>Повернуть героиню и камеру (после прихода в новую землю).</summary>
+        /// <summary>Повернуть героя и камеру (после прихода в новую землю).</summary>
         public void Face(float heading)
         {
             _motor.Heading = heading;
@@ -629,7 +629,7 @@ namespace Valkyrie.Game.World
                     for (int i = 0; i < Mathf.Clamp(Mathf.CeilToInt(e.Count / 3f), 1, 4); i++)
                     {
                         float rnd = Mathf.Repeat(slot * 0.618f, 1f);
-                        Transform m = e.UnitId == DefaultContent.Haunt ? WorldModels.Haunt(f.Root, _mats, rnd) : WorldModels.Darkling(f.Root, _mats, rnd);
+                        Transform m = WorldModels.Foe(e.UnitId, f.Root, _mats, rnd);
                         float a = slot * 2.4f, r = 0.4f + 0.95f * Mathf.Sqrt(slot);
                         m.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
                         m.localScale = Vector3.one * (1.05f + 0.3f * rnd);

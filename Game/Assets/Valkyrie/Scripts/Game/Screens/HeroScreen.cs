@@ -10,7 +10,7 @@ namespace Valkyrie.Game.Screens
 {
     public enum HeroTab { Growth, Gear, Bestiary, Journal, Bag }
 
-    /// <summary>Предводительница: развитие, снаряжение, бестиарий, журнал и рюкзак. Вкладки открываются клавишами K, I, B, J, R.</summary>
+    /// <summary>Предводитель: развитие, снаряжение, бестиарий, журнал и рюкзак. Вкладки открываются клавишами K, I, B, J, R.</summary>
     public partial class HeroScreen
     {
         private static readonly string[] TabNames = { "Развитие  [K]", "Снаряжение  [I]", "Бестиарий  [B]", "Журнал  [J]", "Рюкзак  [R]" };
@@ -287,7 +287,7 @@ namespace Valkyrie.Game.Screens
             float y = page.y + 18;
             GUI.Label(new Rect(page.x + 24, y, page.width - 48, 34), def.Name, Ui.Header);
             y += 42;
-            GUI.Label(new Rect(page.x + 24, y, page.width - 48, 26), (def.Faction == Faction.Spirit ? "Дух места" : "Нечисть") + (def.Has(UnitTags.Boss) ? ", вожак" : "") + "   Сражено: " + entry.Slain, Ui.Small);
+            GUI.Label(new Rect(page.x + 24, y, page.width - 48, 26), (def.Faction == Faction.Spirit ? "Дух места" : def.Faction == Faction.Regul ? "Корпус Регулов" : "Нечисть") + (def.Has(UnitTags.Boss) ? ", вожак" : "") + "   Сражено: " + entry.Slain, Ui.Small);
             y += 36;
             GUI.Label(new Rect(page.x + 24, y, page.width - 48, 60), HeroContent.FoeNote(def.Id), Ui.Body);
             y += 72;

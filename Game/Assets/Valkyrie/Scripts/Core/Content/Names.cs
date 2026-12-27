@@ -15,22 +15,33 @@ namespace Valkyrie.Core.Content
     public static class Names
     {
         // --- Мир и места ---
-        public const string Lake = "Унталь";                       // священное озеро (сердце мира); не склоняется: «озером Унталь»
-        public const string Region = "Край озера Унталь";           // первый регион MVP
+        public const string World = "Алварн";
+        public const string Lake = "Ун-Таль";                      // священное озеро на западном материке Велдрин
+        public const string LakeGenitive = "Ун-Таля";              // родительный: «берег Ун-Таля»
+        public const string LakeInstrumental = "Ун-Талем";         // творительный: «над Ун-Талем»
+        public const string People = "Унари";                      // народ, что живёт на берегах озера; не склоняется
+        public const string Empire = "Ливар";                      // империя за восточным морем
+        public const string Region = "Земли Унари у Ун-Таля";           // первый регион MVP
         public const string Camp = "Стойбище Трёх Костров";         // единственное поселение MVP
         public const string Mountain = "Седой Хребет";              // гора духа-хозяина
 
-        public const string NodeShore = "Берег озера Унталь";
+        public const string NodeShore = "Берег Ун-Таля";
         public const string NodeHollow = "Кривая Падь";
         public const string NodeBurnt = "Старая Гарь";
         public const string NodeFord = "Брод Белых Камней";
         public const string NodeShrine = "Каменное Темя";           // место силы духа-хозяина
         public const string NodeWolf = "Волчье Урочище";
         public const string NodeRavine = "Чёрный Распадок";
-        public const string NodeLair = "Логово Многоглава";
+        public const string NodeLair = "Лагерь Регулов";
 
         // --- Люди ---
-        public const string Hero = "Тайгира";                       // главная героиня (имя не утверждено)
+        public const string Hero = "Добдон";                        // главный герой, сын хана
+        public const string Father = "Дарган";                      // отец героя, хан малого племени Унари
+        public const string FatherGenitive = "Даргана";
+        public const string Grandmother = "Авая";                   // бабушка героя, шаманка рода Кэлтар
+        public const string Mentor = "Вальтия";                     // пленница Регулов, наставница (в первой библии — Балтия)
+        public const string Captain = "Брестан";                    // сотник, ведёт первый отряд Регулов
+        public const string CaptainGenitive = "Брестана";
         public const string Elder = "Старейшина Ульдар";
         public const string Smith = "Кузнец Тормат";
         public const string ShamanWoman = "Шаманка Ильсэ";
@@ -73,12 +84,20 @@ namespace Valkyrie.Core.Content
         public const string DarklingPl = "Мракуны";
         public const string Haunt = "Блазень";                      // нежить, ночные засады (раб. «шутхэр»)
         public const string HauntPl = "Блазни";
-        public const string Boss = "Многоглав";                     // босс MVP (раб. «мангадхай»)
+        public const string Boss = "Многоглав";                     // дух озера, которого Регулы пытались сломать; последний бой первой игры
         public const string BossPl = "Многоглав";
         public const string SpiritMaster = "Хозяин Седого Хребта";  // дух-хозяин горы (раб. «эжин»)
         public const string SpiritMasterGenitive = "Хозяина Седого Хребта"; // родительный падеж: «Вызов Хозяина…»
         public const string StoneGuard = "Каменный страж";          // слуга духа-хозяина
         public const string StoneGuardPl = "Каменные стражи";
+
+        // --- Регулы: корпуса империи Ливар из бывших рабов и пленных ---
+        public const string Regul = "Регул";
+        public const string RegulPl = "Регулы";
+        public const string RegulShooter = "Стрелок Регулов";
+        public const string RegulShooterPl = "Стрелки Регулов";
+        public const string Forge = "Кузница Лома";                 // там из пленных делают Регулов
+        public const string ForgeAccusative = "Кузницу Лома";
 
         // --- Травы ---
         public const string HerbSkyleaf = "Небесница";
@@ -86,7 +105,7 @@ namespace Valkyrie.Core.Content
         public const string HerbHoneycup = "Медовка";
 
         // --- Оружие ---
-        public const string WeaponSpear0 = "Походное копьё";
+        public const string WeaponSpear0 = "Отцовское копьё";
         public const string WeaponSpear1 = "Копьё Седой Хвои";
         public const string WeaponSpear2 = "Жало рассвета";
         public const string WeaponSword0 = "Походный меч";

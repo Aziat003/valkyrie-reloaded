@@ -3,7 +3,7 @@ using Valkyrie.Core.Data;
 
 namespace Valkyrie.Core.Content
 {
-    /// <summary>Снаряжение и ветки развития предводительницы, привычное оружие героев отряда, заметки бестиария.</summary>
+    /// <summary>Снаряжение и ветки развития предводителя, привычное оружие героев отряда, заметки бестиария.</summary>
     public static class HeroContent
     {
         public const string TravelArmor = "gear_travel_armor";
@@ -27,7 +27,7 @@ namespace Valkyrie.Core.Content
             c.Add(new GearDef { Id = WaterCharm, Slot = GearSlot.Charm, Name = "Оберег воды", Description = "Капля озёрной воды в стекле. Хранит силу.", Price = 90, MinBattlesWon = 2, Mana = 8 });
 
             // Ветки развития
-            c.Add(new PerkBranchDef { Id = BranchBlade, Name = "Путь клинка", Description = "Сама решает исход: личный бой." });
+            c.Add(new PerkBranchDef { Id = BranchBlade, Name = "Путь клинка", Description = "Сам решает исход: личный бой." });
             c.Add(new PerkDef { Id = "perk_blade_1", BranchId = BranchBlade, Tier = 1, Name = "Верная рука", Description = "Урон в личном бою +15%.", DamagePercent = 15 });
             c.Add(new PerkDef { Id = "perk_blade_2", BranchId = BranchBlade, Tier = 2, Name = "Второе дыхание", Description = "Здоровье в личном бою +25, выносливость возвращается на 25% быстрее.", Health = 25, Stamina = 0.25f });
             c.Add(new PerkDef { Id = "perk_blade_3", BranchId = BranchBlade, Tier = 3, Name = "Последний удар", Description = "Третий удар подряд сильнее на 50%.", FinisherPercent = 50 });
@@ -78,9 +78,11 @@ namespace Valkyrie.Core.Content
         {
             switch (unitId)
             {
-                case DefaultContent.Darkling: return "Выходит из чёрного тумана стаями. Поодиночке слаб, берёт числом.";
+                case DefaultContent.Darkling: return "Выходит из чёрного тумана с тех пор, как Регулы сломали камни. Поодиночке слаб, берёт числом.";
                 case DefaultContent.Haunt: return "Летит над землёй и заходит со спины. Бьёт так, что ответить не успеваешь.";
-                case DefaultContent.Boss: return "Туман идёт за ним. В личный бой не выходит, только на поле.";
+                case DefaultContent.Boss: return "Был духом озера, пока Регулы не попробовали его сломать. В личный бой не выходит, только на поле.";
+                case DefaultContent.Regul: return "Бывший пленник, которого сломали и научили не бояться. Держит щит и не отступает.";
+                case DefaultContent.RegulShooter: return "Бьёт издалека из-за чужих щитов. Вблизи слаб, в личный бой не выходит.";
                 case DefaultContent.StoneGuard: return "Хранит места силы. Медленный, но удар у него тяжёлый.";
                 case DefaultContent.SpiritMaster: return "Хозяин места. Не нечисть: испытывает тех, кто пришёл.";
                 default: return "О нём пока мало что известно.";

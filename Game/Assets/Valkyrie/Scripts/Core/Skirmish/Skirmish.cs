@@ -53,7 +53,7 @@ namespace Valkyrie.Core.Skirmish
         public float HeroDamage;
         public float WaveDamage;
         public int Mana, MaxMana;
-        public string ChampionId = "";    // за кого идёт бой; пусто — предводительница
+        public string ChampionId = "";    // за кого идёт бой; пусто — предводитель
         public WeaponStyle Style = WeaponStyle.Spear;
         public float WeaponPower = 1f;    // во сколько раз оружие сильнее походного
         public float StaminaScale = 1f;

@@ -572,7 +572,7 @@ namespace Valkyrie.Game.Skirmishes
                 case FoeAction.Recover:
                 {
                     float u = Mathf.Clamp01(1f - f.ActionTime / 0.35f);
-                    // Вблизи бросок короче, чтобы враг не влетал в героиню
+                    // Вблизи бросок короче, чтобы враг не влетал в героя
                     float room = Mathf.Clamp01((f.Position.DistanceTo(Skirmish.HeroPosition) - 0.9f) / 1.5f);
                     pitch = Mathf.Lerp(12f, 34f, room) * u;
                     forward = 0.9f * room * u;
@@ -601,7 +601,7 @@ namespace Valkyrie.Game.Skirmishes
             if (_shake > 0f) focus += Random.insideUnitSphere * _shake * 0.35f;
             _rig.Place(_camera, focus, _map.GroundHeight, dt);
 
-            // Враг между камерой и героиней становится сквозным, как деревья
+            // Враг между камерой и героем становится сквозным, как деревья
             Vector3 eye = _camera.transform.position;
             Vector3 line = focus - eye;
             foreach (FoeActor a in _foes)

@@ -8,15 +8,15 @@ namespace Valkyrie.Game.World
     /// <summary>Чем герои отличаются на вид: цвета одежды, волосы, облик, оружие. Фигура у всех общая.</summary>
     public class HeroLook
     {
-        public string Name = "Героиня";
-        public Color Cloth = new Color(0.20f, 0.36f, 0.55f);
-        public Color Trim = new Color(0.68f, 0.22f, 0.17f);     // накидка, лента
+        public string Name = "Герой";
+        public Color Cloth = new Color(0.22f, 0.33f, 0.44f);
+        public Color Trim = new Color(0.72f, 0.60f, 0.40f);     // накидка, повязка
         public Color Armor = new Color(0.43f, 0.27f, 0.17f);
-        public Color Hair = new Color(0.17f, 0.12f, 0.10f);
-        public bool Female = true;
+        public Color Hair = new Color(0.10f, 0.08f, 0.08f);
+        public bool Female;
         public WeaponDef Weapon; // пусто — без оружия
 
-        /// <summary>Как выглядит герой отряда. ch = null — предводительница.</summary>
+        /// <summary>Как выглядит герой отряда. ch = null — предводитель.</summary>
         public static HeroLook For(GameSession s, ChampionState ch)
         {
             if (ch == null)

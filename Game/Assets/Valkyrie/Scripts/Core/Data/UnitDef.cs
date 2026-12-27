@@ -6,7 +6,8 @@ namespace Valkyrie.Core.Data
     {
         Player,   // армия героя
         Dark,     // нечисть
-        Spirit    // духи-хозяева мест
+        Spirit,   // духи-хозяева мест
+        Regul     // Регулы империи Ливар
     }
 
     [Flags]

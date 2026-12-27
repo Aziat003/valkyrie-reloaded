@@ -4,7 +4,7 @@ using Valkyrie.Core.World;
 namespace Valkyrie.Core.Content
 {
     /// <summary>
-    /// Первая локация открытого мира: берег озера Унталь. Внутри неё лежат две точки
+    /// Первая локация открытого мира: берег Ун-Таля. Внутри неё лежат две точки
     /// карты региона, стойбище и берег. Две дороги ведут к соседним точкам.
     /// </summary>
     public static class UntalWorld
@@ -185,9 +185,9 @@ namespace Valkyrie.Core.Content
         private static StoryEventDef FisherTalk()
         {
             var ev = new StoryEventDef { Id = "w_fisher_talk", Title = "Рыбачья пристань", Trigger = EventTrigger.Manual };
-            ev.Lines.Add(new EventLine(Names.Fisher, "Третью ночь сеть пустая. Рыба ушла от тумана на глубину, а мне куда уйти?"));
+            ev.Lines.Add(new EventLine(Names.Fisher, "Живой! А я видел, как тебя сбросили с обрыва. Три ночи прошло. С тех пор сеть пустая, и туман стоит."));
             ev.Lines.Add(new EventLine(Names.Hero, "Кто ходит по берегу?"));
-            ev.Lines.Add(new EventLine(Names.Fisher, "Мракуны у воды и в лиственничнике. А на курган не суйся малым числом: там блазни, они бьют и ответить не дают."));
+            ev.Lines.Add(new EventLine(Names.Fisher, "Регулы сломали камни на том берегу, и озеро отпустило мракунов. Они у воды и в лиственничнике. А на курган не суйся малым числом: там блазни, они бьют и ответить не дают."));
             var share = new EventChoice
             {
                 Text = "Поделиться едой (3 провизии)",

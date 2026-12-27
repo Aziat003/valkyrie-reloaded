@@ -263,7 +263,7 @@ namespace Valkyrie.Game.Screens
             string reason;
             GameSession s = root.Session;
             bool can = s.CanSkirmish(encounterId, out reason);
-            return Ui.Btn(r, s.HeroIsInjured && s.ActiveChampion == null ? "Рана: ещё " + s.HeroInjuryDaysLeft + " дн." : s.ActiveChampion != null ? "Выходит " + s.ActiveName : "Выйти одной", can, Ui.BigButton);
+            return Ui.Btn(r, s.HeroIsInjured && s.ActiveChampion == null ? "Рана: ещё " + s.HeroInjuryDaysLeft + " дн." : s.ActiveChampion != null ? "Выходит " + s.ActiveName : "Выйти одному", can, Ui.BigButton);
         }
     }
 }

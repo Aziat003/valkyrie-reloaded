@@ -8,7 +8,7 @@ namespace Valkyrie.Game.World
         public Transform Body;
         public Transform Head;
         public Transform Tail;
-        public Transform Saddle; // сюда садится героиня
+        public Transform Saddle; // сюда садится герой
         public readonly Transform[] Legs = new Transform[4]; // передние 0 и 1, задние 2 и 3
 
         private float _phase;

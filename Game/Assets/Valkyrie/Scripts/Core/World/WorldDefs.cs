@@ -87,7 +87,7 @@ namespace Valkyrie.Core.World
 
     /// <summary>
     /// Когда сорвана трава на месте с номером Index. Через несколько дней вырастает снова.
-    /// World — id локации, пустая строка в старых сохранениях означает берег Унталя.
+    /// World — id локации, пустая строка в старых сохранениях означает берег Ун-Таля.
     /// </summary>
     [Serializable]
     public class HerbPick
@@ -180,7 +180,7 @@ namespace Valkyrie.Core.World
     public class WorldState
     {
         public bool Placed;       // позиция героя уже задана
-        public string WorldId = ""; // в какой локации; в старых сохранениях пусто, это берег Унталя
+        public string WorldId = ""; // в какой локации; в старых сохранениях пусто, это берег Ун-Таля
         public float HeroX;
         public float HeroZ;
         public List<string> Found = new List<string>();        // найденные места

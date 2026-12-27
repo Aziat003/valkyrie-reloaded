@@ -45,6 +45,7 @@ namespace Valkyrie.Core.Data
     {
         public string FlagSet;        // должен быть поднят
         public string FlagNotSet;     // не должен быть поднят
+        public string ClearedNode;    // бой на этой точке карты должен быть выигран
         public int MinClearedBattles; // сколько боёв на карте уже выиграно
         public int MinGold;
         public int MinProvisions;

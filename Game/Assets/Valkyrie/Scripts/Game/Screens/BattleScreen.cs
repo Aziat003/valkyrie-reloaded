@@ -194,7 +194,7 @@ namespace Valkyrie.Game.Screens
             if (described == null) described = SelectedSpell(b);
             string hint = described != null
                 ? Ui.Colored(described.Name + ": ", Ui.Accent) + b.SpellDescription(described)
-                : b.HeroIsDown ? Ui.Colored("Героиня ранена в личном бою и в этой битве не колдует.", Ui.Bad)
+                : b.HeroIsDown ? Ui.Colored("Предводитель ранен в личном бою и в этой битве не колдует.", Ui.Bad)
                 : "Наведите мышь на заклинание, чтобы прочитать описание. Герой колдует одно заклинание за раунд, ход отряда при этом не тратится.";
             GUI.Label(new Rect(r.x + 14, sy + 46, r.width - 28, 24), hint, Ui.Small);
         }

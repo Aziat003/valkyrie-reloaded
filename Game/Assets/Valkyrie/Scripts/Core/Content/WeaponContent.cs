@@ -12,12 +12,12 @@ namespace Valkyrie.Core.Content
         public const string Bow0 = "bow_0", Bow1 = "bow_1", Bow2 = "bow_2";
         public const string Axe1 = "axe_1", Axe2 = "axe_2";
 
-        /// <summary>Топор, с которым рубятся герои отряда, пока им не сделали лучший. Героине не выдаётся.</summary>
+        /// <summary>Топор, с которым рубятся герои отряда, пока им не сделали лучший. Герою не выдаётся.</summary>
         public static readonly WeaponDef PlainAxe = new WeaponDef { Id = "axe_0", Name = Names.WeaponAxe0, Kind = WeaponKind.Axe };
 
         public static void AddTo(GameContent c)
         {
-            Add(c, new WeaponDef { Id = Spear0, Name = Names.WeaponSpear0, Kind = WeaponKind.Spear, Description = "Держит врага на расстоянии. Ровный урон, широкий взмах." });
+            Add(c, new WeaponDef { Id = Spear0, Name = Names.WeaponSpear0, Kind = WeaponKind.Spear, Description = "С ним Дарган встретил Регулов. Держит врага на расстоянии, бьёт широко." });
             Add(c, new WeaponDef { Id = Sword0, Name = Names.WeaponSword0, Kind = WeaponKind.Sword, Description = "Бьёт быстро и вблизи, легче отбивает удары." });
             Add(c, new WeaponDef { Id = Staff0, Name = Names.WeaponStaff0, Kind = WeaponKind.Staff, Description = "Магия издалека. Волна силы мощнее и дешевле, зато блок слабый." });
 

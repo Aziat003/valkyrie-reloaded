@@ -21,12 +21,12 @@ namespace Valkyrie.Core.Campaign
 
         public int HeroInjuryDaysLeft { get { return Math.Max(0, State.Hero.InjuredUntilDay - State.Day); } }
 
-        /// <summary>Сколько врагов каждого отряда выйдет навстречу герою. Вожаки в поединок не идут.</summary>
+        /// <summary>Сколько врагов каждого отряда выйдет навстречу герою. Вожаки и стрелки остаются с войском.</summary>
         public int[] SkirmishVanguard(EncounterDef enc)
         {
             var counts = new int[enc.Enemies.Count];
             int total = 0;
-            foreach (EnemyStackDef e in enc.Enemies) if (!Content.Unit(e.UnitId).Has(UnitTags.Boss)) total += e.Count;
+            foreach (EnemyStackDef e in enc.Enemies) if (JoinsVanguard(e)) total += e.Count;
             int want = Math.Min(SkirmishSettings.VanguardMax, (int)Math.Round(total * SkirmishSettings.VanguardPercent / 100.0));
             for (int n = 0; n < want; n++)
             {
@@ -36,13 +36,19 @@ namespace Valkyrie.Core.Campaign
                 for (int i = 0; i < counts.Length; i++)
                 {
                     EnemyStackDef e = enc.Enemies[i];
-                    if (Content.Unit(e.UnitId).Has(UnitTags.Boss)) continue;
+                    if (!JoinsVanguard(e)) continue;
                     double lag = (n + 1) * e.Count / (double)total - counts[i];
                     if (best < 0 || lag > bestLag) { best = i; bestLag = lag; }
                 }
                 counts[best]++;
             }
             return counts;
+        }
+
+        private bool JoinsVanguard(EnemyStackDef e)
+        {
+            UnitDef def = Content.Unit(e.UnitId);
+            return !def.Has(UnitTags.Boss) && !def.IsRanged;
         }
 
         public bool CanSkirmish(string encounterId, out string reason)
@@ -56,7 +62,7 @@ namespace Valkyrie.Core.Campaign
                 foreach (ChampionState ch in State.Champions) if (ch != active && !ch.IsDown) others = true;
                 if (!others) { reason = "Кроме этого героя, войску некого вывести в битву."; return false; } // иначе после падения некому драться
             }
-            else if (HeroIsInjured) { reason = State.Hero.Name + " ранена. Одна выйти сможет через " + HeroInjuryDaysLeft + " дн. Можно сыграть за другого героя."; return false; }
+            else if (HeroIsInjured) { reason = State.Hero.Name + " ранен. Один выйти сможет через " + HeroInjuryDaysLeft + " дн. Можно сыграть за другого героя."; return false; }
             int n = 0;
             foreach (int c in SkirmishVanguard(Content.Encounter(encounterId))) n += c;
             if (n == 0) { reason = "Навстречу никто не выйдет."; return false; }
@@ -110,7 +116,7 @@ namespace Valkyrie.Core.Campaign
             return sk;
         }
 
-        /// <summary>Герой отряда бьётся своими силами: здоровье и урон берутся из его звания, мана предводительницы не тратится.</summary>
+        /// <summary>Герой отряда бьётся своими силами: здоровье и урон берутся из его звания, мана предводителя не тратится.</summary>
         private void SetChampion(Skirmish.Skirmish sk, ChampionState ch)
         {
             SkirmishSettings s = SkirmishSettings;
@@ -157,7 +163,7 @@ namespace Valkyrie.Core.Campaign
             };
             ChampionState champion = string.IsNullOrEmpty(sk.ChampionId) ? null : FindChampion(sk.ChampionId);
             string name = champion != null ? ChampionName(champion) : State.Hero.Name;
-            bool female = champion == null || champion.IsFemale;
+            bool female = champion != null && champion.IsFemale;
             if (champion == null) State.Hero.Mana = Math.Min(State.Hero.MaxMana, Math.Max(0, sk.Mana));
             switch (sk.Outcome)
             {
@@ -176,8 +182,8 @@ namespace Valkyrie.Core.Campaign
                         break;
                     }
                     State.Hero.InjuredUntilDay = State.Day + s.InjuryDays;
-                    r.Messages.Add("Свои вынесли героиню без сознания. В этой битве она не колдует.");
-                    r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор одна она не выйдет.");
+                    r.Messages.Add("Свои вынесли вас без сознания. В этой битве вы не колдуете.");
+                    r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор в одиночку не выйти.");
                     r.Messages.Add("Мораль " + s.MoraleFallen + ". Враг ободрён: +" + s.FallenEnemyAttackBonus + " к атаке в этой битве.");
                     break;
                 default:

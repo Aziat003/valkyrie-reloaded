@@ -19,6 +19,8 @@ namespace Valkyrie.Core.Content
         public const string Darkling = "darkling";
         public const string Haunt = "haunt";
         public const string Boss = "boss_manyhead";
+        public const string Regul = "regul";
+        public const string RegulShooter = "regul_shooter";
         public const string StoneGuard = "stone_guard";
         public const string SpiritMaster = "spirit_master";
 
@@ -31,6 +33,9 @@ namespace Valkyrie.Core.Content
         public const string FlagLairKnown = "lair_known";
         public const string FlagSmithHelped = "smith_helped";
         public const string FlagRefugeesTaken = "refugees_taken";
+
+        public const string FlagEndingEast = "ending_east";
+        public const string FlagEndingLake = "ending_lake";
 
         public static GameContent Create()
         {
@@ -103,6 +108,20 @@ namespace Valkyrie.Core.Content
             });
             c.Add(new UnitDef
             {
+                Id = Regul, Name = Names.Regul, NamePlural = Names.RegulPl, ShortName = "Рег",
+                Faction = Faction.Regul, Level = 2,
+                Health = 13, Attack = 4, Defense = 6, DamageMin = 2, DamageMax = 3,
+                Speed = 4, Move = 3, ExperienceValue = 8
+            });
+            c.Add(new UnitDef
+            {
+                Id = RegulShooter, Name = Names.RegulShooter, NamePlural = Names.RegulShooterPl, ShortName = "РСт",
+                Faction = Faction.Regul, Tags = UnitTags.Ranged, Level = 2,
+                Health = 8, Attack = 4, Defense = 2, DamageMin = 2, DamageMax = 3,
+                Speed = 5, Move = 3, ExperienceValue = 7
+            });
+            c.Add(new UnitDef
+            {
                 Id = StoneGuard, Name = Names.StoneGuard, NamePlural = Names.StoneGuardPl, ShortName = "Стр",
                 Faction = Faction.Spirit, Tags = UnitTags.Spirit, Level = 3,
                 Health = 40, Attack = 8, Defense = 10, DamageMin = 5, DamageMax = 8,
@@ -156,9 +175,9 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_shore", "Мракуны на берегу", 60, 4, 3, E(Darkling, 10), E(Darkling, 6)));
             c.Add(Enc("e_hollow", "Засада в пади", 80, 4, 5, E(Darkling, 12), E(Darkling, 8), E(Haunt, 4)));
             c.Add(Enc("e_burnt", "Ночные блазни", 90, 0, 6, E(Haunt, 7), E(Haunt, 6)));
-            c.Add(Enc("e_ford", "Стая у брода", 100, 6, 4, E(Darkling, 16), E(Haunt, 7), E(Darkling, 12)));
+            c.Add(Enc("e_ford", "Застава Регулов у брода", 100, 6, 4, E(Regul, 11), E(RegulShooter, 7), E(Regul, 9)));
             c.Add(Enc("e_wolf", "Урочище нечисти", 110, 6, 5, E(Darkling, 18), E(Haunt, 8), E(Darkling, 14)));
-            c.Add(Enc("e_ravine", "Передовой отряд Многоглава", 140, 8, 5, E(Darkling, 20), E(Haunt, 9), E(Haunt, 7), E(Darkling, 16)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 140, 8, 5, E(Regul, 14), E(RegulShooter, 8), E(RegulShooter, 6), E(Regul, 12)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
@@ -169,7 +188,7 @@ namespace Valkyrie.Core.Content
             c.Add(spirit);
 
             EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4,
-                E(Boss, 1), E(Darkling, 18), E(Haunt, 9), E(Darkling, 14));
+                E(Boss, 1), E(Regul, 12), E(RegulShooter, 8), E(Regul, 10));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);
@@ -178,7 +197,7 @@ namespace Valkyrie.Core.Content
         private static void AddMap(GameContent c)
         {
             c.Add(new MapNodeDef { Id = "camp", Name = Names.Camp, Type = NodeType.Settlement, X = 0.12f, Y = 0.55f,
-                Description = "Юрты у воды. Здесь нанимают воинов, лечат раненых и покупают провизию." });
+                Description = "Три костра, которые не погасли в ночь набега. Здесь собирают воинов, лечат раненых и покупают провизию." });
             c.Add(new MapNodeDef { Id = "shore", Name = Names.NodeShore, Type = NodeType.Battle, EncounterId = "e_shore", X = 0.28f, Y = 0.72f,
                 Description = "Мракуны выходят из тумана над озером." });
             c.Add(new MapNodeDef { Id = "hollow", Name = Names.NodeHollow, Type = NodeType.Battle, EncounterId = "e_hollow", X = 0.36f, Y = 0.40f,
@@ -186,18 +205,18 @@ namespace Valkyrie.Core.Content
             c.Add(new MapNodeDef { Id = "burnt", Name = Names.NodeBurnt, Type = NodeType.Battle, EncounterId = "e_burnt", X = 0.47f, Y = 0.80f,
                 Description = "Выгоревший лес. Ночью здесь бродят блазни." });
             c.Add(new MapNodeDef { Id = "ford", Name = Names.NodeFord, Type = NodeType.Battle, EncounterId = "e_ford", X = 0.56f, Y = 0.55f, InSpiritLands = true,
-                Description = "Брод через реку у подножия хребта." });
+                Description = "Регулы перекрыли брод: ждут колонну с пленными и никого не пускают к хребту." });
             c.Add(new MapNodeDef { Id = "shrine", Name = Names.NodeShrine, Type = NodeType.SpiritPlace, X = 0.55f, Y = 0.18f, InSpiritLands = true,
                 Description = "Груда камней с лентами. Место силы " + Names.SpiritMaster + "." });
             c.Add(new MapNodeDef { Id = "wolf", Name = Names.NodeWolf, Type = NodeType.Battle, EncounterId = "e_wolf", X = 0.72f, Y = 0.30f, InSpiritLands = true,
                 Description = "Урочище, откуда ушли волки. Теперь там нечисть." });
             c.Add(new MapNodeDef { Id = "ravine", Name = Names.NodeRavine, Type = NodeType.Battle, EncounterId = "e_ravine", X = 0.75f, Y = 0.70f,
-                Description = "Тёмный распадок, по нему нечисть ходит к стойбищу." });
+                Description = "Тёмный распадок. По нему Регулы ведут пленных на восток, к кораблям." });
             c.Add(new MapNodeDef { Id = "lair", Name = Names.NodeLair, Type = NodeType.BossLair, EncounterId = "e_boss", X = 0.90f, Y = 0.50f,
                 StartsRevealed = false,
                 Requirement = new Requirement { FlagSet = FlagLairKnown },
-                LockedHint = "Путь к логову неизвестен. Расспросите в стойбище после нескольких побед.",
-                Description = "Пещера, из которой пахнет гарью и железом." });
+                LockedHint = "Где стоит лагерь Регулов, пока неизвестно. Расспросите в стойбище после нескольких побед.",
+                Description = "Частокол, ровные ряды палаток и клетка, накрытая цепями. Оттуда тянет туманом." });
 
             c.Connect("camp", "shore", 1);
             c.Connect("camp", "hollow", 1);
@@ -225,15 +244,18 @@ namespace Valkyrie.Core.Content
         {
             // 1. Вступление
             var intro = new StoryEventDef { Id = "intro", Title = Names.Camp, Trigger = EventTrigger.NewGame, Priority = 100 };
-            intro.Lines.Add(new EventLine(null, "Над озером " + Names.Lake + " третью ночь стоит чёрный туман. Из него выходят мракуны."));
-            intro.Lines.Add(new EventLine(Names.Elder, Names.Hero + ", нечисть бьёт наших у воды. Собери людей и очисти берег. Только береги их: каждый воин здесь чей-то сын."));
-            intro.Lines.Add(new EventLine(Names.Hero, "Соберу. Но кто-то должен остаться и стеречь стойбище."));
+            intro.Lines.Add(new EventLine(null, "Темнота и вода. Кто-то зовёт из глубины, и голос этот знаком с детства, из сна о горящей стоянке."));
+            intro.Lines.Add(new EventLine(null, Names.Hero + " открывает глаза на берегу " + Names.LakeGenitive + ". Рёбра болят, руки пусты. Чужаки сбросили его с обрыва и сочли мёртвым. За спиной догорают юрты, а над водой стоит чёрный туман."));
+            intro.Lines.Add(new EventLine(null, "Отец лежит у самой воды, лицом к врагу. Хан " + Names.Father + " не отступил. " + Names.Hero + " берёт его копьё."));
+            intro.Lines.Add(new EventLine(Names.Elder, "Живой! А мы тебя оплакали. Это были Регулы, люди империи " + Names.Empire + ". Они искали что-то в озере, а наших угнали на восток. Уцелели мы да три костра."));
+            intro.Lines.Add(new EventLine(Names.Hero, "Сколько нас?"));
+            intro.Lines.Add(new EventLine(Names.Elder, "Кто может держать копьё, все здесь. Но из тумана лезут мракуны. Не очистим берег, до пленных не дойдём. Веди. Больше некому."));
             c.Add(intro);
 
             // 2. Просьба кузнеца (военный путь)
             var smith = new StoryEventDef { Id = "req_smith", Title = "Просьба кузнеца", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 10,
                 Requirement = new Requirement { MinClearedBattles = 1 } };
-            smith.Lines.Add(new EventLine(Names.Smith, "Горн остывает, железа нет. Дай золота на руду, и я накую наконечников. Копейщики будут дешевле и злее."));
+            smith.Lines.Add(new EventLine(Names.Smith, "Горн остывает, железа нет. Дай золота на руду, и я накую наконечников. Против Регулов с голыми древками не ходят."));
             var smithYes = Choice("Дать 80 золота", "Кузнец раздувает горн. Стойбище всё больше похоже на военный лагерь.",
                 new Effect(EffectType.Gold, -80), new Effect(EffectType.MilitaryPath, 1),
                 new Effect(EffectType.RecruitPool, 10, Spearman), new Effect(EffectType.SetFlag, 0, FlagSmithHelped));
@@ -253,10 +275,22 @@ namespace Valkyrie.Core.Content
             shaman.Choices.Add(Choice("Провизия нужнее живым", "Шаманка пожимает плечами: «Духи помнят и это»."));
             c.Add(shaman);
 
+            // Уход Аваи: почему часть рода спаслась
+            var avaya = new StoryEventDef { Id = "avaya_left", Title = "Кого увела " + Names.Grandmother, Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 11,
+                Requirement = new Requirement { MinClearedBattles = 2 } };
+            avaya.Lines.Add(new EventLine(Names.ShamanWoman, "Твоя бабушка увела детей за три ночи до набега. Сестру твою, братьев, несколько женщин. Сказала, что по делам рода."));
+            avaya.Lines.Add(new EventLine(Names.Hero, "Она знала. И мне не сказала."));
+            avaya.Lines.Add(new EventLine(Names.ShamanWoman, "Ты рассказал ей свой сон ещё мальчишкой. С того дня она готовилась. И выбрала, кого оставить."));
+            avaya.Choices.Add(Choice("Она спасла детей", "Люди слышат это и поднимают головы: значит, род не пропал.",
+                new Effect(EffectType.Morale, 5)));
+            avaya.Choices.Add(Choice("Она бросила нас с отцом", "Злость не проходит, но рука с копьём становится твёрже.",
+                new Effect(EffectType.HeroExperience, 40)));
+            c.Add(avaya);
+
             // 4. Беженцы (развилка между путями)
             var refugees = new StoryEventDef { Id = "req_refugees", Title = "Беженцы с Распадка", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 8,
                 Requirement = new Requirement { MinClearedBattles = 3 } };
-            refugees.Lines.Add(new EventLine(null, "К стойбищу пришли люди из сожжённого кочевья. Многие ранены, но молодые просятся в войско."));
+            refugees.Lines.Add(new EventLine(null, "К кострам вышли люди соседнего племени Унари. Их стоянку Регулы сожгли на день раньше. Многие ранены, но молодые просятся в войско."));
             refugees.Lines.Add(new EventLine(Names.Elder, "Принять всех нам тяжело. Решай, " + Names.Hero + "."));
             refugees.Choices.Add(Choice("Взять молодых в войско", "Восемь парней получают копья. Стойбище становится строже.",
                 new Effect(EffectType.AddSquad, 8, Spearman), new Effect(EffectType.MilitaryPath, 1), new Effect(EffectType.SetFlag, 0, FlagRefugeesTaken)));
@@ -266,18 +300,42 @@ namespace Valkyrie.Core.Content
                 new Effect(EffectType.Morale, -6), new Effect(EffectType.Gold, 40)));
             c.Add(refugees);
 
-            // 5. Путь к логову открывается
-            var lair = new StoryEventDef { Id = "lair_reveal", Title = "След Многоглава", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 20,
+            // 5. Лагерь Регулов найден
+            var lair = new StoryEventDef { Id = "lair_reveal", Title = "Лагерь за Распадком", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 20,
                 Requirement = new Requirement { MinClearedBattles = 4, FlagNotSet = FlagLairKnown } };
-            lair.Lines.Add(new EventLine(Names.Elder, "Охотники нашли след: огромный, как от телеги, и не одна голова тянула его. Нечисть ведёт " + Names.Boss + "."));
-            lair.Lines.Add(new EventLine(Names.Elder, "Логово за Распадком. Иди, когда соберёшься с силами. Назад оттуда не отступают."));
-            lair.Choices.Add(Choice("Я найду его", "На карте открылось логово.",
+            lair.Lines.Add(new EventLine(Names.Elder, "Охотники нашли их лагерь. Командует сотник " + Names.Captain + ". А в клетке посреди лагеря сидит что-то огромное, и голова у него не одна."));
+            lair.Lines.Add(new EventLine(Names.Elder, "Стоит за Распадком. Иди, когда соберёшься с силами. Назад оттуда не отступают."));
+            lair.Choices.Add(Choice("Я приду за ними", "На карте открылся лагерь Регулов.",
                 new Effect(EffectType.SetFlag, 0, FlagLairKnown), new Effect(EffectType.RevealNode, 0, "lair")));
             c.Add(lair);
 
+            // Колонна отбита: пленные и Вальтия
+            var freed = new StoryEventDef { Id = "column_freed", Title = "Пленные", Trigger = EventTrigger.AfterBattle, EncounterId = "e_ravine", Priority = 50 };
+            freed.Lines.Add(new EventLine(null, "Верёвки падают на землю. Люди обнимаются и не верят. Одна женщина стоит в стороне: светлые волосы, чужое лицо, а кандалы на ней тяжелее, чем на всех."));
+            freed.Lines.Add(new EventLine(Names.Hero, "Ты не из Унари. За что тебя держали?"));
+            freed.Lines.Add(new EventLine(Names.Mentor, "За то, что помню. Меня зовут " + Names.Mentor + ". Взрослых из этой колонны ждала " + Names.Forge + ": туда входят люди, а выходят Регулы."));
+            freed.Lines.Add(new EventLine(Names.Mentor, "Часть ваших увели раньше, их уже не догнать отсюда. Но отряд ещё здесь, и озеро ещё не сказало им своей тайны."));
+            freed.Choices.Add(Choice("Поставить освобождённых в строй", "Десять человек поднимают брошенные копья.",
+                new Effect(EffectType.AddSquad, 10, Spearman)));
+            freed.Choices.Add(Choice("Отправить их к кострам", "В стойбище впервые после набега поют.",
+                new Effect(EffectType.Morale, 12), new Effect(EffectType.RecruitPool, 10, Spearman)));
+            c.Add(freed);
+
+            // Наставница. Условие по точке карты, чтобы встреча случилась и в старых сохранениях
+            var mentor = new StoryEventDef { Id = "mentor_lesson", Title = "Урок у костра", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 15,
+                Requirement = new Requirement { ClearedNode = "ravine" } };
+            mentor.Lines.Add(new EventLine(Names.Mentor, "Зверь в их клетке раньше был духом озера. Регулы ломали его, как ломают людей. Вышел " + Names.Boss + "."));
+            mentor.Lines.Add(new EventLine(Names.Hero, "Откуда пленнице знать, как ломают Регулов?"));
+            mentor.Lines.Add(new EventLine(Names.Mentor, "Когда-нибудь расскажу. " + Names.Captain + " знает меня в лицо, и этого пока довольно. Ум это остриё клинка, " + Names.Hero + ". Чему тебя учить?"));
+            mentor.Choices.Add(Choice("Вести людей", Names.Mentor + " чертит на золе строй за строем, пока костёр не гаснет.",
+                new Effect(EffectType.Leadership, 20), new Effect(EffectType.HeroExperience, 40)));
+            mentor.Choices.Add(Choice("Слышать озеро", "Она велит закрыть глаза и молчать. К рассвету голос из глубины становится ближе.",
+                new Effect(EffectType.MaxMana, 8), new Effect(EffectType.HeroExperience, 40)));
+            c.Add(mentor);
+
             // 6. Странник на гари
             var wanderer = new StoryEventDef { Id = "burnt_wanderer", Title = Names.Wanderer, Trigger = EventTrigger.EnterNode, NodeId = "burnt", Priority = 5 };
-            wanderer.Lines.Add(new EventLine(Names.Wanderer, "Не ходите туда ночью. Блазни бьют со спины и не дают ответить. Дай хлеба, расскажу, как их бить."));
+            wanderer.Lines.Add(new EventLine(Names.Wanderer, "Не ходите туда ночью. Блазни бьют со спины и не дают ответить. А за бродом уже Регулы. Многие из них сами были пленными, оттого и не жалеют никого. Дай хлеба, расскажу, как бить блазней."));
             var wYes = Choice("Дать 5 провизии", "«Ставь копья в первый ряд и не гонись за ними. Лучники пусть бьют, пока блазни вязнут». Армия ободрилась.",
                 new Effect(EffectType.Provisions, -5), new Effect(EffectType.Morale, 5), new Effect(EffectType.HeroExperience, 40));
             wYes.Requirement = new Requirement { MinProvisions = 5 };
@@ -287,14 +345,19 @@ namespace Valkyrie.Core.Content
 
             // 7. Перед боссом
             var bossTalk = new StoryEventDef { Id = "boss_intro", Title = Names.NodeLair, Trigger = EventTrigger.EnterNode, NodeId = "lair", Priority = 5 };
-            bossTalk.Lines.Add(new EventLine(Names.Boss, "Сколько вас пришло? Неважно. Каждый, кто ляжет здесь, станет моим."));
-            bossTalk.Lines.Add(new EventLine(Names.Hero, "Сегодня здесь ляжешь ты."));
+            bossTalk.Lines.Add(new EventLine("Сотник " + Names.Captain, "Мальчишка с обрыва. Тебя сочли мёртвым, и это была ошибка моих людей. Откройте клетку."));
+            bossTalk.Lines.Add(new EventLine(Names.Hero, "Я пришёл за своими."));
             c.Add(bossTalk);
 
             // 8. Финал
             var outro = new StoryEventDef { Id = "outro", Title = "Туман уходит", Trigger = EventTrigger.AfterBattle, EncounterId = "e_boss", Priority = 100 };
-            outro.Lines.Add(new EventLine(null, "Туман над озером " + Names.Lake + " рассеивается к утру. Стойбище жжёт костры в честь живых и павших."));
-            outro.Lines.Add(new EventLine(Names.Elder, "Ты вернула нам озеро. Но на западе, говорят, туман гуще. Путь только начинается."));
+            outro.Lines.Add(new EventLine(null, "Цепи лопаются, и зверь уходит в воду. На миг у него снова одна голова и спокойные глаза. К утру туман над " + Names.LakeInstrumental + " рассеивается."));
+            outro.Lines.Add(new EventLine(Names.Elder, "Ты вернул нам озеро. Твой отец сказал бы то же."));
+            outro.Lines.Add(new EventLine(Names.Mentor, "Это был только первый отряд. Когда он не вернётся, " + Names.Empire + " пришлёт больше. А тех, кого увели раньше, уже ведут к кораблям."));
+            outro.Choices.Add(Choice("Идти на восток, за своими", "Наутро войско уходит по следу колонны. Впереди море, а за ним " + Names.Forge + ".",
+                new Effect(EffectType.SetFlag, 0, FlagEndingEast)));
+            outro.Choices.Add(Choice("Остаться и собрать племена", "Гонцы уходят вдоль берега. Впервые за много лет все Унари садятся к одному костру.",
+                new Effect(EffectType.SetFlag, 0, FlagEndingLake)));
             c.Add(outro);
         }
     }

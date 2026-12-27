@@ -4,7 +4,7 @@ namespace Valkyrie.Core.Data
 {
     public enum GearSlot { Armor, Charm }
 
-    /// <summary>Вещь предводительницы: доспех или оберег. Оружие описано в WeaponDef.</summary>
+    /// <summary>Вещь предводителя: доспех или оберег. Оружие описано в WeaponDef.</summary>
     [Serializable]
     public class GearDef
     {
@@ -19,7 +19,7 @@ namespace Valkyrie.Core.Data
         public float Stamina;             // насколько быстрее возвращается выносливость: 0.2 — на 20%
     }
 
-    /// <summary>Умение предводительницы: ступень одной из веток развития.</summary>
+    /// <summary>Умение предводителя: ступень одной из веток развития.</summary>
     [Serializable]
     public class PerkDef
     {

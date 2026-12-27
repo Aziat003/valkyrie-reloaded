@@ -164,7 +164,7 @@ namespace Valkyrie.Core.Campaign
             State.Gold -= w.Gold;
             Crafting.Store.Add(weaponId);
             Log("В мастерской сделали: " + w.Name + ".");
-            message = "Готово: " + w.Name + ". Отдайте его героине или герою.";
+            message = "Готово: " + w.Name + ". Отдайте его предводителю или герою отряда.";
             return true;
         }
 
@@ -172,7 +172,7 @@ namespace Valkyrie.Core.Campaign
         // Кто чем вооружён
         // ------------------------------------------------------------------
 
-        /// <summary>Оружие героини. В старых сохранениях поле пустое — это походное копьё.</summary>
+        /// <summary>Оружие героя. В старых сохранениях поле пустое — это походное копьё.</summary>
         public WeaponDef HeroWeapon
         {
             get
@@ -182,7 +182,7 @@ namespace Valkyrie.Core.Campaign
             }
         }
 
-        /// <summary>Чем героиня может вооружиться сейчас: походное и то, что лежит в запасе.</summary>
+        /// <summary>Чем герой может вооружиться сейчас: походное и то, что лежит в запасе.</summary>
         public List<WeaponDef> HeroWeaponChoices()
         {
             var list = new List<WeaponDef>();
@@ -191,7 +191,7 @@ namespace Valkyrie.Core.Campaign
             return list;
         }
 
-        /// <summary>Лучшее из доступного героине, по одному каждого вида.</summary>
+        /// <summary>Лучшее из доступного герою, по одному каждого вида.</summary>
         public List<WeaponDef> HeroBestWeapons()
         {
             var best = new List<WeaponDef>();

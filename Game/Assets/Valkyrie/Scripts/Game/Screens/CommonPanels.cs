@@ -82,7 +82,7 @@ namespace Valkyrie.Game.Screens
 
         private static string Plus(bool has, int bonus) { return has ? Ui.Colored("+" + bonus, Ui.Good) : ""; }
 
-        /// <summary>Короткие кнопки экранов предводительницы.</summary>
+        /// <summary>Короткие кнопки экранов предводителя.</summary>
         private static void HeroButtons(GameRoot root, Rect r)
         {
             string[] names = { root.Session.AnyPerkAvailable ? Ui.Colored("Умение!", Ui.Accent) : "Умения", "Вещи", "Враги", "Журнал", "Рюкзак" };

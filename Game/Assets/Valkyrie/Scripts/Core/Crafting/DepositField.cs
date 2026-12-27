@@ -4,7 +4,7 @@ using Valkyrie.Core.World;
 
 namespace Valkyrie.Core.Crafting
 {
-    /// <summary>Место, где героиня добывает материал: груда валежника или каменная россыпь.</summary>
+    /// <summary>Место, где герой добывает материал: груда валежника или каменная россыпь.</summary>
     public struct DepositSpot
     {
         public MaterialKind Material;

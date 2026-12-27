@@ -108,7 +108,7 @@ namespace Valkyrie.Tests
             PlaceDef south = _hollow.Def.Place(HollowWorld.PlaceSouth);
             Assert.Greater(hollow.HeroPosition.DistanceTo(south.Position), south.Radius, "сразу предложит уйти обратно");
             Assert.Less(hollow.HeroPosition.DistanceTo(south.Position), 20f);
-            Assert.Less(System.Math.Abs(heading), 45f, "героиня должна смотреть вглубь пади");
+            Assert.Less(System.Math.Abs(heading), 45f, "герой должен смотреть вглубь пади");
             Assert.IsTrue(hollow.IsGrown(0), "сорванное у озера не должно пропадать в пади");
 
             hollow.PrepareExit(south);
@@ -121,7 +121,7 @@ namespace Valkyrie.Tests
         private void HerbPickIn(WorldSession world)
         {
             _game.State.World.Herbs.Add(new HerbPick { World = "", Index = 0, Day = _game.State.Day });
-            Assert.IsFalse(world.IsGrown(0), "пустая локация в старом сохранении — берег Унталя");
+            Assert.IsFalse(world.IsGrown(0), "пустая локация в старом сохранении — берег Ун-Таля");
         }
 
         [Test]

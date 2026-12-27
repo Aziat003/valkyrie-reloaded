@@ -114,7 +114,7 @@ namespace Valkyrie.Core.Skirmish
     public class SkirmishResult
     {
         public string EncounterId;
-        public string ChampionId;                  // кто выходил; пусто — предводительница
+        public string ChampionId;                  // кто выходил; пусто — предводитель
         public SkirmishOutcome Outcome;
         public int Slain;                          // сколько сразил герой
         public int VanguardSize;

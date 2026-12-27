@@ -208,7 +208,7 @@ namespace Valkyrie.Tests
         {
             ChampionState archer = Join(ChampionContent.Archer);
             _s.SetActive(archer.Id, out _msg);
-            _s.State.Hero.InjuredUntilDay = 100; // рана предводительницы герою не мешает
+            _s.State.Hero.InjuredUntilDay = 100; // рана предводителя герою не мешает
             Skirmish k = _s.CreateSkirmish("e_shore", new WorldPoint(0, 0), 0f, null);
             Assert.IsTrue(k.Style.IsRanged);
             int mana = _s.State.Hero.Mana;

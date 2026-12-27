@@ -177,6 +177,7 @@ namespace Valkyrie.Core.Campaign
             if (r == null) return true;
             if (!string.IsNullOrEmpty(r.FlagSet) && !HasFlag(r.FlagSet)) return false;
             if (!string.IsNullOrEmpty(r.FlagNotSet) && HasFlag(r.FlagNotSet)) return false;
+            if (!string.IsNullOrEmpty(r.ClearedNode) && !NodeState(r.ClearedNode).Cleared) return false;
             if (ClearedBattles < r.MinClearedBattles) return false;
             if (State.Gold < r.MinGold) return false;
             if (State.Provisions < r.MinProvisions) return false;

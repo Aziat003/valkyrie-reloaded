@@ -7,7 +7,7 @@ using Valkyrie.Game.UI;
 namespace Valkyrie.Game.Screens
 {
     /// <summary>
-    /// Мастерская и добыча. Слева делают оружие, посередине раздают его героине и героям,
+    /// Мастерская и добыча. Слева делают оружие, посередине раздают его герою и героям,
     /// справа решают, кто пойдёт за деревом и камнем: стойбище или отряд.
     /// </summary>
     public class WorkshopScreen
@@ -72,7 +72,7 @@ namespace Valkyrie.Game.Screens
         private static string Bonus(WeaponDef w)
         {
             var parts = new List<string>();
-            if (w.DamagePercent > 0) parts.Add("героине: урон +" + w.DamagePercent + "%");
+            if (w.DamagePercent > 0) parts.Add("предводителю: урон +" + w.DamagePercent + "%");
             string hero = "герою: атака +" + w.Attack + (w.Defense > 0 ? ", защита +" + w.Defense : "");
             parts.Add(hero);
             return string.Join("; ", parts.ToArray());

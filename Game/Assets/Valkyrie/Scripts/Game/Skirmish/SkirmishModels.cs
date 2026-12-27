@@ -15,9 +15,8 @@ namespace Valkyrie.Game.Skirmishes
         public static Transform Foe(SkirmishFoe f, Transform parent, WorldMaterials mats)
         {
             float rnd = Mathf.Repeat(f.Id * 0.618f, 1f);
-            Transform t = f.Def.Id == DefaultContent.Haunt ? WorldModels.Haunt(parent, mats, rnd)
-                        : f.Def.Id == DefaultContent.StoneGuard ? StoneGuard(parent, mats)
-                        : WorldModels.Darkling(parent, mats, rnd);
+            Transform t = f.Def.Id == DefaultContent.StoneGuard ? StoneGuard(parent, mats)
+                        : WorldModels.Foe(f.Def.Id, parent, mats, rnd);
             t.localScale = Vector3.one * (1f + 0.18f * rnd);
             return t;
         }

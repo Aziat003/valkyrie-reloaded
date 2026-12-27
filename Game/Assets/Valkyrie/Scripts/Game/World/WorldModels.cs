@@ -1,4 +1,5 @@
 using UnityEngine;
+using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.World;
 
@@ -297,7 +298,7 @@ namespace Valkyrie.Game.World
             return t;
         }
 
-        /// <summary>Осёдланный конь. Смотрит вдоль +Z. Героиню сажают в Saddle.</summary>
+        /// <summary>Осёдланный конь. Смотрит вдоль +Z. Героя сажают в Saddle.</summary>
         public static RiderFigure Horse(Transform parent, WorldMaterials mats)
         {
             var root = new GameObject("Конь").transform;
@@ -448,6 +449,63 @@ namespace Valkyrie.Game.World
             b.Cone(Vector3.zero, 0.03f, 0.015f, 3.2f, 4, Wood);
             b.Transform = Matrix4x4.identity;
             return b.ToObject("Рыбак", parent, mats.Lit).transform;
+        }
+
+        /// <summary>Модель врага по id юнита. Кого не знаем, тот выглядит мракуном.</summary>
+        public static Transform Foe(string unitId, Transform parent, WorldMaterials mats, float rnd)
+        {
+            switch (unitId)
+            {
+                case DefaultContent.Haunt: return Haunt(parent, mats, rnd);
+                case DefaultContent.Regul: return Regul(parent, mats, rnd, false);
+                case DefaultContent.RegulShooter: return Regul(parent, mats, rnd, true);
+                default: return Darkling(parent, mats, rnd);
+            }
+        }
+
+        /// <summary>Регул: глухой шлем, серая сталь, тёмный плащ. Пехотинец с копьём и щитом, стрелок с самострелом.</summary>
+        private static Transform Regul(Transform parent, WorldMaterials mats, float rnd, bool shooter)
+        {
+            var root = new GameObject(shooter ? "Стрелок Регулов" : "Регул").transform;
+            root.SetParent(parent, false);
+            Color steel = Vary(new Color(0.48f, 0.50f, 0.54f), rnd, 0.2f);
+            var dark = new Color(0.24f, 0.25f, 0.29f);
+            var cloak = new Color(0.36f, 0.13f, 0.15f);
+            var b = new LowPolyBuilder();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Cone(new Vector3(side * 0.13f, 0f, 0f), 0.09f, 0.12f, 0.85f, 6, dark);
+                b.Box(new Vector3(side * 0.13f, 0.05f, 0.06f), new Vector3(0.14f, 0.10f, 0.30f), dark);
+                b.Ball(new Vector3(side * 0.31f, 1.42f, 0f), new Vector3(0.14f, 0.12f, 0.15f), steel, 6, 4);
+                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.34f, 1.40f, 0.02f), Quaternion.Euler(140f, 0f, side * 8f), Vector3.one);
+                b.Cone(Vector3.zero, 0.08f, 0.06f, 0.58f, 6, dark);
+                b.Transform = Matrix4x4.identity;
+            }
+            b.Cone(new Vector3(0, 0.62f, 0), 0.30f, 0.20f, 0.32f, 8, dark);
+            b.Cone(new Vector3(0, 0.88f, 0), 0.20f, 0.29f, 0.58f, 8, steel);
+            b.Cone(new Vector3(0, 0.90f, -0.16f), 0.30f, 0.20f, 0.58f, 7, cloak);
+            b.Cone(new Vector3(0, 0.30f, -0.22f), 0.36f, 0.30f, 0.62f, 7, cloak);
+            b.Cone(new Vector3(0, 1.48f, 0), 0.15f, 0.17f, 0.26f, 8, steel);
+            b.Cone(new Vector3(0, 1.74f, 0), 0.17f, 0.03f, 0.16f, 8, steel);
+            if (shooter)
+            {
+                b.Box(new Vector3(0.10f, 1.08f, 0.48f), new Vector3(0.07f, 0.07f, 0.62f), Wood);
+                b.Box(new Vector3(0.10f, 1.10f, 0.72f), new Vector3(0.66f, 0.04f, 0.05f), dark);
+            }
+            else
+            {
+                b.Box(new Vector3(-0.32f, 0.98f, 0.40f), new Vector3(0.46f, 0.86f, 0.06f), cloak);
+                b.Box(new Vector3(-0.32f, 0.98f, 0.44f), new Vector3(0.10f, 0.70f, 0.04f), steel);
+                b.Transform = Matrix4x4.TRS(new Vector3(0.40f, 0.30f, 0.36f), Quaternion.Euler(12f, 0f, 0f), Vector3.one);
+                b.Cone(Vector3.zero, 0.025f, 0.022f, 1.85f, 5, Wood);
+                b.Cone(new Vector3(0, 1.85f, 0), 0.06f, 0f, 0.26f, 4, steel);
+                b.Transform = Matrix4x4.identity;
+            }
+            b.ToObject("Модель", root, mats.Lit);
+            var glow = new LowPolyBuilder(); // щель шлема
+            glow.Box(new Vector3(0, 1.63f, 0.165f), new Vector3(0.17f, 0.025f, 0.02f), new Color(0.85f, 0.88f, 0.95f));
+            glow.ToObject("Глаза", root, mats.Glow, false);
+            return root;
         }
 
         /// <summary>Мракун: сгорбленный, когтистый, с горящими глазами.</summary>

@@ -265,7 +265,7 @@ namespace Valkyrie.Game
             ShowSettlementEventsThen(() => Screen = ScreenId.Settlement);
         }
 
-        /// <summary>Принять бой со стаей. alone — сначала героиня выходит одна.</summary>
+        /// <summary>Принять бой со стаей. alone — сначала герой выходит один.</summary>
         public void FightFoe(FoePackDef foe, bool alone = false)
         {
             string encounter = World.BeginFight(foe);
@@ -456,7 +456,7 @@ namespace Valkyrie.Game
 
         private void AfterArrival()
         {
-            // В открытом мире жители говорят с героиней, когда она войдёт в само стойбище
+            // В открытом мире жители говорят с героем, когда он войдёт в само стойбище
             if (Session.CurrentNode.Type == NodeType.Settlement && !World.HeroIsHere) ShowSettlementEventsThen(GoToMapOrPlace);
             else GoToMapOrPlace();
         }
@@ -507,7 +507,7 @@ namespace Valkyrie.Game
         // Бой
         // ==================================================================
 
-        /// <summary>Вылазка: героиня одна против передового отряда. После неё начинается битва на гексах.</summary>
+        /// <summary>Вылазка: герой один против передового отряда. После неё начинается битва на гексах.</summary>
         public void StartSkirmish(string encounterId)
         {
             string reason;
@@ -525,7 +525,7 @@ namespace Valkyrie.Game
             Screen = ScreenId.Skirmish;
             WorldView.SceneryOnly = true;
             WorldView.SetVisible(true);
-            // Героине доступно лучшее каждого вида, герой отряда дерётся своим
+            // Герою доступно лучшее каждого вида, герой отряда дерётся своим
             SkirmishView.Begin(CurrentSkirmish, _worldMap, WorldView.Materials, _camera,
                 HeroLook.For(Session, Session.ActiveChampion), Session.ActiveChampion == null ? Session.HeroBestWeapons() : new List<WeaponDef>());
             SkirmishView.WeaponTaken = w => { string msg; Session.EquipHero(w.Id, out msg); };

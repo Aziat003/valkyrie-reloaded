@@ -153,7 +153,7 @@ namespace Valkyrie.Core.Campaign
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();
         public CraftingState Crafting = new CraftingState();
-        public string ActiveChampionId = ""; // за кого играют; пусто — предводительница
+        public string ActiveChampionId = ""; // за кого играют; пусто — предводитель
         public List<JournalEntry> Journal = new List<JournalEntry>();
         public List<BestiaryEntry> Bestiary = new List<BestiaryEntry>();
         public List<ItemAmount> Bag = new List<ItemAmount>(); // рюкзак

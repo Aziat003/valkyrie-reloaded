@@ -11,7 +11,7 @@ namespace Valkyrie.Core.Crafting
         Axe    // медленный и тяжёлый, сбивает даже начатый замах
     }
 
-    /// <summary>Оружие: чем бьётся героиня в личном бою и что оно даёт герою отряда на гексах.</summary>
+    /// <summary>Оружие: чем бьётся герой в личном бою и что оно даёт герою отряда на гексах.</summary>
     [Serializable]
     public class WeaponDef
     {
@@ -27,7 +27,7 @@ namespace Valkyrie.Core.Crafting
         public int Gold;
         public int MinBattlesWon;
 
-        public int DamagePercent;   // прибавка к урону героини в личном бою
+        public int DamagePercent;   // прибавка к урону героя в личном бою
         public int Attack;          // прибавки герою отряда в битве на гексах
         public int Defense;
     }

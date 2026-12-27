@@ -13,11 +13,13 @@ namespace Valkyrie.Game.Screens
             GameSession s = root.Session;
             bool win = s != null && s.IsVictory;
             float cx = Ui.Width / 2;
-            GUI.Label(new Rect(cx - 600, 160, 1200, 70), win ? "Туман над озером " + Names.Lake + " рассеялся" : "Армия пала", Ui.Title);
+            GUI.Label(new Rect(cx - 600, 160, 1200, 70), win ? "Туман над " + Names.LakeInstrumental + " рассеялся" : "Армия пала", Ui.Title);
             if (s != null)
             {
                 GameState st = s.State;
-                string stats = "Дней в походе: " + st.Day + "\nПобед: " + st.BattlesWon + ", поражений: " + st.BattlesLost +
+                string road = s.HasFlag(DefaultContent.FlagEndingEast) ? "Войско ушло на восток, за теми, кого увели.\n\n"
+                    : s.HasFlag(DefaultContent.FlagEndingLake) ? "Племена Унари собрались у одного костра.\n\n" : "";
+                string stats = (win ? road : "") + "Дней в походе: " + st.Day + "\nПобед: " + st.BattlesWon + ", поражений: " + st.BattlesLost +
                                "\nУровень героя: " + st.Hero.Level +
                                "\nНаставников в стойбище: " + st.Settlement.Mentors.Count +
                                "\nПавшие ветераны: " + (st.FallenVeterans.Count == 0 ? "нет" : string.Join(", ", st.FallenVeterans.ToArray()));

@@ -44,7 +44,7 @@ namespace Valkyrie.Core.Crafting
     [Serializable]
     public class CraftingSettings
     {
-        public int DepositYield = 5;          // сколько приносит одно место, найденное героиней
+        public int DepositYield = 5;          // сколько приносит одно место, найденное героем
         public int DepositRegrowDays = 5;
         public int CampWoodPerDay = 3;
         public int CampStonePerDay = 2;

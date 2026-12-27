@@ -22,7 +22,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("h_gate", "Мракуны у входа в падь", 45, 4, 4, S(DefaultContent.Darkling, 10), S(DefaultContent.Darkling, 5)));
             c.Add(Enc("h_wagons", "Блазни у обоза", 70, 6, 5, S(DefaultContent.Haunt, 6), S(DefaultContent.Darkling, 7)));
-            c.Add(Enc("h_north", "Дозор верхней тропы", 80, 4, 4, S(DefaultContent.Darkling, 13), S(DefaultContent.Haunt, 5)));
+            c.Add(Enc("h_north", "Дозор Регулов на верхней тропе", 80, 4, 4, S(DefaultContent.Regul, 9), S(DefaultContent.RegulShooter, 4)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)
@@ -40,7 +40,7 @@ namespace Valkyrie.Core.Content
             var w = new WorldDef
             {
                 Id = Id, Name = Names.NodeHollow, Seed = 23, HasLake = false,
-                BackLabel = "Вернуться в падь", FoesGoal = "Очистить падь от нечисти",
+                BackLabel = "Вернуться в падь", FoesGoal = "Очистить падь от врагов",
                 Start = P(154, 36)
             };
             w.NodeIds.Add("hollow");
@@ -66,7 +66,7 @@ namespace Valkyrie.Core.Content
             {
                 Id = PlaceSouth, Kind = PlaceKind.Exit, Name = "Спуск к озеру",
                 Position = P(154, 20), Radius = 8f, ExitFromNodeId = "hollow", NodeId = "camp",
-                Description = "Тропа ведёт вниз, к озеру " + Names.Lake + "."
+                Description = "Тропа ведёт вниз, к берегу " + Names.LakeGenitive + "."
             });
             w.Places.Add(new PlaceDef
             {
@@ -86,7 +86,7 @@ namespace Valkyrie.Core.Content
                 Position = P(97, 141), Radius = 6f, FlattenRadius = 6f,
                 Description = "У потухшего костра сидит человек с луком и слушает склоны.",
                 Event = TrackerTalk(),
-                RepeatLine = Names.Tracker + ": «За мостом иди осторожно. В узком месте отступать некуда»."
+                RepeatLine = Names.Tracker + ": «Нечисть бей в узком месте. А Регулов не жди: сами они не отступают»."
             });
             w.Places.Add(new PlaceDef
             {
@@ -98,7 +98,7 @@ namespace Valkyrie.Core.Content
             {
                 Id = PlaceWagons, Kind = PlaceKind.Landmark, Name = "Брошенный обоз",
                 Position = P(170, 226), Radius = 9f, FlattenRadius = 8f,
-                Description = "Телеги целы, людей нет. На земле только следы когтей."
+                Description = "Телеги целы, людей нет. Рядом с отпечатками сапог следы босых ног: пленных увели на восток."
             });
 
             // Засада стоит сразу за мостом: в самом узком месте
@@ -155,7 +155,7 @@ namespace Valkyrie.Core.Content
             var ev = new StoryEventDef { Id = "h_tracker_talk", Title = "Стоянка следопыта", Trigger = EventTrigger.Manual };
             ev.Lines.Add(new EventLine(Names.Tracker, "Тише. Падь слышит шаги раньше, чем ты видишь её саму."));
             ev.Lines.Add(new EventLine(Names.Hero, "Много их впереди?"));
-            ev.Lines.Add(new EventLine(Names.Tracker, "За мостом засада: мракуны внизу, блазни на склоне. Обоз они уже взяли. У меня трое стрелков без хлеба и без дела."));
+            ev.Lines.Add(new EventLine(Names.Tracker, "За мостом засада: мракуны внизу, блазни на склоне. Выше по тропе дозор Регулов: люди в железе, молчат и не спят. Пленных провели здесь три ночи назад. У меня трое стрелков без хлеба и без дела."));
             var hire = new EventChoice { Text = "Нанять стрелков (50 золота)", ResultText = "Трое лучников молча берут колчаны и встают в строй." };
             hire.Requirement = new Requirement { MinGold = 50 };
             hire.Effects.Add(new Effect(EffectType.Gold, -50));

@@ -330,7 +330,7 @@ namespace Valkyrie.Game.Screens
             if (line2 != null) GUI.Label(new Rect(r.x, r.y + 23, r.width, 24), line2, style);
         }
 
-        /// <summary>Цели, за кого играем и кнопки экранов. true — нажали «Герои», tab — нажали один из экранов предводительницы.</summary>
+        /// <summary>Цели, за кого играем и кнопки экранов. true — нажали «Герои», tab — нажали один из экранов предводителя.</summary>
         private bool DrawGoals(GameRoot root, WorldSession w, out HeroTab? tab)
         {
             tab = null;
