@@ -72,6 +72,14 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
 - `DepositField` расставляет места добычи по рельефу одинаково для всех партий, опустошённые помнит `CraftingState.Deposits` (по id локации).
 - `SkirmishTests.Balance_StarterWeaponsAreComparable` следит, чтобы ни одно походное оружие не стало заведомо лучшим. Снимки: `tools/UnityCheck/CraftCapture.cs`.
 
+## Развитие, снаряжение, рюкзак
+
+- `HeroContent` и `HeroDefs` — умения, доспехи, обереги. Оружие здесь не описывают: оно всё в `WeaponContent`. `GameSession.Hero.cs` считает силу в личном бою (`HeroDuelHealth`, `HeroStrike`), ведёт журнал и бестиарий, помнит, за кого играют (`ActiveChampion`).
+- `ItemContent` и `ItemDefs` — предметы рюкзака и рецепты, `GameSession.Bag.cs` — их правила. Дерево и камень в рюкзаке не лежат: они общие, в `CraftingState`.
+- Старые сохранения дополняются при открытии: `PrepareHero` и `PrepareBag` выдают начальное, переводят прежнее купленное и улучшенное оружие в оружие мастерской. Каждый шаг можно повторять без вреда.
+- Облик собирает `HeroLook` (цвета и оружие), одевает `HeroOutfit`. Другой главный герой: другой `HeroLook` и имя в `Names`, правила от этого не зависят.
+- `tools/UnityCheck/MergeCapture.cs` открывает копию сохранения и снимает все эти экраны. Что осталось: `docs/NEXT.md`.
+
 ## Бой
 
 - Поле 11×8, гексы «остриём вверх», осевые координаты. Перевод в экранные — `HexLayout`.
