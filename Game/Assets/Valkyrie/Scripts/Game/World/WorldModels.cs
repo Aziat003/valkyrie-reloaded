@@ -173,6 +173,13 @@ namespace Valkyrie.Game.World
             if (ready != null)
             {
                 Object.Instantiate(ready, root, false).AddComponent<ReadyModel>();
+                if (s.Kind == StructureKind.Campfire) // в готовом очаге огня нет: низкое пламя под котлом рисуем сами
+                {
+                    var fire = new LowPolyBuilder();
+                    fire.Cone(new Vector3(0, 0.12f, 0), 0.34f, 0f, 0.62f, 7, new Color(1f, 0.48f, 0.12f));
+                    fire.Cone(new Vector3(0.1f, 0.12f, 0.08f), 0.18f, 0f, 0.42f, 7, new Color(1f, 0.82f, 0.35f));
+                    fire.ToObject("Свет", root, mats.Glow, false).AddComponent<FlameFlicker>();
+                }
                 return;
             }
             var b = new LowPolyBuilder();
