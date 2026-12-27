@@ -308,8 +308,8 @@ namespace Valkyrie.Core.Campaign
             reason = null;
             MapEdgeDef edge = Content.EdgeBetween(State.CurrentNodeId, nodeId);
             if (edge == null) { reason = "Туда нет прямой дороги."; return false; }
-            if (!NodeState(nodeId).Revealed) { reason = "Это место ещё не найдено."; return false; }
             MapNodeDef def = Content.Node(nodeId);
+            if (!NodeState(nodeId).Revealed) { reason = def.LockedHint ?? "Это место ещё не найдено."; return false; }
             if (!Meets(def.Requirement)) { reason = def.LockedHint ?? "Пока туда не пройти."; return false; }
             return true;
         }
