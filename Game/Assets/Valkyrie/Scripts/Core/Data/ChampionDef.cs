@@ -15,9 +15,9 @@ namespace Valkyrie.Core.Data
         public bool IsFemale;            // пол задан сюжетом: портрет, фигура в мире, род глаголов
         public string Story;             // пара фраз о герое для экрана «Герои»
         public string RootRankId;        // начальное звание
-        public int RecruitCost = 80;
         public int LeadershipCost = 30;
-        public int MinBattlesWon;        // после скольких выигранных боёв приходит в стойбище
+        public string NodeId;            // точка карты, где герой встречается: приходит после победы там
+        public string Rumor;             // что слышно о герое, пока он не встретился
     }
 
     /// <summary>Звание героя: узел дерева развития. Боевые числа лежат в UnitDef с тем же id.</summary>
