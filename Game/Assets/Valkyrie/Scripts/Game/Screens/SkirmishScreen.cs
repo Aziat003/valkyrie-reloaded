@@ -120,7 +120,7 @@ namespace Valkyrie.Game.Screens
             foreach (SkirmishView.FloatingText t in view.Texts)
             {
                 Vector2 g;
-                if (!view.ToGui(t.Position + Vector3.up * t.Age * 1.4f, out g)) continue;
+                if (!view.ToGui(t.Position + Vector3.up * t.Age * 0.6f, out g)) continue;
                 Color c = t.Color;
                 c.a = Mathf.Clamp01((0.9f - t.Age) * 3f);
                 var style = new GUIStyle(Ui.Center) { fontSize = t.Big ? 30 : 22, fontStyle = FontStyle.Bold, wordWrap = false };
@@ -182,7 +182,7 @@ namespace Valkyrie.Game.Screens
                 "Красный след под врагом — он замахнулся. Уйти к армии можно за край с вешками.\n" +
                 Ui.Colored(k.ChampionId != "" ? "Если герой упадёт: лечение в стойбище, мораль " + s.MoraleFallen + "." : "Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
             GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 326), text, Ui.Body);
-            if (choice) DrawChoice(root, view, new Rect(r.x + 36, r.y + 388, r.width - 72, 146));
+            if (choice) DrawChoice(root, view, new Rect(r.x + 36, r.y + 364, r.width - 72, 170));
             bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
             if (Ui.Btn(new Rect(r.x + r.width / 2 - 170, r.yMax - 76, 340, 54), view.Started ? "Продолжить" : "К бою", true, Ui.BigButton) || enter)
             {

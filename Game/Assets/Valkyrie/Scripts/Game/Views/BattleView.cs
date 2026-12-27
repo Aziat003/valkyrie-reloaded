@@ -253,9 +253,9 @@ namespace Valkyrie.Game.Views
             Vector2 a = GuiOf(World(from)), b = GuiOf(World(to));
             Vector2 along = (b - a).normalized, side = new Vector2(-along.y, along.x);
             Vector2 tail = Vector2.Lerp(a, b, 0.3f), tip = Vector2.Lerp(a, b, 0.68f);
-            Ui.Line(tail, tip, 7f, Ui.Accent);
-            Ui.Line(tip - along * 16f + side * 13f, tip, 6f, Ui.Accent);
-            Ui.Line(tip - along * 16f - side * 13f, tip, 6f, Ui.Accent);
+            Ui.Line(tail, tip, 9f, Ui.Accent);
+            Ui.Line(tip - along * 21f + side * 17f, tip, 8f, Ui.Accent);
+            Ui.Line(tip - along * 21f - side * 17f, tip, 8f, Ui.Accent);
         }
 
         /// <summary>Подписи над фишками и всплывающие цифры. Вызывать из OnGUI.</summary>

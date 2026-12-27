@@ -150,7 +150,7 @@ namespace Valkyrie.Core.Campaign
                 RecoverTime = heavy ? 1.3f : 0.8f,
                 Flanks = ghost,
                 Steady = heavy,
-                Girth = heavy ? 1.15f : 0.85f
+                Girth = heavy || def.Has(UnitTags.Mounted) ? 1.15f : 0.85f // конь и пёс длиннее пешего
             };
         }
 
