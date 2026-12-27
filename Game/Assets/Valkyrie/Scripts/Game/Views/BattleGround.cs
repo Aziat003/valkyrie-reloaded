@@ -210,7 +210,8 @@ namespace Valkyrie.Game.Views
         // Фактура
         // ------------------------------------------------------------------
 
-        private static Material Ground
+        /// <summary>Земля с фактурой: одна и та же на поле боя и в открытом мире.</summary>
+        public static Material Ground
         {
             get
             {

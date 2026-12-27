@@ -70,7 +70,8 @@ Shader "Valkyrie/WorldLit"
 
         void final(Input IN, SurfaceOutput o, inout fixed4 color)
         {
-            color.rgb = ApplyValkFog(color.rgb, IN.worldPos);
+            float3 seen = ApplyValkFog(color.rgb, IN.worldPos);
+            color.rgb = lerp(seen, max(seen, color.rgb), _Glow); // огонь и глаза горят в полную силу
         }
         ENDCG
     }

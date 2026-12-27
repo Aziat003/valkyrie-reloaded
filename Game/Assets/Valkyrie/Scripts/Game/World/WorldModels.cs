@@ -143,6 +143,14 @@ namespace Valkyrie.Game.World
         // Постройки
         // ------------------------------------------------------------------
 
+        /// <summary>Убрать из памяти сетки, построенные кодом. Сами они не уходят, а сетки готовых моделей трогать нельзя.</summary>
+        public static void FreeMeshes(Transform root)
+        {
+            foreach (MeshFilter m in root.GetComponentsInChildren<MeshFilter>(true))
+                if (m.sharedMesh != null && m.GetComponentInParent<ReadyModel>(true) == null) Object.Destroy(m.sharedMesh);
+        }
+
+        /// <summary>Постройка. Сначала ищет готовую модель Resources/Models/World/&lt;Kind&gt;, например Yurt, иначе строит из кода.</summary>
         public static void AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
         {
             var root = new GameObject(s.Kind.ToString()).transform;
@@ -151,6 +159,12 @@ namespace Valkyrie.Game.World
             root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
             root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
             root.localScale = Vector3.one * s.Scale;
+            GameObject ready = Resources.Load<GameObject>("Models/World/" + s.Kind);
+            if (ready != null)
+            {
+                Object.Instantiate(ready, root, false).AddComponent<ReadyModel>();
+                return;
+            }
             var b = new LowPolyBuilder();
             var cloth = new LowPolyBuilder();
             var glow = new LowPolyBuilder();

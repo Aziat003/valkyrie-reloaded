@@ -19,6 +19,7 @@ Shader "Valkyrie/Sky"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
+            #include "ValkyrieFog.cginc"
 
             fixed4 _Top, _Horizon, _SunColor;
             float4 _SunDir;
@@ -44,7 +45,7 @@ Shader "Valkyrie/Sky"
                 col = lerp(col, float3(0.97, 0.90, 0.84), smoothstep(0.55, 1.3, c) * 0.45 * smoothstep(0.03, 0.25, d.y));
                 float sun = saturate(dot(d, normalize(_SunDir.xyz)));
                 col += _SunColor.rgb * (pow(sun, 900) * 1.2 + pow(sun, 14) * 0.22);
-                return fixed4(col, 1);
+                return fixed4(ApplyValkGrade(col), 1);
             }
             ENDCG
         }

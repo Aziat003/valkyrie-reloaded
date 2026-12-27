@@ -29,7 +29,7 @@ public class PolishCapture : MonoBehaviour
         Directory.CreateDirectory(Dir);
         Application.runInBackground = true;
         QualitySettings.vSyncCount = 0; // с погашенным экраном синхронизация даёт 7 кадров в секунду
-        Application.targetFrameRate = 120;
+        Application.targetFrameRate = -1;
         AudioListener.volume = 0f; // проверка идёт на чужом компьютере, часто ночью: без звука
         new GameObject("Cap").AddComponent<PolishCapture>();
     }
@@ -133,6 +133,21 @@ public class PolishCapture : MonoBehaviour
         R.Save(); R.Save();
         File.WriteAllText(SaveSystem.SavePath, "{ broken");
         Check("backup loads", SaveSystem.Load() != null);
+        // Обход земель: общий вид и скорость кадров
+        R.ContinueGame(); yield return null; // читается запасное сохранение
+        var place = typeof(GameRoot).GetMethod("PlaceHeroInWorld", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        foreach (string node in new[] { "camp", "shore", "burnt", "ford", "wolf", "hollow", "ravine", "lair", "shrine" })
+        {
+            R.Session.State.CurrentNodeId = node;
+            place.Invoke(R, new object[] { node, null });
+            R.GoToMapOrPlace();
+            yield return Wait(1.2f);
+            if (R.Screen != ScreenId.World) { Debug.Log("CAP SKIP world " + node + ", экран " + R.Screen); continue; }
+            float t = 0f; int n = 0;
+            while (t < 1.5f) { t += Time.unscaledDeltaTime; n++; yield return null; }
+            Debug.Log("CAP FPS world " + node + " " + (n / t).ToString("0"));
+            yield return Shot("11_" + node);
+        }
         Debug.Log("CAP ERRORS " + errors);
         Debug.Log("CAP DONE");
         Application.Quit();

@@ -182,7 +182,7 @@ namespace Valkyrie.Game.Views
             }
             if (_scene != null)
             {
-                foreach (MeshFilter m in _scene.GetComponentsInChildren<MeshFilter>(true)) if (m.sharedMesh != null) Destroy(m.sharedMesh);
+                WorldModels.FreeMeshes(_scene);
                 foreach (BattleFigure f in _scene.GetComponentsInChildren<BattleFigure>(true)) f.FreeMeshes();
                 Destroy(_scene.gameObject);
             }
