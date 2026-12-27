@@ -219,7 +219,7 @@ namespace Valkyrie.Game.World
         // Готовая модель
         // ------------------------------------------------------------------
 
-        private const float ModelRunSpeed = 4.2f; // на такую скорость рассчитан бег готовых моделей
+        private const float ModelTopSpeed = 9.2f; // до спринта у моделей свои циклы шага и бега, быстрее ускоряем спринт
         private Transform _model;
         private Animator _animator;
         private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
@@ -280,7 +280,7 @@ namespace Valkyrie.Game.World
             if (_animator != null)
             {
                 _animator.SetFloat("Speed", speed);
-                _animator.speed = Seated || Working ? 1f : Mathf.Clamp(speed / ModelRunSpeed, 1f, 2.4f); // быстрее бег, чаще шаги: ступни не скользят
+                _animator.speed = Seated || Working ? 1f : Mathf.Clamp(speed / ModelTopSpeed, 1f, 1.5f);
             }
             if (_canRide) _animator.SetBool("Riding", Seated);
             if (ToolHand != null && _chopping != Working)
@@ -288,12 +288,13 @@ namespace Valkyrie.Game.World
                 _chopping = Working;
                 if (Working) _animator.SetTrigger("Chop");
                 else _animator.Rebind(); // работу могли прервать на замахе
-                if (_sword != null) _sword.gameObject.SetActive(!Working);
                 if (_ownAxe != null) _ownAxe.gameObject.SetActive(Working && !WithPick);
             }
             bool gather = Crouch > 0f;
             if (_canGather && gather && !_gathering) _animator.SetTrigger("Gather");
             _gathering = gather;
+            bool free = !Working && !(_canGather && gather);
+            if (_sword != null && _sword.gameObject.activeSelf != free) _sword.gameObject.SetActive(free);
             _model.localRotation = Quaternion.Euler(_canGather ? 0f : 28f * Crouch, 0f, 0f); // не умеет приседать, тогда просто клонится
         }
 
