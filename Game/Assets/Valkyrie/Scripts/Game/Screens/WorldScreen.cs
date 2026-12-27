@@ -33,6 +33,7 @@ namespace Valkyrie.Game.Screens
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
             DrawCompanionLabels(view);
+            DrawGoalLabel(root, view, w);
             CommonPanels.TopBar(root);
             Event key = Event.current;
             if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null)
@@ -124,7 +125,7 @@ namespace Valkyrie.Game.Screens
             switch (p.Kind)
             {
                 case PlaceKind.Camp: return "Войти в стойбище";
-                case PlaceKind.Talk: return "Поговорить";
+                case PlaceKind.Talk: return p.Action ?? "Поговорить";
                 case PlaceKind.Stones: return "Коснуться камней";
                 case PlaceKind.Spring: return "Напоить раненых";
                 case PlaceKind.Exit: return "Уйти по дороге";
@@ -185,7 +186,7 @@ namespace Valkyrie.Game.Screens
                 case PlaceKind.Talk:
                     StoryEventDef talk = w.TalkEvent(p);
                     if (talk != null) root.ShowEvent(talk, root.GoToMapOrPlace);
-                    else root.Toast(p.RepeatLine);
+                    else root.Toast(w.TalkLine(p));
                     break;
                 case PlaceKind.Stones:
                     root.Toast(w.TouchStones());
@@ -307,6 +308,19 @@ namespace Valkyrie.Game.Screens
             }
         }
 
+        /// <summary>Куда идти по сюжету: метка видна издалека, вблизи её сменяет подпись самого места.</summary>
+        private static void DrawGoalLabel(GameRoot root, WorldView view, WorldSession w)
+        {
+            StoryGoal goal = StoryGoal.Current(root.Session);
+            if (goal == null || goal.Locate(root.Session, w.Def).Target == null) return;
+            WorldPoint at = goal.Target.Value;
+            float d = at.DistanceTo(view.HeroPoint);
+            Vector2 g;
+            float dist;
+            if (d > 14f && ToGui(new Vector3(at.X, w.Map.GroundHeight(at.X, at.Z) + 8f, at.Z), out g, out dist))
+                Tag(g, "<b>" + Ui.Colored("Цель", Ui.Accent) + "</b> · " + Mathf.RoundToInt(d) + " м", null);
+        }
+
         private static void DrawCompanionLabels(WorldView view)
         {
             foreach (KeyValuePair<Vector3, string> c in view.Companions())
@@ -317,11 +331,13 @@ namespace Valkyrie.Game.Screens
             }
         }
 
+        private static float _panelBottom = 432f; // низ левой панели: её высота зависит от целей
+
         private static void Tag(Vector2 g, string line1, string line2)
         {
             float width = Mathf.Max(Ui.Small.CalcSize(new GUIContent(line1)).x, line2 == null ? 0f : Ui.Small.CalcSize(new GUIContent(line2)).x) + 18f;
             // Под панелями целей и мини-карты подписи не рисуем
-            if (g.y < 432f && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
+            if (g.y < _panelBottom && g.x - width / 2 < 410f || g.y < 400f && g.x + width / 2 > Ui.Width - MapSize - 30f) return;
             var r = new Rect(g.x - width / 2, g.y - (line2 == null ? 24 : 46), width, line2 == null ? 26 : 48);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.68f));
             var style = new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -336,14 +352,21 @@ namespace Valkyrie.Game.Screens
             tab = null;
             GameSession s = root.Session;
             List<string> goals = w.Goals();
-            var r = new Rect(16, CommonPanels.TopBarHeight + 14, 390, 52 + goals.Count * 27);
+            StoryGoal main = StoryGoal.Current(s), side = StoryGoal.Side(s);
+            string story = main != null ? "<b>" + Ui.Colored(main.Text, Ui.Accent) + "</b>" : null;
+            if (side != null) story = (story != null ? story + "\n" : "") + "По желанию: " + side.Text;
+            var storyStyle = new GUIStyle(Ui.Body) { fontSize = 17 };
+            float storyHeight = story != null ? storyStyle.CalcHeight(new GUIContent(story), 362f) + 6f : 0f;
+            var r = new Rect(16, CommonPanels.TopBarHeight + 14, 390, 52 + storyHeight + goals.Count * 27);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 36), w.Def.Name, Ui.Header);
+            if (story != null) GUI.Label(new Rect(r.x + 14, r.y + 42, r.width - 28, storyHeight), story, storyStyle);
             for (int i = 0; i < goals.Count; i++)
-                GUI.Label(new Rect(r.x + 14, r.y + 44 + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
+                GUI.Label(new Rect(r.x + 14, r.y + 44 + storyHeight + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
             var button = new Rect(r.x, r.yMax + 8, r.width, 38);
             bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои отряда  [G]");
             float half = (r.width - 6) / 2f, y = button.yMax + 6;
+            _panelBottom = y + 162;
             if (Ui.Btn(new Rect(r.x, y, half, 36), s.AnyPerkAvailable ? Ui.Colored("Новое умение!  [K]", Ui.Accent) : "Развитие  [K]")) tab = HeroTab.Growth;
             if (Ui.Btn(new Rect(r.x + half + 6, y, half, 36), "Снаряжение  [I]")) tab = HeroTab.Gear;
             if (Ui.Btn(new Rect(r.x, y + 42, half, 36), "Бестиарий  [B]")) tab = HeroTab.Bestiary;
@@ -366,6 +389,9 @@ namespace Valkyrie.Game.Screens
                     Dot(map, w, w.Deposits[i].Position, 5f, w.Deposits[i].Material == MaterialKind.Wood ? WoodDot : StoneDot);
             foreach (WorldView.FoeInfo f in view.Foes())
                 if (f.Position.DistanceTo(view.HeroPoint) < 80f) Dot(map, w, f.Position, 8f, Ui.Bad);
+
+            StoryGoal goal = StoryGoal.Current(root.Session);
+            if (goal != null && goal.Locate(root.Session, w.Def).Target != null) Dot(map, w, goal.Target.Value, 13f, Ui.Good);
 
             Vector2 hero = Dot(map, w, view.HeroPoint, 9f, Color.white);
             float a = view.HeroHeading * Mathf.Deg2Rad;

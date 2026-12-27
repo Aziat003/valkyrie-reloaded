@@ -148,6 +148,7 @@ namespace Valkyrie.Core.Campaign
         public List<NodeState> Nodes = new List<NodeState>();
         public List<string> Flags = new List<string>();
         public List<string> FiredEvents = new List<string>();
+        public int LastEventDay;      // день последнего события
         public int BattlesWon;
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();

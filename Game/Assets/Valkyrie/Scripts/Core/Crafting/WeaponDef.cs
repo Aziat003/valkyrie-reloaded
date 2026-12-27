@@ -55,28 +55,28 @@ namespace Valkyrie.Core.Crafting
 
         public static readonly WeaponStyle Spear = new WeaponStyle
         {
-            Reach = 2.7f, Arc = 130f, DamageScale = 1f, AttackTime = 0.44f, AttackHitAt = 0.17f, FinisherTime = 0.68f, FinisherHitAt = 0.28f,
+            Reach = 2.7f, Arc = 140f, DamageScale = 1.04f, AttackTime = 0.44f, AttackHitAt = 0.17f, FinisherTime = 0.68f, FinisherHitAt = 0.28f,
             Stamina = 9f, BlockedShare = 0.2f, ParryWindow = 0.22f
         };
 
         public static readonly WeaponStyle Sword = new WeaponStyle
         {
             Kind = WeaponKind.Sword,
-            Reach = 2.2f, Arc = 150f, DamageScale = 0.82f, AttackTime = 0.34f, AttackHitAt = 0.13f, FinisherTime = 0.54f, FinisherHitAt = 0.22f,
+            Reach = 2.2f, Arc = 150f, DamageScale = 0.85f, AttackTime = 0.34f, AttackHitAt = 0.13f, FinisherTime = 0.54f, FinisherHitAt = 0.22f,
             Stamina = 7f, BlockedShare = 0.12f, ParryWindow = 0.32f
         };
 
         public static readonly WeaponStyle Staff = new WeaponStyle
         {
             Kind = WeaponKind.Staff,
-            Reach = 13f, Arc = 60f, DamageScale = 0.95f, AttackTime = 0.5f, AttackHitAt = 0.2f, FinisherTime = 0.75f, FinisherHitAt = 0.34f,
-            Stamina = 8f, BlockedShare = 0.5f, ParryWindow = 0.12f, WaveScale = 1.3f, WaveDiscount = 2, BoltSpeed = 17f, BoltSplash = 2.4f, BoltTurn = 110f
+            Reach = 13f, Arc = 60f, DamageScale = 0.98f, AttackTime = 0.5f, AttackHitAt = 0.2f, FinisherTime = 0.75f, FinisherHitAt = 0.34f,
+            Stamina = 8f, BlockedShare = 0.5f, ParryWindow = 0.12f, WaveScale = 1.3f, WaveDiscount = 2, BoltSpeed = 17f, BoltSplash = 2.5f, BoltTurn = 110f
         };
 
         public static readonly WeaponStyle Bow = new WeaponStyle
         {
             Kind = WeaponKind.Bow,
-            Reach = 17f, Arc = 24f, DamageScale = 1.2f, AttackTime = 0.58f, AttackHitAt = 0.3f, FinisherTime = 0.85f, FinisherHitAt = 0.46f,
+            Reach = 17f, Arc = 24f, DamageScale = 1.3f, AttackTime = 0.58f, AttackHitAt = 0.3f, FinisherTime = 0.85f, FinisherHitAt = 0.46f,
             Stamina = 8f, Stagger = 0.4f, BlockedShare = 0.6f, ParryWindow = 0.12f, BoltSpeed = 30f, BoltTurn = 60f
         };
 

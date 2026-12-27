@@ -342,6 +342,10 @@ namespace Valkyrie.Game
         public void NewGame()
         {
             SetSession(GameSession.NewGame(Content, (uint)DateTime.Now.Ticks));
+            Session.SetFlag(StoryContent.FlagShoreStart);
+            float heading = World.PlaceHeroAtOpening();
+            WorldView.SyncHero();
+            WorldView.Face(heading);
             StoryEventDef intro = Session.NextEvent(EventTrigger.NewGame, null);
             if (intro != null) ShowEvent(intro, GoToMapOrPlace);
             else GoToMapOrPlace();
@@ -465,12 +469,13 @@ namespace Valkyrie.Game
             else GoToMapOrPlace();
         }
 
-        /// <summary>Просьбы жителей показываются по очереди при заходе в стойбище.</summary>
-        public void ShowSettlementEventsThen(Action then)
+        /// <summary>Просьбы жителей показываются по очереди при заходе в стойбище, но не больше двух: остальные подождут.</summary>
+        public void ShowSettlementEventsThen(Action then, int limit = 2)
         {
+            if (limit <= 0) { then(); return; }
             StoryEventDef ev = Session.NextEvent(EventTrigger.VisitSettlement, Session.CurrentNode.Id);
             if (ev == null) { then(); return; }
-            ShowEvent(ev, () => ShowSettlementEventsThen(then));
+            ShowEvent(ev, () => ShowSettlementEventsThen(then, limit - 1));
         }
 
         public void ShowEvent(StoryEventDef ev, Action then)
@@ -589,8 +594,14 @@ namespace Valkyrie.Game
         public void CloseReport()
         {
             string encId = LastReport != null && LastReport.Outcome == BattleOutcome.PlayerWon ? _lastEncounterId : null;
-            StoryEventDef after = encId != null ? Session.NextEvent(EventTrigger.AfterBattle, encId) : null;
-            if (after != null) ShowEvent(after, GoToMapOrPlace);
+            ShowAfterBattleEvents(encId);
+        }
+
+        /// <summary>После одного боя может идти несколько сцен: судьба сотника, потом финал.</summary>
+        private void ShowAfterBattleEvents(string encounterId)
+        {
+            StoryEventDef after = encounterId != null ? Session.NextEvent(EventTrigger.AfterBattle, encounterId) : null;
+            if (after != null) ShowEvent(after, () => ShowAfterBattleEvents(encounterId));
             else GoToMapOrPlace();
         }
 

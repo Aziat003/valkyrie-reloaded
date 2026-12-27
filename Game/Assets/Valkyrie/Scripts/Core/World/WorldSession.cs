@@ -281,8 +281,25 @@ namespace Valkyrie.Core.World
         /// <summary>Разговор: событие, если оно ещё не случилось, иначе null.</summary>
         public StoryEventDef TalkEvent(PlaceDef p)
         {
-            if (p.Event == null || Game.State.FiredEvents.Contains(p.Event.Id)) return null;
+            if (p.Event == null || Game.EventSeen(p.Event.Id) || !Game.Meets(p.Event.Requirement)) return null;
             return p.Event;
+        }
+
+        /// <summary>Что сказать, когда разговора сейчас нет.</summary>
+        public string TalkLine(PlaceDef p)
+        {
+            bool early = p.EarlyLine != null && p.Event != null && !Game.EventSeen(p.Event.Id);
+            return early ? p.EarlyLine : p.RepeatLine;
+        }
+
+        /// <summary>Поставить героя туда, где начинается новая партия. Возвращает, куда ему смотреть (градусы).</summary>
+        public float PlaceHeroAtOpening()
+        {
+            if (Def.Opening == null) return PlaceHeroAt(Game.State.CurrentNodeId);
+            HeroPosition = Map.NearestStand(Def.Opening.Value);
+            HorsePosition = Map.NearestStand(new WorldPoint(State.HeroX + 5f, State.HeroZ + 4f));
+            WorldPoint ahead = Def.Place(UntalWorld.PlaceGrave).Position;
+            return (float)(Math.Atan2(ahead.X - State.HeroX, ahead.Z - State.HeroZ) * 180.0 / Math.PI);
         }
 
         /// <summary>Герой вошёл в стойбище.</summary>

@@ -261,6 +261,27 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Foes_DoNotStandInsideEachOther()
+        {
+            Skirmish k = Start("e_hollow");
+            k.HeroMaxHealth = k.HeroHealth = 100000;
+            int close = 0, pairs = 0;
+            for (int i = 0; i < 60 * 20; i++)
+            {
+                k.Step(Dt, new SkirmishInput());
+                if (i < 120) continue; // пока подходят
+                for (int a = 0; a < k.Foes.Count; a++)
+                    for (int b = a + 1; b < k.Foes.Count; b++)
+                    {
+                        pairs++;
+                        if (k.Foes[a].Position.DistanceTo(k.Foes[b].Position) < (k.Foes[a].Girth + k.Foes[b].Girth) * 0.85f) close++;
+                    }
+            }
+            Assert.Greater(pairs, 0);
+            Assert.Less(close / (float)pairs, 0.02f);
+        }
+
+        [Test]
         public void Staff_ShootsWhereCameraLooks_WhileRetreating()
         {
             _s.State.Hero.WeaponId = WeaponContent.Staff0;

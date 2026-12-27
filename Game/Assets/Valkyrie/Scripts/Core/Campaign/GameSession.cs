@@ -178,11 +178,19 @@ namespace Valkyrie.Core.Campaign
             if (!string.IsNullOrEmpty(r.FlagSet) && !HasFlag(r.FlagSet)) return false;
             if (!string.IsNullOrEmpty(r.FlagNotSet) && HasFlag(r.FlagNotSet)) return false;
             if (!string.IsNullOrEmpty(r.ClearedNode) && !NodeState(r.ClearedNode).Cleared) return false;
+            if (!string.IsNullOrEmpty(r.EventSeen) && !EventSeen(r.EventSeen)) return false;
+            if (State.Day < r.MinDay) return false;
+            if (r.NewDay && State.Day <= State.LastEventDay) return false;
             if (ClearedBattles < r.MinClearedBattles) return false;
             if (State.Gold < r.MinGold) return false;
             if (State.Provisions < r.MinProvisions) return false;
             return true;
         }
+
+        public bool EventSeen(string id) { return State.FiredEvents.Contains(id); }
+
+        /// <summary>Партия только началась: герой ещё не взял отцовское копьё.</summary>
+        public bool HeroIsUnarmed { get { return HasFlag(StoryContent.FlagShoreStart) && !HasFlag(StoryContent.FlagSpearTaken); } }
 
         public string SquadName(Squad s)
         {
@@ -380,6 +388,7 @@ namespace Valkyrie.Core.Campaign
         public void MarkEventFired(StoryEventDef e)
         {
             if (!State.FiredEvents.Contains(e.Id)) State.FiredEvents.Add(e.Id);
+            State.LastEventDay = State.Day;
             if (e.Choices.Count == 0) Log(e.Title + ".");
         }
 

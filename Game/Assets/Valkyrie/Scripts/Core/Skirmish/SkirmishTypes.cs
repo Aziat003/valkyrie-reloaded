@@ -99,6 +99,7 @@ namespace Valkyrie.Core.Skirmish
         public float RecoverTime;
         public bool Flanks;         // блазни заходят со спины
         public bool Steady;         // не сбивается обычным ударом
+        public float Girth = 0.95f; // полуширина тела: ближе враги друг к другу не подходят
         public WorldPoint Position;
         public float Heading;       // градусы, 0 — север, 90 — восток
         public FoeAction Action = FoeAction.Approach;

@@ -16,6 +16,7 @@ namespace Valkyrie.Core.Content
         public const string PlaceTracker = "h_tracker";
         public const string PlaceSpring = "h_spring";
         public const string PlaceWagons = "h_wagons";
+        public const string PlaceRibbon = "h_ribbon";
 
         /// <summary>Встречи бродячих стай. Вызывается из DefaultContent.Create.</summary>
         public static void AddEncounters(GameContent c)
@@ -96,6 +97,15 @@ namespace Valkyrie.Core.Content
             });
             w.Places.Add(new PlaceDef
             {
+                Id = PlaceRibbon, Kind = PlaceKind.Talk, NoPerson = true, Action = "Осмотреть ленту", Name = "Камень с лентой",
+                Position = P(128, 162), Radius = 6f, FlattenRadius = 3f,
+                Description = "Стоячий камень у тропы. На нём синяя лента с узлами.",
+                Event = StoryContent.RibbonTalk(),
+                EarlyLine = "Лента завязана недавно, узлы родовые. Прочесть их может только шаманка.",
+                RepeatLine = "Здесь прошла Авая с детьми. Тропа дальше уходит в камни, следов нет."
+            });
+            w.Places.Add(new PlaceDef
+            {
                 Id = PlaceWagons, Kind = PlaceKind.Landmark, Name = "Брошенный обоз",
                 Position = P(170, 226), Radius = 9f, FlattenRadius = 8f,
                 Description = "Телеги целы, людей нет. Рядом с отпечатками сапог следы босых ног: пленных увели на восток."
@@ -124,6 +134,7 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Campfire, 95f, 144f, 0f, 0.9f);
             w.Build(StructureKind.Yurt, 101f, 136f, 300f, 2.6f, 0.75f);
 
+            w.Build(StructureKind.StandingStone, 128f, 164.6f, 200f, 0.8f, 0.7f); // лента Аваи
             w.Build(StructureKind.StandingStone, 163f, 114f, 20f, 0.8f, 0.9f);
             w.Build(StructureKind.StandingStone, 161f, 118f, 80f, 0.8f, 0.6f);
             w.Build(StructureKind.StandingStone, 164f, 108f, 140f, 0.8f, 0.7f);

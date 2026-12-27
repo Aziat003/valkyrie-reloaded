@@ -40,6 +40,7 @@ namespace Valkyrie.Core.Content
         public const string FatherGenitive = "Даргана";
         public const string Grandmother = "Авая";                   // бабушка героя, шаманка рода Кэлтар
         public const string Mentor = "Балтия";                      // бывший 7-й генерал Ливара, одна из 13, у неё своя большая история. Имя оставил Алдар: исключение из правила об именах
+        public const string MentorAccusative = "Балтию";
         public const string Captain = "Брестан";                    // сотник, ведёт первый отряд Регулов
         public const string CaptainGenitive = "Брестана";
         public const string Elder = "Старейшина Ульдар";

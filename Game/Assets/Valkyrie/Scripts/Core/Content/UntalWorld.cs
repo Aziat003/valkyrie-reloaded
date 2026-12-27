@@ -46,7 +46,8 @@ namespace Valkyrie.Core.Content
             {
                 Id = Id, Name = Names.NodeShore, Seed = 7,
                 BackLabel = "Вернуться к озеру", FoesGoal = "Очистить берег от нечисти",
-                Start = P(98, 137) // у края стойбища, лицом к озеру
+                Start = P(98, 137), // у края стойбища, лицом к озеру
+                Opening = Shore(104, 4) // у самой воды, лицом к могиле хана и сгоревшим юртам
             };
             w.NodeIds.Add("camp");
             w.NodeIds.Add("shore");
@@ -94,9 +95,11 @@ namespace Valkyrie.Core.Content
             });
             w.Places.Add(new PlaceDef
             {
-                Id = PlaceGrave, Kind = PlaceKind.Landmark, Name = "Могила хана",
+                Id = PlaceGrave, Kind = PlaceKind.Talk, NoPerson = true, Action = "Подойти к могиле", Name = "Могила хана",
                 Position = P(96, 123), Radius = 9f, FlattenRadius = 4f, // видна с места старта
-                Description = "Хан " + Names.Father + " лежит под камнями, лицом к озеру."
+                Description = "Хан " + Names.Father + " лежит под камнями, лицом к озеру.",
+                Event = StoryContent.GraveTalk(),
+                RepeatLine = "Камни молчат. Ветер с озера перебирает траву между ними."
             });
             w.Places.Add(new PlaceDef
             {

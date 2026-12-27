@@ -4,6 +4,7 @@ using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.World;
 using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
@@ -318,7 +319,11 @@ namespace Valkyrie.Game.Screens
             Ui.PanelBox(left);
             GUI.Label(new Rect(left.x + 14, left.y + 8, 430, 32), "Чем заняться", Ui.Header);
             float y = left.y + 52;
-            var goals = new List<string>(root.World.Goals());
+            var goals = new List<string>();
+            StoryGoal main = StoryGoal.Current(s), side = StoryGoal.Side(s);
+            if (main != null) goals.Add(Ui.Colored(main.Text, Ui.Accent));
+            if (side != null) goals.Add("По желанию: " + side.Text);
+            goals.AddRange(root.World.Goals());
             if (s.AnyPerkAvailable) goals.Add("Выбрать умение: " + s.State.Hero.Name + "  [K]");
             if (s.AnyChampionCanPromote) goals.Add("Выбрать звание герою отряда  [G]");
             foreach (ChampionDef c in s.Content.Champions)

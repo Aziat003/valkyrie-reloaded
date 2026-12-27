@@ -52,6 +52,7 @@ namespace Valkyrie.Core.Crafting
                 foreach (DepositSpot d in list) if (d.Position.DistanceTo(at) < Gap) crowded = true;
                 foreach (HerbSpot h in map.Herbs) if (h.Position.DistanceTo(at) < 5f) crowded = true;
                 foreach (PlaceDef place in map.Def.Places) if (place.Position.DistanceTo(at) < place.Radius + 3f) crowded = true;
+                foreach (FoePackDef f in map.Def.Foes) if (f.Home.DistanceTo(at) < f.RoamRadius + f.SightRadius) crowded = true; // чтобы стая не бросалась на того, кто рубит
                 if (crowded || map.FindPath(start, at) == null) continue; // только туда, куда можно дойти
                 list.Add(new DepositSpot { Material = material, Position = at });
                 placed++;

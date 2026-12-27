@@ -38,7 +38,7 @@ namespace Valkyrie.Core.Skirmish
 
         // Враги: одно существо из отряда в личном бою
         public float EnemyHealthScale = 6f;
-        public float EnemyDamageScale = 4.2f;
+        public float EnemyDamageScale = 3.8f;
 
         // Стрелы
         public int ArrowsFoundPercent = 50;    // часть выпущенных находят, если поле осталось за героем
