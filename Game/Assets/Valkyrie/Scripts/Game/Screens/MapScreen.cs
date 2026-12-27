@@ -67,7 +67,7 @@ namespace Valkyrie.Game.Screens
             if (goal != null)
             {
                 string text = "Цель: " + goal.Text;
-                var line = new Rect(mapRect.x + 10, mapRect.y + 10, Ui.Body.CalcSize(new GUIContent(text)).x + 24, 32);
+                var line = new Rect(mapRect.x + 10, mapRect.y + 44, Ui.Label.CalcSize(new GUIContent(text)).x + 24, 32);
                 Ui.Fill(line, new Color(0, 0, 0, 0.7f));
                 GUI.Label(new Rect(line.x + 12, line.y + 4, line.width, 26), Ui.Colored(text, Ui.Accent), Ui.Label);
             }
@@ -158,7 +158,7 @@ namespace Valkyrie.Game.Screens
                 }
             }
             if (n.InSpiritLands)
-                parts.Add(s.HasFlag(s.Settings.BlessingFlag) ? Ui.Colored("Земли духа: благословение действует.", Ui.Good) : "Земли " + Names.SpiritMaster + ".");
+                parts.Add(s.HasFlag(s.Settings.BlessingFlag) ? Ui.Colored("Земли духа: благословение действует.", Ui.Good) : "Земли " + Names.SpiritMasterGenitive + ".");
             return parts.Count == 0 ? "" : "\n" + string.Join("  ", parts.ToArray());
         }
     }
