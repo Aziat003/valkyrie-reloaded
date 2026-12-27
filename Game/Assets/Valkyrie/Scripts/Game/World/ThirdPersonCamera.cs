@@ -67,7 +67,7 @@ namespace Valkyrie.Game.World
                 float clear = _shownDistance;
                 foreach (SightWall w in walls) clear = Mathf.Min(clear, w.Clear(focus.x, focus.y, focus.z, back.x, back.y, back.z, _shownDistance));
                 _clear = Mathf.Lerp(Mathf.Min(_clear, _shownDistance), clear, 1f - Mathf.Exp((clear < _clear ? -28f : -6f) * dt));
-                Cornered = clear < Closest + 0.2f;
+                Cornered = clear < Closest + (Cornered ? 0.7f : 0.2f); // с запасом, чтобы дом не мигал на границе
                 dist = Mathf.Min(dist, Mathf.Max(Closest, _clear - 0.2f));
             }
             Vector3 pos = focus + back * dist;

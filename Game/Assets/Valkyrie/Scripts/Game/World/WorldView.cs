@@ -272,8 +272,18 @@ namespace Valkyrie.Game.World
                 t.localRotation = turn;
                 c.Figure.Seated = rides;
                 c.Figure.Animate(c.Speed, false, dt);
-                c.Figure.Veil((c.Figure.Hips.position - _camera.transform.position).magnitude < 1.7f);
+                c.Figure.Veil(InTheWay(c.Figure));
             }
+        }
+
+        /// <summary>Стоит ли фигура на пути от камеры к ведущему. Порог на выход больше, чтобы она не мигала.</summary>
+        private bool InTheWay(HeroFigure figure)
+        {
+            Vector3 eye = _camera.transform.position, look = _hero.Hips.position - eye, at = figure.Hips.position - eye;
+            look.y = at.y = 0f;
+            float far = look.magnitude, along = Vector3.Dot(at, look) / Mathf.Max(0.01f, far), spare = figure.Veiled ? 0.3f : 0f;
+            if (at.magnitude < 1.7f + spare) return true;
+            return along > 0f && along < far - 0.7f + spare && (at - look * (along / Mathf.Max(0.01f, far))).magnitude < 0.55f + spare;
         }
 
         /// <summary>Спутники и точки над их головами — для подписей.</summary>

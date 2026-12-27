@@ -219,6 +219,7 @@ namespace Valkyrie.Game.World
         // Готовая модель
         // ------------------------------------------------------------------
 
+        private const float ModelRunSpeed = 4.2f; // на такую скорость рассчитан бег готовых моделей
         private Transform _model;
         private Animator _animator;
         private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
@@ -275,7 +276,11 @@ namespace Valkyrie.Game.World
                 _model.gameObject.SetActive(!plain);
             }
             if (plain) return;
-            if (_animator != null) _animator.SetFloat("Speed", speed);
+            if (_animator != null)
+            {
+                _animator.SetFloat("Speed", speed);
+                _animator.speed = Seated || Working ? 1f : Mathf.Clamp(speed / ModelRunSpeed, 1f, 2.4f); // быстрее бег, чаще шаги: ступни не скользят
+            }
             if (_canRide) _animator.SetBool("Riding", Seated);
             if (ToolHand != null && _chopping != Working)
             {
@@ -288,7 +293,9 @@ namespace Valkyrie.Game.World
             _model.localRotation = Quaternion.Euler(28f * Crouch, 0f, 0f);
         }
 
-        /// <summary>Фигура у самой камеры: остаётся только тень.</summary>
+        public bool Veiled { get { return _veiled; } }
+
+        /// <summary>Фигура заслоняет ведущего от камеры: остаётся только тень.</summary>
         public void Veil(bool on)
         {
             if (_veiled == on) return;
