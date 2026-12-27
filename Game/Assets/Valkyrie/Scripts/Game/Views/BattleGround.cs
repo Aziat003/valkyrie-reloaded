@@ -1,172 +1,254 @@
+using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Battle;
+using Valkyrie.Core.Hex;
+using Valkyrie.Core.World;
+using Valkyrie.Game.World;
 
 namespace Valkyrie.Game.Views
 {
-    /// <summary>Земля и рельеф под гексами: пожухлая трава с пеплом, холмы, заросли, камни. Рисуется один раз при постройке поля.</summary>
-    public static class BattleGround
+    /// <summary>
+    /// Земля битвы: поле с холмами, зарослями и камнями, вокруг него лес и пологие склоны.
+    /// Краски берёт у той земли, где идёт бой. Всё лежит в нескольких крупных сетках и строится один раз.
+    /// </summary>
+    public class BattleGround
     {
-        private const int TextureSize = 512;
-        private static Texture2D _texture;
+        private const float Margin = 34f;      // сколько земли вокруг поля
+        private const float Step = 0.6f;
+        private const int DetailSize = 256;
+        private static Texture2D _detail;
         private static Material _material;
 
+        private readonly WorldDef _land;
+        private readonly Vector2 _min, _max;   // границы поля: X и Z
+        private readonly float _hex;
+        private readonly List<Vector2> _hills = new List<Vector2>();
+        private readonly List<Vector2> _taken = new List<Vector2>(); // камни и заросли: трава там не растёт
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { _texture = null; _material = null; }
+        private static void ResetStatics() { _detail = null; _material = null; }
+
+        public BattleGround(WorldDef land, Vector2 min, Vector2 max, float hexSize)
+        {
+            _land = land;
+            _min = min;
+            _max = max;
+            _hex = hexSize;
+        }
+
+        public void AddHill(Vector2 at) { _hills.Add(at); }
+
+        // ------------------------------------------------------------------
+        // Рельеф
+        // ------------------------------------------------------------------
+
+        public float Height(float x, float z)
+        {
+            float h = (Mathf.PerlinNoise(x * 0.16f + 40f, z * 0.16f + 70f) - 0.5f) * 0.3f;
+            foreach (Vector2 hill in _hills)
+            {
+                float t = ((x - hill.x) * (x - hill.x) + (z - hill.y) * (z - hill.y)) / (_hex * _hex * 2.6f);
+                if (t < 1f) h += 0.95f * (1f - t) * (1f - t);
+            }
+            float away = Outside(x, z);
+            if (away > 1f) h += (Mathf.PerlinNoise(x * 0.05f + 10f, z * 0.05f + 20f) * 7f - 1.5f) * Mathf.SmoothStep(0f, 1f, (away - 1f) / 18f);
+            return h;
+        }
+
+        /// <summary>Сколько метров от точки до поля, 0 внутри.</summary>
+        private float Outside(float x, float z)
+        {
+            float dx = Mathf.Max(0f, Mathf.Max(_min.x - x, x - _max.x)), dz = Mathf.Max(0f, Mathf.Max(_min.y - z, z - _max.y));
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        private Color GroundColor(float x, float z)
+        {
+            Color grass = new Color(0.23f, 0.25f, 0.15f), dry = new Color(0.36f, 0.31f, 0.20f), soil = new Color(0.21f, 0.17f, 0.13f);
+            if (_land != null && _land.Burnt) { grass = new Color(0.17f, 0.15f, 0.13f); dry = new Color(0.25f, 0.20f, 0.16f); soil = new Color(0.10f, 0.09f, 0.09f); }
+            else if (_land != null && _land.Gloomy) { grass = new Color(0.18f, 0.20f, 0.18f); dry = new Color(0.27f, 0.26f, 0.23f); soil = new Color(0.15f, 0.14f, 0.15f); }
+            else if (_land != null && _land.Snowy) { grass = new Color(0.34f, 0.35f, 0.34f); dry = new Color(0.58f, 0.61f, 0.66f); soil = new Color(0.27f, 0.26f, 0.26f); }
+            float big = Mathf.PerlinNoise(x * 0.07f + 3f, z * 0.07f + 7f), mid = Mathf.PerlinNoise(x * 0.31f + 11f, z * 0.31f + 2f);
+            Color c = Color.Lerp(grass, dry, Mathf.SmoothStep(0f, 1f, big * 1.5f - 0.35f));
+            c = Color.Lerp(c, soil, Mathf.SmoothStep(0f, 1f, (mid - 0.45f) * 3f) * 0.8f);
+            return c;
+        }
+
+        /// <summary>Гладкая сетка: нормали общие у соседних треугольников, граней не видно.</summary>
+        public void Build(Transform parent, Battle battle, System.Func<HexCoord, Vector3> place, WorldMaterials mats)
+        {
+            float x0 = _min.x - Margin, z0 = _min.y - Margin;
+            int nx = Mathf.CeilToInt((_max.x - _min.x + 2f * Margin) / Step) + 1, nz = Mathf.CeilToInt((_max.y - _min.y + 2f * Margin) / Step) + 1;
+            var verts = new Vector3[nx * nz];
+            var colors = new Color[verts.Length];
+            var normals = new Vector3[verts.Length];
+            var tangents = new Vector4[verts.Length];
+            var tris = new int[(nx - 1) * (nz - 1) * 6];
+            int n = 0;
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    int k = j * nx + i;
+                    float x = x0 + i * Step, z = z0 + j * Step;
+                    verts[k] = new Vector3(x, Height(x, z), z);
+                    colors[k] = GroundColor(x, z);
+                    var normal = new Vector3(Height(x - 0.2f, z) - Height(x + 0.2f, z), 0.4f, Height(x, z - 0.2f) - Height(x, z + 0.2f)).normalized;
+                    Vector3 along = Vector3.Cross(normal, Vector3.forward).normalized;
+                    normals[k] = normal;
+                    tangents[k] = new Vector4(along.x, along.y, along.z, -1f);
+                    if (i == nx - 1 || j == nz - 1) continue;
+                    tris[n++] = k; tris[n++] = k + nx; tris[n++] = k + nx + 1;
+                    tris[n++] = k; tris[n++] = k + nx + 1; tris[n++] = k + 1;
+                }
+            var mesh = new Mesh { name = "Земля битвы", vertices = verts, colors = colors, normals = normals, tangents = tangents, triangles = tris };
+            mesh.RecalculateBounds();
+            var go = new GameObject("Земля битвы");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Ground;
+
+            var stones = new LowPolyBuilder();
+            var plants = new LowPolyBuilder();
+            foreach (HexCoord h in battle.Grid.AllCells())
+            {
+                Vector3 p = place(h);
+                int seed = Mathf.Abs(h.GetHashCode()) % 997;
+                if (battle.Grid.IsBlocked(h)) { Rocks(stones, p, seed); _taken.Add(new Vector2(p.x, p.z)); }
+                else if (battle.TerrainAt(h) == BattleTerrain.Thicket) { Thicket(plants, p, seed); _taken.Add(new Vector2(p.x, p.z)); }
+            }
+            if (stones.VertexCount > 0) stones.ToObject("Камни", parent, mats.Lit);
+            if (plants.VertexCount > 0) plants.ToObject("Заросли", parent, mats.Lit);
+            Forest(parent, mats);
+            if (_land == null || !_land.Snowy) Grass(parent, mats);
+        }
+
+        private void Rocks(LowPolyBuilder b, Vector3 p, int seed)
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                float a = seed + i * 1.9f, r = i == 0 ? 0f : _hex * 0.52f, size = _hex * (i == 0 ? 0.52f : 0.24f + 0.08f * Noise(seed, i));
+                float x = p.x + Mathf.Cos(a) * r, z = p.z + Mathf.Sin(a) * r;
+                float shade = 0.24f + 0.05f * Noise(seed, i + 9);
+                b.Ball(new Vector3(x, Height(x, z) + size * 0.35f, z), new Vector3(size, size * 0.95f, size * 0.85f), new Color(shade, shade, shade * 1.06f), 10, 7, 0.09f, seed + i);
+            }
+        }
+
+        /// <summary>Молодые ели по краю клетки: середина свободна, и отряд внутри виден.</summary>
+        private void Thicket(LowPolyBuilder b, Vector3 p, int seed)
+        {
+            b.Sway = 0.12f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i + 0.35f * Noise(seed, i)) * Mathf.PI / 4f, r = _hex * 0.8f;
+                float x = p.x + Mathf.Cos(a) * r, z = p.z + Mathf.Sin(a) * r;
+                float tall = (z < p.z ? 0.75f : 1.35f) + 0.25f * Noise(seed, i + 20); // ближние к камере ниже
+                float dark = 0.8f + 0.2f * Noise(seed, i + 40);
+                var foot = new Vector3(x, Height(x, z) - 0.05f, z);
+                for (int tier = 0; tier < 4; tier++)
+                {
+                    float w = (0.40f - tier * 0.085f) * (0.7f + tall * 0.3f);
+                    b.Cone(foot + Vector3.up * tall * (0.10f + tier * 0.22f), w, w * 0.2f, tall * 0.34f, 9, new Color(0.10f, 0.16f, 0.12f) * (dark + tier * 0.12f), a + tier);
+                }
+            }
+            b.Sway = 0f;
+        }
+
+        /// <summary>Лес стеной за полем и по бокам. Со стороны камеры пусто, чтобы ничего не заслоняло.</summary>
+        private void Forest(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            bool burnt = _land != null && _land.Burnt;
+            for (int i = 0; i < 150; i++)
+            {
+                float x = Mathf.Lerp(_min.x - Margin + 3f, _max.x + Margin - 3f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 2f, _max.y + Margin - 3f, Frac(i * 0.569840f));
+                float away = Outside(x, z);
+                if (away < 3.5f || z < _max.y && away < 6f) continue;
+                float pick = Frac(i * 0.381966f);
+                var prop = new Prop
+                {
+                    Kind = burnt ? PropKind.CharredTree : pick < 0.25f ? PropKind.DeadTree : PropKind.Larch,
+                    Position = new WorldPoint(x, z), Rotation = pick * 360f, Scale = 0.8f + 0.6f * Frac(i * 0.271f)
+                };
+                WorldModels.AddProp(b, prop, Height(x, z), true, _land != null && _land.Snowy ? 0.8f : 0f);
+            }
+            b.Transform = Matrix4x4.identity;
+            if (b.VertexCount > 0) b.ToObject("Лес", parent, mats.Lit);
+        }
+
+        private void Grass(Transform parent, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            for (int i = 0; i < 2600; i++)
+            {
+                float x = Mathf.Lerp(_min.x - 9f, _max.x + 9f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 7f, _max.y + 9f, Frac(i * 0.569840f));
+                if (Mathf.PerlinNoise(x * 0.31f + 11f, z * 0.31f + 2f) > 0.58f || Mathf.PerlinNoise(x * 0.2f + 90f, z * 0.2f) < 0.42f) continue; // голая земля
+                if (_taken.Exists(t => (t - new Vector2(x, z)).sqrMagnitude < _hex * _hex * 0.7f)) continue;
+                Color foot = GroundColor(x, z) * 0.75f, top = Color.Lerp(GroundColor(x, z) * 1.45f, new Color(0.46f, 0.41f, 0.26f), 0.35f);
+                float y = Height(x, z) - 0.02f, tall = 0.16f + 0.16f * Frac(i * 0.4142f);
+                for (int k = 0; k < 4; k++)
+                {
+                    float a = i * 1.7f + k * 1.6f;
+                    Vector3 side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.025f, lean = new Vector3(Mathf.Cos(a + 1.2f), 0f, Mathf.Sin(a + 1.2f)) * 0.10f;
+                    Vector3 root = new Vector3(x, y, z) + lean * 0.8f;
+                    b.Blade(root - side, root + side, root + lean + Vector3.up * tall, foot, top, 0.15f);
+                }
+            }
+            if (b.VertexCount > 0) b.ToObject("Трава", parent, mats.Foliage, false);
+        }
+
+        // ------------------------------------------------------------------
+        // Фактура
+        // ------------------------------------------------------------------
 
         private static Material Ground
         {
             get
             {
                 if (_material != null) return _material;
-                _material = new Material(MeshFactory.VertexColorMaterial) { name = "Valkyrie Battle Ground", mainTexture = Texture() };
+                var shader = Resources.Load<Shader>("ValkyrieShaders/BattleGround");
+                if (shader == null) Debug.LogError("[Valkyrie] Не найден шейдер BattleGround");
+                _material = new Material(shader != null ? shader : Shader.Find("Sprites/Default")) { name = "Valkyrie BattleGround" };
+                _material.SetTexture("_Detail", Detail());
                 return _material;
             }
         }
 
-        private static Texture2D Texture()
+        /// <summary>Повторяющаяся фактура: комья, камешки, примятая трава.</summary>
+        private static Texture2D Detail()
         {
-            if (_texture != null) return _texture;
-            _texture = new Texture2D(TextureSize, TextureSize, TextureFormat.RGB24, true) { name = "Battle ground", wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color32[TextureSize * TextureSize];
-            Color grass = new Color(0.17f, 0.20f, 0.13f), dry = new Color(0.27f, 0.24f, 0.17f), ash = new Color(0.13f, 0.13f, 0.14f);
-            for (int y = 0; y < TextureSize; y++)
-                for (int x = 0; x < TextureSize; x++)
+            if (_detail != null) return _detail;
+            _detail = new Texture2D(DetailSize, DetailSize, TextureFormat.RGBA32, true, true) { name = "Battle ground detail", wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
+            var pixels = new Color32[DetailSize * DetailSize];
+            for (int y = 0; y < DetailSize; y++)
+                for (int x = 0; x < DetailSize; x++)
                 {
-                    float u = x / (float)TextureSize, v = y / (float)TextureSize;
-                    float big = Mathf.PerlinNoise(u * 5f + 3f, v * 4f + 7f);
-                    float mid = Mathf.PerlinNoise(u * 19f + 11f, v * 15f + 2f);
-                    float fine = Mathf.PerlinNoise(u * 170f, v * 85f + 31f); // вытянуто: ложится, как трава под ветром
-                    Color c = Color.Lerp(grass, dry, Mathf.SmoothStep(0.35f, 0.75f, big * 0.6f + mid * 0.4f));
-                    c = Color.Lerp(c, ash, Mathf.SmoothStep(0.55f, 0.85f, 1f - big * 0.5f - mid * 0.5f) * 0.8f);
-                    pixels[y * TextureSize + x] = c * (0.8f + 0.4f * fine);
+                    float u = x / (float)DetailSize, v = y / (float)DetailSize;
+                    float lumps = Tiled(u, v, 8, 1), grit = Tiled(u, v, 26, 2), fine = Tiled(u, v, 70, 3);
+                    float height = lumps * 0.45f + grit * 0.35f + fine * 0.2f;
+                    float pebble = Mathf.SmoothStep(0f, 1f, (grit - 0.72f) * 6f);
+                    float tone = 0.30f + 0.34f * height + 0.12f * pebble;
+                    pixels[y * DetailSize + x] = new Color(tone * 1.02f, tone, tone * 0.96f, Mathf.Clamp01(height + 0.25f * pebble));
                 }
-            _texture.SetPixels32(pixels);
-            _texture.Apply(true, true);
-            return _texture;
+            _detail.SetPixels32(pixels);
+            _detail.Apply(true, true);
+            return _detail;
         }
 
-        /// <summary>Земля под полем. К краям тает, чтобы поле не обрывалось прямоугольником.</summary>
-        public static Mesh Build(Transform parent, Vector2 min, Vector2 max)
+        /// <summary>Плавный шум 0..1, который сходится на краях: cells — сколько ячеек на сторону.</summary>
+        private static float Tiled(float u, float v, int cells, int seed)
         {
-            const float fade = 1.6f, inner = 0.15f;
-            float[] xs = { min.x - fade, min.x - inner, max.x + inner, max.x + fade };
-            float[] ys = { min.y - fade, min.y - inner, max.y + inner, max.y + fade };
-            var verts = new Vector3[16];
-            var uv = new Vector2[16];
-            var colors = new Color[16];
-            var tris = new int[54];
-            int n = 0;
-            for (int j = 0; j < 4; j++)
-                for (int i = 0; i < 4; i++)
-                {
-                    int k = j * 4 + i;
-                    verts[k] = new Vector3(xs[i], ys[j], 0.2f);
-                    uv[k] = new Vector2(Mathf.InverseLerp(xs[0], xs[3], xs[i]), Mathf.InverseLerp(ys[0], ys[3], ys[j]));
-                    colors[k] = new Color(1f, 1f, 1f, i % 3 == 0 || j % 3 == 0 ? 0f : 1f);
-                    if (i == 3 || j == 3) continue;
-                    tris[n++] = k; tris[n++] = k + 4; tris[n++] = k + 5;
-                    tris[n++] = k; tris[n++] = k + 5; tris[n++] = k + 1;
-                }
-            var mesh = new Mesh { name = "Battle ground", vertices = verts, uv = uv, colors = colors, triangles = tris };
-            mesh.RecalculateBounds();
-            GameObject go = MeshFactory.CreateObject("Ground", mesh, parent, -2);
-            go.GetComponent<MeshRenderer>().sharedMaterial = Ground;
-            return mesh;
+            float x = u * cells, y = v * cells;
+            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y);
+            float fx = Mathf.SmoothStep(0f, 1f, x - ix), fy = Mathf.SmoothStep(0f, 1f, y - iy);
+            float a = Lattice(ix, iy, cells, seed), b = Lattice(ix + 1, iy, cells, seed), c = Lattice(ix, iy + 1, cells, seed), d = Lattice(ix + 1, iy + 1, cells, seed);
+            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fy);
         }
 
-        /// <summary>Холм: склоны ступенями, верхний левый край светлее.</summary>
-        public static Mesh Hill(float size)
-        {
-            var b = new ShapeBuilder();
-            for (int step = 0; step < 4; step++)
-            {
-                float r = size * (0.92f - step * 0.19f);
-                Vector2 c = new Vector2(-0.03f, 0.05f) * (step * size);
-                Color low = new Color(0.16f, 0.14f, 0.10f, 0.9f), high = new Color(0.44f, 0.39f, 0.27f, 0.95f);
-                b.Blob(c, r, 14, step * 7 + 1, 0.05f, a => Color.Lerp(low, high, 0.12f * step + 0.45f * (0.5f + 0.5f * Mathf.Cos(a - 2.3f))));
-            }
-            return b.ToMesh("Hill");
-        }
+        private static float Lattice(int x, int y, int cells, int seed) { return 0.5f + 0.5f * Noise((x % cells) * 157 + (y % cells) * 31 + seed * 1013, seed); }
 
-        /// <summary>Заросли: тёмные ели разного роста, дальние выше по экрану и рисуются первыми.</summary>
-        public static Mesh Thicket(float size, int seed)
-        {
-            var b = new ShapeBuilder();
-            b.Blob(Vector2.zero, size * 0.8f, 12, seed, 0.12f, a => new Color(0.07f, 0.10f, 0.07f, 0.85f));
-            for (int i = 0; i < 9; i++)
-            {
-                float x = Noise(seed, i) * 0.62f, y = 0.5f - i * 0.115f, h = 0.42f + 0.14f * Noise(seed, i + 40);
-                for (int tier = 0; tier < 3; tier++)
-                {
-                    float w = 0.19f - tier * 0.045f, at = y - 0.18f + tier * h * 0.26f, top = at + h * 0.5f;
-                    Color dark = new Color(0.08f, 0.14f, 0.10f), lit = new Color(0.17f, 0.26f, 0.17f);
-                    b.Triangle(new Vector2(x - w, at) * size, new Vector2(x, top) * size, new Vector2(x, at) * size, lit, lit, dark);
-                    b.Triangle(new Vector2(x, at) * size, new Vector2(x, top) * size, new Vector2(x + w, at) * size, dark, dark, dark);
-                }
-            }
-            return b.ToMesh("Thicket");
-        }
+        private static float Frac(float v) { return v - Mathf.Floor(v); }
 
-        /// <summary>Камни: через них не пройти.</summary>
-        public static Mesh Rocks(float size, int seed)
-        {
-            var b = new ShapeBuilder();
-            b.Blob(new Vector2(0.03f, -0.08f) * size, size * 0.82f, 10, seed, 0.1f, a => new Color(0.04f, 0.04f, 0.05f, 0.7f));
-            Vector2[] at = { new Vector2(-0.2f, 0.22f), new Vector2(0.3f, 0.08f), new Vector2(-0.05f, -0.25f) };
-            float[] r = { 0.46f, 0.36f, 0.4f };
-            for (int i = 0; i < 3; i++)
-                b.Blob(at[i] * size, r[i] * size, 7, seed + i * 13, 0.22f,
-                    a => Color.Lerp(new Color(0.17f, 0.17f, 0.19f), new Color(0.46f, 0.46f, 0.48f), 0.5f + 0.5f * Mathf.Cos(a - 2.2f)));
-            return b.ToMesh("Rocks");
-        }
-
-        /// <summary>Постоянное для клетки «случайное» число −1..1.</summary>
-        private static float Noise(int seed, int i)
-        {
-            float v = Mathf.Sin(seed * 12.9898f + i * 78.233f) * 43758.547f;
-            return (v - Mathf.Floor(v)) * 2f - 1f;
-        }
-
-        /// <summary>Собирает фигуру из треугольников с цветом в вершинах.</summary>
-        private class ShapeBuilder
-        {
-            private readonly System.Collections.Generic.List<Vector3> _verts = new System.Collections.Generic.List<Vector3>();
-            private readonly System.Collections.Generic.List<Color> _colors = new System.Collections.Generic.List<Color>();
-            private readonly System.Collections.Generic.List<int> _tris = new System.Collections.Generic.List<int>();
-
-            public void Triangle(Vector2 a, Vector2 b, Vector2 c, Color ca, Color cb, Color cc)
-            {
-                int k = _verts.Count;
-                _verts.Add(a); _verts.Add(b); _verts.Add(c);
-                _colors.Add(ca); _colors.Add(cb); _colors.Add(cc);
-                _tris.Add(k); _tris.Add(k + 1); _tris.Add(k + 2);
-            }
-
-            /// <summary>Неровный круг; цвет края зависит от угла, середина — средний.</summary>
-            public void Blob(Vector2 center, float radius, int points, int seed, float rough, System.Func<float, Color> edge)
-            {
-                Color middle = Color.Lerp(edge(0f), edge(Mathf.PI), 0.5f);
-                for (int i = 0; i < points; i++)
-                {
-                    float a = 2f * Mathf.PI * i / points, next = 2f * Mathf.PI * (i + 1) / points;
-                    Triangle(center, Rim(center, radius, next, seed, (i + 1) % points, rough), Rim(center, radius, a, seed, i, rough), middle, edge(next), edge(a));
-                }
-            }
-
-            private static Vector2 Rim(Vector2 c, float radius, float angle, int seed, int i, float rough)
-            {
-                float r = radius * (1f + rough * Noise(seed, i));
-                return c + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * r;
-            }
-
-            public Mesh ToMesh(string name)
-            {
-                var mesh = new Mesh { name = name };
-                mesh.SetVertices(_verts);
-                mesh.SetColors(_colors);
-                mesh.SetTriangles(_tris, 0);
-                mesh.RecalculateBounds();
-                return mesh;
-            }
-        }
+        /// <summary>Постоянное «случайное» число −1..1.</summary>
+        private static float Noise(int seed, int i) { return Frac(Mathf.Sin((seed % 4096) * 12.9898f + i * 78.233f) * 43758.547f) * 2f - 1f; }
     }
 }

@@ -28,6 +28,7 @@ public class PolishCapture : MonoBehaviour
         if (Application.productName == "Game") { Debug.Log("CAP REFUSED: это сборка игры, сохранение настоящее"); return; }
         Directory.CreateDirectory(Dir);
         Application.runInBackground = true;
+        AudioListener.volume = 0f; // проверка идёт на чужом компьютере, часто ночью: без звука
         new GameObject("Cap").AddComponent<PolishCapture>();
     }
 
@@ -75,6 +76,12 @@ public class PolishCapture : MonoBehaviour
             if (!R.Session.State.Hero.Spells.Contains(sp.Id)) R.Session.State.Hero.Spells.Add(sp.Id);
         R.StartBattle("e_hollow");
         yield return Wait(0.8f); yield return Shot("05_battle_start");
+        for (float t = 0f, n = 0f; ; n++) // средняя скорость кадров на поле
+        {
+            t += Time.unscaledDeltaTime;
+            if (t > 3f) { Debug.Log("CAP FPS battle " + (n / t).ToString("0")); break; }
+            yield return null;
+        }
         Battle b = R.CurrentBattle;
         int shots = 0;
         while (b.Outcome == BattleOutcome.InProgress && b.Round < 30)
@@ -102,6 +109,15 @@ public class PolishCapture : MonoBehaviour
         yield return Wait(0.3f); yield return Shot("08_battle_end");
         R.FinishBattle();
         int day = R.Session.State.Day;
+
+        foreach (string id in new[] { "e_burnt", "e_ford", "e_wolf", "e_ravine", "e_boss", "e_shrine" }) // остальные враги и земли
+        {
+            if (!R.Session.Content.Encounters.ContainsKey(id)) { Debug.Log("CAP SKIP " + id); continue; }
+            R.StartBattle(id);
+            if (R.Screen != ScreenId.Battle) { Debug.Log("CAP SKIP " + id); continue; }
+            yield return Wait(1f); yield return Shot("10_" + id);
+        }
+        while (R.BattleView.Busy) yield return null;
 
         // Новая игра не стирает прежнюю
         R.GoToMainMenu(); yield return Wait(0.3f);

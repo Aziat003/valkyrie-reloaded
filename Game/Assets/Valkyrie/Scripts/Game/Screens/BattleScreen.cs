@@ -24,6 +24,8 @@ namespace Valkyrie.Game.Screens
 
         private string _selectedSpell;
         private GUIStyle _spellButton;
+        private List<BattleUnit> _order = new List<BattleUnit>(); // очередь на экране: меняется, когда показ догнал правила
+        private int _round;
         private float _threatShown;
         private int _threatUnit = -1, _threatEvents;
 
@@ -38,7 +40,12 @@ namespace Valkyrie.Game.Screens
             if (b.IsPlayerTurn && !view.Busy && !root.AutoBattle) ReadHotkeys(b);
 
             UpdateHighlights(b, view);
-            DrawTurnOrder(b, view);
+            if (!view.Busy || _order.Count == 0 || !b.Units.Contains(_order[0]))
+            {
+                _order = b.TurnOrder();
+                _round = b.Round;
+            }
+            DrawTurnOrder(view);
             var side = new Rect(Ui.Width - LogWidth - 16, OrderHeight + 10, LogWidth, Ui.Height - OrderHeight - 26);
             if (root.Tip != null)
             {
@@ -52,7 +59,7 @@ namespace Valkyrie.Game.Screens
             UpdateThreat(root, b, view);
             DrawHoverInfo(b, view, SelectedSpell(b));
 
-            if (b.Outcome != BattleOutcome.InProgress && !view.Busy) DrawEnd(root, b);
+            if (b.Outcome != BattleOutcome.InProgress && !view.Busy) DrawEnd(root, b, field.center);
         }
 
         // ------------------------------------------------------------------
@@ -195,15 +202,15 @@ namespace Valkyrie.Game.Screens
 
         // ------------------------------------------------------------------
 
-        private static void DrawTurnOrder(Battle b, BattleView view)
+        private void DrawTurnOrder(BattleView view)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, OrderHeight), Ui.Panel);
-            GUI.Label(new Rect(16, 0, 160, OrderHeight), "Раунд " + b.Round, Ui.HeaderMiddle);
+            GUI.Label(new Rect(16, 0, 160, OrderHeight), "Раунд " + _round, Ui.HeaderMiddle);
             float x = 170;
-            foreach (BattleUnit u in b.TurnOrder())
+            foreach (BattleUnit u in _order)
             {
                 var r = new Rect(x, 8, 120, OrderHeight - 16);
-                if (u == b.Active) Ui.Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Ui.Active);
+                if (u == view.ShownActive) Ui.Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Ui.Active);
                 Ui.Fill(r, u.Side == BattleSide.Player ? Ui.PlayerColor * 0.6f : Ui.EnemyColor * 0.6f);
                 GUI.Label(r, u.ShortName + (u.Def.IsSingle ? " " + view.ShownHealth(u) + " зд" : " ×" + view.ShownCount(u)), Ui.Center);
                 x += 126;
@@ -219,17 +226,18 @@ namespace Valkyrie.Game.Screens
             float y = r.yMax - 10;
             for (int i = b.Log.Count - 1; i >= 0; i--)
             {
-                float h = Ui.Small.CalcHeight(new GUIContent(b.Log[i]), r.width - 24);
+                string line = System.Text.RegularExpressions.Regex.Replace(b.Log[i], " (?=[0-9+])", "\u00a0"); // число не уезжает на новую строку одно
+                float h = Ui.Small.CalcHeight(new GUIContent(line), r.width - 24);
                 y -= h + 4;
                 if (y < top) break;
-                GUI.Label(new Rect(r.x + 12, y, r.width - 24, h), b.Log[i], Ui.Small);
+                GUI.Label(new Rect(r.x + 12, y, r.width - 24, h), line, Ui.Small);
             }
         }
 
         private void DrawBottom(GameRoot root, Battle b, Rect r)
         {
             Ui.PanelBox(r);
-            BattleUnit u = b.Active;
+            BattleUnit u = root.BattleView.ShownActive;
             string who = u == null ? "" :
                 (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.Active) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
                 CountedName(u) + "   " +
@@ -261,7 +269,7 @@ namespace Valkyrie.Game.Screens
             float sy = y + 52;
             SpellDef described = null;
             Vector2 mouse = Event.current.mousePosition;
-            if (_spellButton == null) _spellButton = new GUIStyle(Ui.Button) { fontSize = 15, padding = new RectOffset(4, 4, 2, 2) };
+            if (_spellButton == null) _spellButton = new GUIStyle(Ui.Button) { fontSize = 14, padding = new RectOffset(4, 4, 2, 2) };
             const float gap = 8f;
             float width = Mathf.Min(230f, (r.width - 28 - gap * (b.HeroSpells.Count - 1)) / Mathf.Max(1, b.HeroSpells.Count));
             for (int i = 0; i < b.HeroSpells.Count; i++)
@@ -269,7 +277,7 @@ namespace Valkyrie.Game.Screens
                 SpellDef sp = b.HeroSpells[i];
                 bool selected = _selectedSpell == sp.Id;
                 var br = new Rect(sx, sy, width, 52);
-                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b>\n" + sp.ManaCost + " маны", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
+                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b> (" + sp.ManaCost + " маны)", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
                 if (selected) Ui.Fill(new Rect(br.x, br.yMax - 4, br.width, 4), Ui.Accent);
                 if (br.Contains(mouse)) described = sp;
                 sx += width + gap;
@@ -305,6 +313,7 @@ namespace Valkyrie.Game.Screens
             if (forecast != null) text += "\n" + forecast;
             foreach (string ability in t.Def.AbilityLines()) text += "\n• " + ability;
             foreach (string status in Statuses(t)) text += "\n" + Ui.Colored("• " + status, Ui.Accent);
+            if (t.Side == BattleSide.Enemy) text += "\n" + Ui.Colored(b.CanShoot(t) ? "Жёлтые клетки: здесь его выстрел бьёт в полную силу." : "Жёлтые клетки: досюда он достанет за ход.", new Color(0.95f, 0.78f, 0.30f));
             if (ground != null) text += "\n" + ground;
             DrawInfoBox(text);
         }
@@ -377,9 +386,9 @@ namespace Valkyrie.Game.Screens
             GUI.Label(new Rect(r.x + 8, r.y + 6, r.width - 16, r.height - 12), text, Ui.Small);
         }
 
-        private static void DrawEnd(GameRoot root, Battle b)
+        private static void DrawEnd(GameRoot root, Battle b, Vector2 center)
         {
-            var r = new Rect(Ui.Width / 2 - 300, Ui.Height / 2 - 110, 600, 220);
+            var r = new Rect(center.x - 300, center.y - 110, 600, 220);
             Ui.Fill(r, new Color(0, 0, 0, 0.85f));
             string text = b.Outcome == BattleOutcome.PlayerWon ? "Победа!" : b.Outcome == BattleOutcome.PlayerRetreated ? "Армия отступила" : "Поражение";
             GUI.Label(new Rect(r.x, r.y + 20, r.width, 70), text, Ui.Title);

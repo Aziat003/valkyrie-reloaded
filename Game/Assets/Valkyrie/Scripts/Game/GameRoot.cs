@@ -657,7 +657,9 @@ namespace Valkyrie.Game
             CurrentBattle = Session.CreateBattle(encounterId);
             _lastEncounterId = encounterId;
             WorldView.SetVisible(false);
-            BattleView.Build(CurrentBattle, _camera);
+            var looks = new Dictionary<string, HeroLook>();
+            foreach (ChampionState ch in Session.State.Champions) looks[ch.Id] = HeroLook.For(Session, ch);
+            BattleView.Build(CurrentBattle, _camera, WorldView.Materials, World.Def, looks);
             AutoBattle = false;
             _aiTimer = EnemyTurnDelay;
             _tip = null;
@@ -685,7 +687,7 @@ namespace Valkyrie.Game
         {
             for (; _tipEvents < CurrentBattle.Events.Count; _tipEvents++)
                 if (Tip != null) BattleTips.Observe(Session, CurrentBattle, _tip, CurrentBattle.Events[_tipEvents]);
-            if (_tip != null && BattleTips.IsSeen(Session, _tip.Id)) _tip = null;
+            if (_tip != null && (BattleTips.IsSeen(Session, _tip.Id) || CurrentBattle.Outcome != BattleOutcome.InProgress)) _tip = null;
             if (CurrentBattle.IsPlayerTurn && !BattleView.Busy) _tip = BattleTips.Current(Session, CurrentBattle);
         }
 
