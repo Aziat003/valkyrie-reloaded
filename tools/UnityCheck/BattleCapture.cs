@@ -1,6 +1,7 @@
 // Проверка битв на гексах: выбор клетки для удара, новые враги на поле и в личном бою, новые отряды в найме, бестиарий.
 // В игру не входит. Положите файл в Assets проверочной копии, соберите и запустите Valkyrie.exe -battlecapture <папка>.
-// Настоящую мышь не двигает: положение курсора подставляется в событие интерфейса.
+// Настоящую мышь не двигает и клик не проверяет: сторону врага считает теми же методами, что и экран боя,
+// и перед каждым кадром ставит их ответ в BattleView, чтобы на снимке были клетка и стрелка.
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -11,13 +12,12 @@ using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
 using Valkyrie.Game;
 using Valkyrie.Game.Screens;
-using Valkyrie.Game.UI;
 
 public class BattleCapture : MonoBehaviour
 {
     static string Dir;
     GameRoot R;
-    Vector2? cursor; // в пикселях экрана, ось Y вниз
+    HexCoord? hovered, strike;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -35,7 +35,16 @@ public class BattleCapture : MonoBehaviour
     void OnGUI()
     {
         GUI.depth = 1000; // раньше экрана игры
-        if (cursor.HasValue) Event.current.mousePosition = cursor.Value;
+        Show();
+    }
+
+    void Update() { Show(); }
+
+    void Show()
+    {
+        if (!hovered.HasValue) return;
+        R.BattleView.Hovered = hovered;
+        R.BattleView.StrikeFrom = strike;
     }
 
     IEnumerator Shot(string n)
@@ -81,14 +90,36 @@ public class BattleCapture : MonoBehaviour
             foreach (var cell in b.MeleeCells(b.Active, target))
             {
                 Vector3 to = R.BattleView.World(target.Position), from = R.BattleView.World(cell.Key);
-                cursor = R.BattleView.GuiOf(Vector3.Lerp(to, from, 0.3f)) * Ui.Scale;
+                Vector2 offset = R.BattleView.OffsetInCell(R.BattleView.GuiOf(Vector3.Lerp(to, from, 0.3f)), target.Position);
+                HexCoord picked;
+                HexCoord? shown = b.TryPickMeleeFrom(b.Active, target, offset.x, offset.y, out picked) ? (HexCoord?)picked : null;
+                hovered = target.Position;
+                strike = shown;
                 yield return Wait(0.2f);
-                HexCoord? shown = R.BattleView.StrikeFrom;
                 Debug.Log("CAP STRIKE " + id + " wanted " + cell.Key + " shown " + (shown.HasValue ? shown.Value.ToString() : "none") + (shown.HasValue && shown.Value == cell.Key ? " OK" : " MISMATCH"));
                 if (n < 3) yield return Shot("03_" + id + "_side" + n);
                 n++;
             }
-            cursor = null;
+            hovered = strike = null;
+        }
+
+        // Новые враги в личном бою: общий вид в начале и вблизи
+        foreach (string id in new[] { "e_hollow", "e_burnt", "e_ford", "e_wolf", "e_ravine" })
+        {
+            string reason, msg;
+            R.Session.SetFlag(StoryContent.FlagSpearTaken);
+            R.Session.State.Hero.InjuredUntilDay = 0;
+            R.Session.EquipHero(WeaponContent.Spear0, out msg);
+            if (!R.Session.CanSkirmish(id, out reason)) { Debug.Log("CAP DUEL " + id + " refused: " + reason); continue; }
+            R.StartSkirmish(id);
+            for (float t = 0; t < 4.5f; t += Time.deltaTime)
+            {
+                if (!R.SkirmishView.Started || R.SkirmishView.Paused) R.SkirmishView.Resume();
+                if (R.CurrentSkirmish != null) R.CurrentSkirmish.HeroHealth = R.CurrentSkirmish.HeroMaxHealth;
+                yield return null;
+            }
+            yield return Shot("04_duel_" + id);
+            yield return Wait(1.5f); yield return Shot("04_duel_" + id + "_close");
         }
         Debug.Log("CAP DONE");
         Application.Quit();
