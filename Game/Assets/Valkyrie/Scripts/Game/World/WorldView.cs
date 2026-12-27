@@ -358,8 +358,8 @@ namespace Valkyrie.Game.World
             c = Color.Lerp(c, rock, WorldNoise.Smooth(0.7f, 1.15f, map.Slope(x, z)));
             c = Color.Lerp(c, new Color(0.88f, 0.88f, 0.90f), WorldNoise.Smooth(damp ? 38f : 24f, damp ? 48f : 32f, h + n * 5f));
             float snow = Snow(map, x, z);
-            c = Color.Lerp(c, new Color(0.84f, 0.87f, 0.92f), snow * 0.95f);
-            dirt = Color.Lerp(dirt, new Color(0.62f, 0.62f, 0.66f), snow * 0.8f); // натоптанный снег
+            c = Color.Lerp(c, new Color(0.67f, 0.71f, 0.78f), snow * 0.95f);
+            dirt = Color.Lerp(dirt, new Color(0.52f, 0.53f, 0.58f), snow * 0.8f); // натоптанный снег
             c = Color.Lerp(dirt, c, WorldNoise.Smooth(1.2f, 2.9f, map.RoadDistance(x, z) + n * 0.7f));
             PlaceDef camp = map.Def.Camp;
             if (camp != null) c = Color.Lerp(dirt, c, WorldNoise.Smooth(7f, 14f, camp.Position.DistanceTo(new WorldPoint(x, z)) + n * 4f));

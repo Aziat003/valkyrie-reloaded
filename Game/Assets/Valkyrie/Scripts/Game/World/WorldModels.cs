@@ -72,7 +72,7 @@ namespace Valkyrie.Game.World
         // Природа: добавляется в общий меш участка
         // ------------------------------------------------------------------
 
-        private static readonly Color Snow = new Color(0.86f, 0.89f, 0.93f);
+        private static readonly Color Snow = new Color(0.72f, 0.76f, 0.82f);
         private static readonly Color GloomLeaf = new Color(0.22f, 0.27f, 0.24f);
 
         public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false, float snow = 0f)
