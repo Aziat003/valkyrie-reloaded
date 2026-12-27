@@ -20,6 +20,7 @@ namespace Valkyrie.Game.World
         public readonly Transform[] Thigh = new Transform[2];
         public readonly Transform[] Shin = new Transform[2];
         public Transform Cape;         // может отсутствовать
+        public Transform Skirt;        // может отсутствовать; на бегу раскрывается, чтобы колени не проходили насквозь
         public Transform Weapon;       // копьё: за спиной или в правой руке
 
         /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
@@ -214,9 +215,11 @@ namespace Valkyrie.Game.World
 
         private void Drape(float run, float sprint)
         {
+            float open = Mathf.Max(Seated ? 0.65f : 0.28f * run + 0.14f * sprint, Mathf.Max(0.5f * _air, 0.7f * Crouch));
+            if (Skirt != null) Skirt.localScale = new Vector3(1f + open * 0.25f, 1f, 1f + open);
             if (Cape == null) return;
             float flutter = Mathf.Sin(Time.time * (3f + 6f * run)) * (2f + 5f * run);
-            Cape.localRotation = Quaternion.Euler(6f + 30f * run + 18f * sprint + 26f * _air + flutter, 0f, 0f);
+            Cape.localRotation = Quaternion.Euler(6f + 24f * run + 12f * sprint + 20f * _air + flutter, 0f, 0f);
         }
 
         // ------------------------------------------------------------------

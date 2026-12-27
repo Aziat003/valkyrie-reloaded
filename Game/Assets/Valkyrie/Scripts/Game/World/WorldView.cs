@@ -19,6 +19,8 @@ namespace Valkyrie.Game.World
         [System.NonSerialized] public bool Paused;
         /// <summary>Курсор свободен (нажат Alt): мышь не вращает камеру, можно нажимать кнопки.</summary>
         [System.NonSerialized] public bool CursorFree;
+        /// <summary>Мышь вращает камеру. Выключают, когда героиней управляет не игрок: запись, проверка.</summary>
+        [System.NonSerialized] public bool MouseLook = true;
         /// <summary>Только пейзаж: фигуры скрыты, управление и камера выключены. Камерой распоряжается вызывающий.</summary>
         [System.NonSerialized] public bool SceneryOnly;
         /// <summary>Откуда брать ввод. По умолчанию клавиатура.</summary>
@@ -501,14 +503,14 @@ namespace Valkyrie.Game.World
             if (_actors.gameObject.activeSelf == SceneryOnly) _actors.gameObject.SetActive(!SceneryOnly);
             if (SceneryOnly) return;
 
-            LockCursor(!Paused && !CursorFree);
+            LockCursor(MouseLook && !Paused && !CursorFree);
             if (Paused)
             {
                 _motor.Stop();
             }
             else
             {
-                if (!CursorFree) _view.ReadMouse();
+                if (MouseLook && !CursorFree) _view.ReadMouse();
                 MoveHero(dt);
                 MoveHorse(dt);
                 foreach (FoeActor f in _foes) MoveFoe(f, dt);
