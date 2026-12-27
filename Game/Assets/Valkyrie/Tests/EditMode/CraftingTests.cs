@@ -122,11 +122,17 @@ namespace Valkyrie.Tests
         [Test]
         public void Deposits_AreReachable_AndRegrow()
         {
+            foreach (WorldDef def in WorldCatalog.CreateAll())
+            {
+                var land = new WorldSession(_s, new WorldMap(def));
+                Assert.GreaterOrEqual(land.Deposits.Count, 8, def.Id);
+                WorldPoint start = land.Map.NearestStand(def.Places[0].Position);
+                foreach (DepositSpot d in land.Deposits)
+                    Assert.IsNotNull(land.Map.FindPath(start, d.Position), def.Id + " " + d.Material + " " + d.Position);
+                foreach (MaterialKind kind in new[] { MaterialKind.Wood, MaterialKind.Stone })
+                    Assert.GreaterOrEqual(land.Deposits.FindAll(d => d.Material == kind).Count, 3, def.Id + " " + kind);
+            }
             var world = new WorldSession(_s, new WorldMap(UntalWorld.Create()));
-            Assert.GreaterOrEqual(world.Deposits.Count, 10);
-            WorldPoint camp = world.Def.Place(UntalWorld.PlaceCamp).Position;
-            foreach (DepositSpot d in world.Deposits)
-                Assert.IsNotNull(world.Map.FindPath(world.Map.NearestStand(camp), d.Position), d.Material + " " + d.Position);
             Assert.IsNotNull(world.Mine(0));
             Assert.AreEqual(_s.Settings.Crafting.DepositYield, _s.Crafting.Wood);
             Assert.IsNull(world.Mine(0));

@@ -32,17 +32,23 @@ namespace Valkyrie.Core.World
         /// <summary>Находится ли герой в этой локации (а не в другой точке региона).</summary>
         public bool HeroIsHere { get { return Def.NodeIds.Contains(Game.State.CurrentNodeId); } }
 
+        /// <summary>Сохранённая позиция относится к этой локации, а не к другой.</summary>
+        private bool StateIsHere { get { return SameWorld(State.WorldId); } }
+
+        private bool SameWorld(string id) { return (string.IsNullOrEmpty(id) ? UntalWorld.Id : id) == Def.Id; }
+
         public WorldPoint HeroPosition
         {
             get
             {
-                if (!State.Placed) PlaceHeroAt(Game.State.CurrentNodeId);
+                if (!State.Placed || !StateIsHere) PlaceHeroAt(Game.State.CurrentNodeId);
                 return new WorldPoint(State.HeroX, State.HeroZ);
             }
             set
             {
                 State.HeroX = value.X;
                 State.HeroZ = value.Z;
+                State.WorldId = Def.Id;
                 State.Placed = true;
             }
         }
@@ -51,7 +57,8 @@ namespace Valkyrie.Core.World
         {
             get
             {
-                if (!State.HorsePlaced) HorsePosition = Map.NearestStand(new WorldPoint(HeroPosition.X + 3.5f, HeroPosition.Z + 1.5f));
+                WorldPoint hero = HeroPosition; // заодно переносит коня, если герой пришёл из другой земли
+                if (!State.HorsePlaced) HorsePosition = Map.NearestStand(new WorldPoint(hero.X + 3.5f, hero.Z + 1.5f));
                 return new WorldPoint(State.HorseX, State.HorseZ);
             }
             set
@@ -62,16 +69,29 @@ namespace Valkyrie.Core.World
             }
         }
 
-        /// <summary>Поставить героя у точки карты региона (после перехода или отступления).</summary>
-        public void PlaceHeroAt(string nodeId)
+        /// <summary>
+        /// Поставить героя у точки карты региона (после перехода или отступления).
+        /// Если известно, откуда он пришёл, — у той дороги. Возвращает, куда ему смотреть (градусы).
+        /// </summary>
+        public float PlaceHeroAt(string nodeId, string fromNodeId = null)
         {
-            WorldPoint p = Def.Place(UntalWorld.PlaceCamp).Position;
-            p = new WorldPoint(p.X + 14f, p.Z - 15f); // у края стойбища, лицом к озеру
+            WorldPoint p = Def.Start;
+            float heading = Def.HasLake ? 200f : 0f;
             foreach (FoePackDef f in Def.Foes)
-                if (f.NodeId == nodeId) p = new WorldPoint(f.Home.X - 34f, f.Home.Z + 12f); // на подходе, а не вплотную
+                if (f.NodeId == nodeId && f.Approach != null) p = f.Approach.Value; // на подходе, а не вплотную
+            PlaceDef road = fromNodeId == null ? null : Def.Exit(nodeId, fromNodeId);
+            if (road != null)
+            {
+                // Чуть дальше от края, спиной к дороге, по которой пришли
+                float dx = Def.Size / 2 - road.Position.X, dz = Def.Size / 2 - road.Position.Z;
+                float length = (float)Math.Sqrt(dx * dx + dz * dz), step = road.Radius + 4f;
+                p = new WorldPoint(road.Position.X + dx / length * step, road.Position.Z + dz / length * step);
+                heading = (float)(Math.Atan2(dx, dz) * 180.0 / Math.PI);
+            }
             HeroPosition = Map.NearestStand(p);
             WorldPoint horse = Map.NearestStand(new WorldPoint(State.HeroX + 3.5f, State.HeroZ + 1.5f));
             HorsePosition = horse;
+            return heading;
         }
 
         // ------------------------------------------------------------------
@@ -202,7 +222,7 @@ namespace Valkyrie.Core.World
         public bool IsGrown(int index)
         {
             foreach (HerbPick p in State.Herbs)
-                if (p.Index == index) return Game.State.Day - p.Day >= HerbRegrowDays;
+                if (p.Index == index && SameWorld(p.World)) return Game.State.Day - p.Day >= HerbRegrowDays;
             return true;
         }
 
@@ -232,8 +252,8 @@ namespace Valkyrie.Core.World
                 Game.State.Provisions++;
                 message = Names.HerbHoneycup + ": провизия +1";
             }
-            State.Herbs.RemoveAll(p => p.Index == index);
-            State.Herbs.Add(new HerbPick { Index = index, Day = Game.State.Day });
+            State.Herbs.RemoveAll(p => p.Index == index && SameWorld(p.World));
+            State.Herbs.Add(new HerbPick { World = Def.Id, Index = index, Day = Game.State.Day });
             return true;
         }
 
@@ -245,6 +265,21 @@ namespace Valkyrie.Core.World
             Game.State.Hero.Mana = Game.State.Hero.MaxMana;
             Game.ChangeMorale(10);
             return "Камни отзываются гулом. Мана восстановлена, мораль +10.";
+        }
+
+        public const int SpringDays = 3, SpringHeals = 6;
+
+        /// <summary>Целебный ключ: ставит на ноги нескольких раненых, потом несколько дней набирает силу.</summary>
+        public string UseSpring()
+        {
+            int wait = State.SpringReadyDay - Game.State.Day;
+            if (wait > 0) return "Ключ набирает силу. Приходите через " + wait + " дн.";
+            int healed = 0;
+            foreach (Squad s in Game.State.Army)
+                while (!s.IsAway && s.Wounded > 0 && healed < SpringHeals) { s.Wounded--; s.Count++; healed++; }
+            if (healed == 0) return "Вода тёплая и чистая. Раненых нет, ключ подождёт.";
+            State.SpringReadyDay = Game.State.Day + SpringDays;
+            return "Тёплая вода затягивает раны. Вернулись в строй: " + healed + ".";
         }
 
         /// <summary>Разговор: событие, если оно ещё не случилось, иначе null.</summary>
@@ -273,7 +308,7 @@ namespace Valkyrie.Core.World
         public List<string> Goals()
         {
             var list = new List<string>();
-            list.Add("Очистить берег от нечисти: " + DefeatedCount + " из " + Def.Foes.Count);
+            list.Add(Def.FoesGoal + ": " + DefeatedCount + " из " + Def.Foes.Count);
             int found = 0, places = 0;
             foreach (PlaceDef p in Def.Places)
             {
@@ -281,7 +316,9 @@ namespace Valkyrie.Core.World
                 if (IsFound(p)) found++;
             }
             list.Add("Найти места: " + found + " из " + places);
-            list.Add("Собрать находки: " + State.Collected.Count + " из " + Def.Loot.Count);
+            int collected = 0;
+            foreach (LootDef l in Def.Loot) if (IsCollected(l)) collected++;
+            list.Add("Собрать находки: " + collected + " из " + Def.Loot.Count);
             return list;
         }
     }

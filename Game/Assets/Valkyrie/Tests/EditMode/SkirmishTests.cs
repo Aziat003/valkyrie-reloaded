@@ -215,7 +215,11 @@ namespace Valkyrie.Tests
         [Test]
         public void Stage_IsMostlyWalkable_ForEveryEncounter()
         {
-            var map = new WorldMap(UntalWorld.Create());
+            foreach (WorldDef def in WorldCatalog.CreateAll()) CheckStages(new WorldMap(def));
+        }
+
+        private void CheckStages(WorldMap map)
+        {
             foreach (string enc in _content.Encounters.Keys)
             {
                 WorldPoint c = SkirmishStage.Find(map, SkirmishStage.Anchor(map.Def, enc));
