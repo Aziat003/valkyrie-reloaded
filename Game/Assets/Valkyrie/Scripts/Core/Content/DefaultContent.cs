@@ -23,6 +23,17 @@ namespace Valkyrie.Core.Content
         public const string RegulShooter = "regul_shooter";
         public const string StoneGuard = "stone_guard";
         public const string SpiritMaster = "spirit_master";
+        public const string RootBrute = "root_brute";
+        public const string EmberImp = "ember_imp";
+        public const string AshThrower = "ash_thrower";
+        public const string Drowned = "drowned";
+        public const string MistHound = "mist_hound";
+        public const string RegulShield = "regul_shield";
+        public const string RegulRider = "regul_rider";
+        public const string RegulMedic = "regul_medic";
+        public const string Shieldman = "shieldman";
+        public const string Axeman = "axeman";
+        public const string Herbalist = "herbalist";
 
         // id заклинаний
         public const string SpellSkyWrath = "sky_wrath";
@@ -41,6 +52,7 @@ namespace Valkyrie.Core.Content
         {
             var c = new GameContent();
             AddUnits(c);
+            AddLaterUnits(c);
             ChampionContent.AddTo(c);
             WeaponContent.AddTo(c);
             HeroContent.AddTo(c);
@@ -58,6 +70,9 @@ namespace Valkyrie.Core.Content
             s.StartingArmy.Add(new StartingSquad(Spearman, 20));
             s.StartingArmy.Add(new StartingSquad(Archer, 12));
             s.StartingArmy.Add(new StartingSquad(Rider, 6));
+            s.RecruitUnlocks.Add(new RecruitUnlock { UnitId = Shieldman, NodeId = "hollow", Available = 8, RegenPerRest = 3 });
+            s.RecruitUnlocks.Add(new RecruitUnlock { UnitId = Axeman, NodeId = "burnt", Available = 8, RegenPerRest = 3 });
+            s.RecruitUnlocks.Add(new RecruitUnlock { UnitId = Herbalist, NodeId = "ford", Available = 6, RegenPerRest = 2 });
             s.StartingSpells.Add(SpellSkyWrath);
             s.StartingSpells.Add(SpellAncestors);
             s.StartingSpells.Add(SpellLivingWater);
@@ -139,6 +154,88 @@ namespace Valkyrie.Core.Content
             });
         }
 
+        /// <summary>Враги, которые появляются за берегом, и отряды, которые приходят в стойбище после побед.</summary>
+        private static void AddLaterUnits(GameContent c)
+        {
+            c.Add(new UnitDef
+            {
+                Id = RootBrute, Name = Names.RootBrute, NamePlural = Names.RootBrutePl, ShortName = "Крн",
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.AlwaysRetaliates, Level = 3,
+                Health = 30, Attack = 6, Defense = 8, DamageMin = 3, DamageMax = 5,
+                Speed = 2, Move = 2, ExperienceValue = 18
+            });
+            c.Add(new UnitDef
+            {
+                Id = EmberImp, Name = Names.EmberImp, NamePlural = Names.EmberImpPl, ShortName = "Угл",
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Cleave, Level = 2,
+                Health = 10, Attack = 7, Defense = 2, DamageMin = 2, DamageMax = 5,
+                Speed = 7, Move = 4, ExperienceValue = 9
+            });
+            c.Add(new UnitDef
+            {
+                Id = AshThrower, Name = Names.AshThrower, NamePlural = Names.AshThrowerPl, ShortName = "Ппл",
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Ranged | UnitTags.Splash, Level = 2,
+                Health = 10, Attack = 5, Defense = 3, DamageMin = 2, DamageMax = 4,
+                Speed = 5, Move = 3, ExperienceValue = 10
+            });
+            c.Add(new UnitDef
+            {
+                Id = Drowned, Name = Names.Drowned, NamePlural = Names.DrownedPl, ShortName = "Тпл",
+                Faction = Faction.Dark, Tags = UnitTags.Spirit, Level = 3,
+                Health = 26, Attack = 6, Defense = 5, DamageMin = 3, DamageMax = 6,
+                Speed = 3, Move = 3, Regeneration = 3, ExperienceValue = 16
+            });
+            c.Add(new UnitDef
+            {
+                Id = MistHound, Name = Names.MistHound, NamePlural = Names.MistHoundPl, ShortName = "Пёс",
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted, Level = 2,
+                Health = 14, Attack = 8, Defense = 3, DamageMin = 3, DamageMax = 5,
+                Speed = 9, Move = 6, ExperienceValue = 11
+            });
+            c.Add(new UnitDef
+            {
+                Id = RegulShield, Name = Names.RegulShield, NamePlural = Names.RegulShieldPl, ShortName = "РЛт",
+                Faction = Faction.Regul, Level = 3,
+                Health = 22, Attack = 5, Defense = 11, DamageMin = 2, DamageMax = 4,
+                Speed = 3, Move = 3, AuraDefense = 3, ExperienceValue = 14
+            });
+            c.Add(new UnitDef
+            {
+                Id = RegulRider, Name = Names.RegulRider, NamePlural = Names.RegulRiderPl, ShortName = "РКн",
+                Faction = Faction.Regul, Tags = UnitTags.Mounted, Level = 3,
+                Health = 26, Attack = 8, Defense = 7, DamageMin = 4, DamageMax = 7,
+                Speed = 7, Move = 5, ExperienceValue = 18
+            });
+            c.Add(new UnitDef
+            {
+                Id = RegulMedic, Name = Names.RegulMedic, NamePlural = Names.RegulMedicPl, ShortName = "РЛк",
+                Faction = Faction.Regul, Tags = UnitTags.Ranged, Level = 3,
+                Health = 12, Attack = 3, Defense = 3, DamageMin = 1, DamageMax = 2,
+                Speed = 6, Move = 3, Mending = 5, ExperienceValue = 12
+            });
+            c.Add(new UnitDef
+            {
+                Id = Shieldman, Name = Names.Shieldman, NamePlural = Names.ShieldmanPl, ShortName = "Щит",
+                Faction = Faction.Player, Level = 2,
+                Health = 18, Attack = 4, Defense = 9, DamageMin = 1, DamageMax = 3,
+                Speed = 3, Move = 3, AuraDefense = 2, LeadershipCost = 7, RecruitCost = 30, ExperienceValue = 8
+            });
+            c.Add(new UnitDef
+            {
+                Id = Axeman, Name = Names.Axeman, NamePlural = Names.AxemanPl, ShortName = "Топ",
+                Faction = Faction.Player, Tags = UnitTags.Cleave, Level = 2,
+                Health = 14, Attack = 7, Defense = 3, DamageMin = 2, DamageMax = 4,
+                Speed = 5, Move = 3, LeadershipCost = 7, RecruitCost = 32, ExperienceValue = 9
+            });
+            c.Add(new UnitDef
+            {
+                Id = Herbalist, Name = Names.Herbalist, NamePlural = Names.HerbalistPl, ShortName = "Трв",
+                Faction = Faction.Player, Tags = UnitTags.Ranged, Level = 2,
+                Health = 9, Attack = 2, Defense = 3, DamageMin = 1, DamageMax = 2,
+                Speed = 6, Move = 3, Mending = 3, LeadershipCost = 8, RecruitCost = 40, ExperienceValue = 8
+            });
+        }
+
         private static void AddSpells(GameContent c)
         {
             c.Add(new SpellDef
@@ -176,11 +273,11 @@ namespace Valkyrie.Core.Content
         private static void AddEncounters(GameContent c)
         {
             c.Add(Enc("e_shore", "Мракуны на берегу", 60, 4, 3, E(Darkling, 10), E(Darkling, 6)));
-            c.Add(Enc("e_hollow", "Засада в пади", 80, 4, 5, E(Darkling, 12), E(Darkling, 8), E(Haunt, 4)));
-            c.Add(Enc("e_burnt", "Ночные блазни", 90, 0, 6, E(Haunt, 7), E(Haunt, 6)));
-            c.Add(Enc("e_ford", "Застава Регулов у брода", 100, 6, 4, E(Regul, 11), E(RegulShooter, 7), E(Regul, 9)));
-            c.Add(Enc("e_wolf", "Урочище нечисти", 110, 6, 5, E(Darkling, 18), E(Haunt, 8), E(Darkling, 14)));
-            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 140, 8, 5, E(Regul, 14), E(RegulShooter, 8), E(RegulShooter, 6), E(Regul, 12)));
+            c.Add(Enc("e_hollow", "Засада в пади", 150, 4, 5, E(Darkling, 18), E(RootBrute, 4), E(Haunt, 9), E(Darkling, 14)));
+            c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
+            c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
+            c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 15), E(Haunt, 17), E(RootBrute, 7), E(MistHound, 13), E(AshThrower, 10)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulRider, 10), E(Regul, 22), E(RegulShooter, 16), E(RegulShield, 12), E(RegulMedic, 6)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
@@ -190,8 +287,7 @@ namespace Valkyrie.Core.Content
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 
-            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4,
-                E(Boss, 1), E(Regul, 12), E(RegulShooter, 8), E(Regul, 10));
+            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 20), E(RegulShield, 11), E(RegulShooter, 14), E(RegulRider, 10), E(RegulMedic, 6));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);

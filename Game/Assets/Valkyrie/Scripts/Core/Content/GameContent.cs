@@ -216,6 +216,16 @@ namespace Valkyrie.Core.Content
         public StartingSquad(string unitId, int count) { UnitId = unitId; Count = count; }
     }
 
+    /// <summary>Воины, которые приходят в стойбище наниматься после победы в точке карты.</summary>
+    [Serializable]
+    public class RecruitUnlock
+    {
+        public string UnitId;
+        public string NodeId;
+        public int Available;
+        public int RegenPerRest;
+    }
+
     /// <summary>Числа баланса кампании, собраны в одном месте.</summary>
     [Serializable]
     public class CampaignSettings
@@ -232,6 +242,7 @@ namespace Valkyrie.Core.Content
         public int MaxSquads = 5;
         public List<StartingSquad> StartingArmy = new List<StartingSquad>();
         public List<string> StartingSpells = new List<string>();
+        public List<RecruitUnlock> RecruitUnlocks = new List<RecruitUnlock>();
 
         // Провизия: за каждый день пути армия съедает 1 + (число воинов / UnitsPerProvision)
         public int UnitsPerProvision = 20;
@@ -257,6 +268,10 @@ namespace Valkyrie.Core.Content
         public int WoundedPercent = 30;
         public int WoundedPercentShamanBonus = 5; // за каждый пункт шаманского пути
         public int HealCostPercent = 50;          // от цены найма
+
+        // Добровольцы: если войско почти выбито, а нанять не на что, за день отдыха приходят копейщики без платы
+        public int VolunteersBelow = 30;
+        public int VolunteersPerRest = 4;
 
         // Герои отряда: лечение павшего стоит столько золота за каждую ступень звания
         public int ChampionHealCostPerRank = 25;

@@ -242,7 +242,7 @@ namespace Valkyrie.Tests
                     int n = 0;
                     float time = 0, share = 0;
                     const int runs = 40;
-                    int level = enc == "e_shore" ? 1 : 3;
+                    int level = enc == "e_shore" ? 1 : enc == "e_hollow" ? 3 : enc == "e_burnt" ? 5 : 6; // каким герой сюда приходит
                     for (uint seed = 1; seed <= runs; seed++)
                     {
                         _s = GameSession.NewGame(_content, seed);
@@ -342,7 +342,7 @@ namespace Valkyrie.Tests
                 return n;
             };
             foreach (string enc in new[] { "e_shore", "e_hollow", "e_burnt", "e_ford", "e_ravine", "e_boss", "e_spirit" })
-                foreach (int level in new[] { 1, 3, 5 })
+                foreach (int level in new[] { 1, 3, 5, 7 })
                 {
                     wins(enc, level, false);
                     wins(enc, level, true);

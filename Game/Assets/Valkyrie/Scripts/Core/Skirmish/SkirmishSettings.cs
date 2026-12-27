@@ -8,7 +8,7 @@ namespace Valkyrie.Core.Skirmish
     {
         // Передовой отряд: сколько врагов выходит против героя
         public int VanguardPercent = 30;       // доля армии врага
-        public int VanguardMax = 14;
+        public int VanguardMax = 7; 
         public int MaxActive = 5;              // столько врагов на поле сразу, остальные подходят на смену
         public int MaxAttackers = 2;           // столько бьют одновременно
         public float ReinforceDelay = 1.6f;

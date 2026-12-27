@@ -65,6 +65,7 @@ namespace Valkyrie.Core.Campaign
             State = state;
             PrepareHero();
             PrepareBag();
+            UnlockRecruits(null); // в сохранениях прежних версий этих воинов ещё не было
         }
 
         public CampaignSettings Settings { get { return Content.Settings; } }
@@ -597,6 +598,7 @@ namespace Valkyrie.Core.Campaign
 
                 MapNodeDef node = CurrentNode;
                 if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
+                UnlockRecruits(report.Messages);
                 ApplyEffects(enc.OnVictory, report.Messages);
             }
             else
@@ -629,6 +631,23 @@ namespace Valkyrie.Core.Campaign
         {
             foreach (RecruitSlot s in State.Settlement.Recruits) if (s.UnitId == unitId) return s;
             return null;
+        }
+
+        /// <summary>Добавить в стойбище воинов, которых привлекли победы.</summary>
+        private void UnlockRecruits(List<string> messages)
+        {
+            foreach (RecruitUnlock u in Settings.RecruitUnlocks)
+            {
+                if (RecruitSlot(u.UnitId) != null || !IsCleared(u.NodeId)) continue;
+                State.Settlement.Recruits.Add(new RecruitSlot { UnitId = u.UnitId, Available = u.Available, RegenPerRest = u.RegenPerRest });
+                if (messages != null) messages.Add("В стойбище теперь можно нанять новый отряд: " + Content.Unit(u.UnitId).NamePlural + ".");
+            }
+        }
+
+        private bool IsCleared(string nodeId)
+        {
+            foreach (NodeState n in State.Nodes) if (n.Id == nodeId) return n.Cleared;
+            return false;
         }
 
         public int MilitaryDiscountPercent
@@ -715,6 +734,10 @@ namespace Valkyrie.Core.Campaign
             ChangeMorale(Settings.MoraleRest);
             foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
             message = "Армия отдохнула. Мана восстановлена, мораль выросла, пришли новые добровольцы.";
+            if (TotalUnits < Settings.VolunteersBelow && State.Gold < RecruitPrice(DefaultContent.Spearman) * Settings.VolunteersPerRest
+                && LeadershipFree >= Content.Unit(DefaultContent.Spearman).LeadershipCost * Settings.VolunteersPerRest
+                && AddSquad(DefaultContent.Spearman, Settings.VolunteersPerRest, false) != null)
+                message = "Армия отдохнула. Войско поредело, а платить нечем: " + Settings.VolunteersPerRest + " копейщика пришли сами, без платы.";
         }
 
         /// <summary>Оставить ветеранский отряд в стойбище наставниками. Отряд уходит из армии навсегда.</summary>

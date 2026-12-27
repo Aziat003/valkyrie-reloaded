@@ -370,14 +370,14 @@ namespace Valkyrie.Core.Battle
         /// <summary>Лечение в начале хода: себя (Regeneration) и самого пострадавшего союзника (Mending).</summary>
         private void StartOfTurnHealing(BattleUnit healer)
         {
-            if (healer.Def.Regeneration > 0) HealUnit(healer, healer, healer.Def.Regeneration);
+            if (healer.Def.Regeneration > 0) HealUnit(healer, healer, healer.Def.HealingPower(healer.Def.Regeneration, healer.Count));
             if (healer.Def.Mending <= 0 || healer.MendingUsed >= UnitDef.MendingPerBattle) return;
             BattleUnit worst = null;
             foreach (BattleUnit u in Alive(healer.Side))
                 if (worst == null || MissingHealth(u) > MissingHealth(worst)) worst = u;
             if (worst == null || MissingHealth(worst) <= 0) return;
             healer.MendingUsed++;
-            HealUnit(healer, worst, healer.Def.Mending);
+            HealUnit(healer, worst, healer.Def.HealingPower(healer.Def.Mending, healer.Count));
         }
 
         private static int MissingHealth(BattleUnit u) { return u.StartCount * u.MaxHealth - u.TotalHealth; }

@@ -21,10 +21,10 @@ namespace Valkyrie.Core.Content
         /// <summary>Встречи бродячих стай. Вызывается из DefaultContent.Create.</summary>
         public static void AddEncounters(GameContent c)
         {
-            c.Add(Enc("r_bank", "Мракуны у воды", 60, 5, 4, S(DefaultContent.Darkling, 12), S(DefaultContent.Darkling, 8)));
-            c.Add(Enc("r_hills", "Блазни на холмах", 80, 0, 5, S(DefaultContent.Haunt, 7), S(DefaultContent.Haunt, 5)));
-            c.Add(Enc("r_riders", "Дозор Регулов на горной дороге", 95, 6, 4, S(DefaultContent.Regul, 10), S(DefaultContent.RegulShooter, 6)));
-            c.Add(Enc("r_east", "Нечисть у восточной дороги", 85, 6, 5, S(DefaultContent.Darkling, 13), S(DefaultContent.Haunt, 6)));
+            c.Add(Enc("r_bank", "Мракуны у воды", 170, 5, 4, S(DefaultContent.Drowned, 12), S(DefaultContent.Darkling, 25), S(DefaultContent.Drowned, 9)));
+            c.Add(Enc("r_hills", "Блазни на холмах", 180, 0, 5, S(DefaultContent.Haunt, 17), S(DefaultContent.MistHound, 11), S(DefaultContent.Haunt, 15), S(DefaultContent.AshThrower, 7)));
+            c.Add(Enc("r_riders", "Дозор Регулов на горной дороге", 195, 6, 4, S(DefaultContent.Regul, 21), S(DefaultContent.RegulShooter, 16), S(DefaultContent.RegulShield, 12), S(DefaultContent.RegulRider, 5)));
+            c.Add(Enc("r_east", "Нечисть у восточной дороги", 190, 6, 5, S(DefaultContent.Drowned, 11), S(DefaultContent.Haunt, 17), S(DefaultContent.RootBrute, 7), S(DefaultContent.Darkling, 23)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

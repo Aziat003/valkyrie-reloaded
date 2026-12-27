@@ -20,9 +20,9 @@ namespace Valkyrie.Core.Content
         /// <summary>Встречи бродячих стай. Вызывается из DefaultContent.Create.</summary>
         public static void AddEncounters(GameContent c)
         {
-            c.Add(Enc("g_embers", "Мракуны в золе", 50, 4, 5, S(DefaultContent.Darkling, 11), S(DefaultContent.Darkling, 6)));
-            c.Add(Enc("g_creek", "Блазни у тёмного ручья", 75, 0, 5, S(DefaultContent.Haunt, 7), S(DefaultContent.Darkling, 6)));
-            c.Add(Enc("g_patrol", "Дозор Регулов на восточной дороге", 85, 5, 4, S(DefaultContent.Regul, 9), S(DefaultContent.RegulShooter, 5)));
+            c.Add(Enc("g_embers", "Мракуны в золе", 135, 4, 5, S(DefaultContent.EmberImp, 14), S(DefaultContent.Darkling, 21), S(DefaultContent.EmberImp, 12)));
+            c.Add(Enc("g_creek", "Блазни у тёмного ручья", 145, 0, 5, S(DefaultContent.Haunt, 14), S(DefaultContent.AshThrower, 12), S(DefaultContent.Darkling, 21), S(DefaultContent.RootBrute, 4)));
+            c.Add(Enc("g_patrol", "Дозор Регулов на восточной дороге", 155, 5, 4, S(DefaultContent.Regul, 20), S(DefaultContent.RegulShooter, 15), S(DefaultContent.Regul, 18)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

@@ -98,6 +98,32 @@ namespace Valkyrie.Core.Content
         public const string RegulPl = "Регулы";
         public const string RegulShooter = "Стрелок Регулов";
         public const string RegulShooterPl = "Стрелки Регулов";
+        public const string RegulShield = "Латник Регулов";
+        public const string RegulShieldPl = "Латники Регулов";
+        public const string RegulRider = "Конник Регулов";
+        public const string RegulRiderPl = "Конники Регулов";
+        public const string RegulMedic = "Лекарь Регулов";
+        public const string RegulMedicPl = "Лекари Регулов";
+
+        // Нечисть дальних земель: в каждой земле своя
+        public const string RootBrute = "Корневик";                 // Кривая Падь
+        public const string RootBrutePl = "Корневики";
+        public const string EmberImp = "Угольник";                  // Старая Гарь
+        public const string EmberImpPl = "Угольники";
+        public const string AshThrower = "Пепельник";
+        public const string AshThrowerPl = "Пепельники";
+        public const string Drowned = "Топляк";                     // Брод Белых Камней
+        public const string DrownedPl = "Топляки";
+        public const string MistHound = "Мглистый пёс";             // урочище
+        public const string MistHoundPl = "Мглистые псы";
+
+        // Отряды, которые приходят в стойбище по мере побед
+        public const string Shieldman = "Щитник";
+        public const string ShieldmanPl = "Щитники";
+        public const string Axeman = "Топорщик";
+        public const string AxemanPl = "Топорщики";
+        public const string Herbalist = "Травница";
+        public const string HerbalistPl = "Травницы";
         public const string Forge = "Кузница Лома";                 // там из пленных делают Регулов
         public const string ForgeAccusative = "Кузницу Лома";
 
