@@ -32,10 +32,10 @@ namespace Valkyrie.Game.Screens
             WorldView view = root.WorldView;
             WorldSession w = root.World;
 
+            DrawHorseLabel(view); // первой: подписи врагов важнее и ложатся поверх
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
             DrawCompanionLabels(view);
-            DrawHorseLabel(view);
             DrawGoalLabel(root, view, w);
             CommonPanels.TopBar(root);
             Event key = Event.current;
