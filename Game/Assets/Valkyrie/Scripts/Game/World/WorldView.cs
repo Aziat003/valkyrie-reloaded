@@ -194,6 +194,14 @@ namespace Valkyrie.Game.World
             _hero.UseModel(leaderId);
             _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
             _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
+            if (_hero.ToolHand != null)
+                foreach (Transform tool in new[] { _axe, _pick })
+                {
+                    tool.SetParent(_hero.ToolHand, false);
+                    float unit = 1f / _hero.ToolHand.lossyScale.x;
+                    tool.localScale = Vector3.one * unit;
+                    tool.localPosition = new Vector3(0f, 0.06f * unit, 0f); // хват в начале координат кисти
+                }
             if (leader != null) AddCompanion(null, old);
             foreach (ChampionState ch in s.State.MarchingChampions()) if (ch != leader && !ch.IsDown) AddCompanion(ch, old);
         }
@@ -1046,7 +1054,7 @@ namespace Valkyrie.Game.World
         {
             bool work = _chop > 0f;
             bool wood = work && World.Deposits[_chopping].Material == MaterialKind.Wood;
-            if (_axe.gameObject.activeSelf != wood) _axe.gameObject.SetActive(wood);
+            if (_axe.gameObject.activeSelf != (wood && !_hero.HasOwnAxe)) _axe.gameObject.SetActive(wood && !_hero.HasOwnAxe);
             if (_pick.gameObject.activeSelf != (work && !wood)) _pick.gameObject.SetActive(work && !wood);
             if (!work) return;
             float u = Mathf.Repeat((ChopTime - _chop) / ChopTime * 3f, 1f);
@@ -1136,6 +1144,7 @@ namespace Valkyrie.Game.World
             if (h.parent != home) h.SetParent(home, false);
             _hero.Seated = mounted;
             _hero.Working = _chop > 0f;
+            _hero.WithPick = _hero.Working && World.Deposits[_chopping].Material != MaterialKind.Wood;
             _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / 0.7f) * Mathf.PI) : 0f;
             if (mounted)
             {

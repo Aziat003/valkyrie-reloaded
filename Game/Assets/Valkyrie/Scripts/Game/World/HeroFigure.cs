@@ -223,10 +223,19 @@ namespace Valkyrie.Game.World
         private Animator _animator;
         private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
         private bool _plainShown = true, _veiled;
+        private bool _canRide, _canChop, _chopping;
+        private Transform _sword, _ownAxe;
+
+        /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
+        public Transform ToolHand { get; private set; }
+        /// <summary>У модели свой топор, рисовать его из кода не нужно.</summary>
+        public bool HasOwnAxe { get { return _ownAxe != null; } }
+        /// <summary>В руках кирка, а не топор.</summary>
+        [System.NonSerialized] public bool WithPick;
 
         /// <summary>
         /// Показать вместо фигуры из кода модель Resources/Models/&lt;id&gt;, если она есть. Вызывать, когда герой уже одет.
-        /// Движений для седла и для работы топором у моделей пока нет, там видна прежняя фигура.
+        /// Умеет ли модель сидеть в седле и рубить, видно по параметрам аниматора Riding и Chop; без них там видна прежняя фигура.
         /// </summary>
         public void UseModel(string id)
         {
@@ -236,13 +245,29 @@ namespace Valkyrie.Game.World
             _model = Instantiate(prefab, transform, false).transform;
             _model.gameObject.AddComponent<ReadyModel>();
             _animator = _model.GetComponentInChildren<Animator>();
-            if (_animator != null) _animator.applyRootMotion = false;
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+                foreach (AnimatorControllerParameter p in _animator.parameters)
+                {
+                    if (p.name == "Riding") _canRide = true;
+                    if (p.name == "Chop") _canChop = true;
+                }
+            }
+            if (_canChop)
+                foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "RightHand") ToolHand = t;
+                    if (t.name == "Sword") _sword = t;
+                    if (t.name == "Axe") _ownAxe = t;
+                }
+            if (_ownAxe != null) _ownAxe.gameObject.SetActive(false);
             MoveModel(0f);
         }
 
         private void MoveModel(float speed)
         {
-            bool plain = Seated || Working;
+            bool plain = Seated && !_canRide || Working && ToolHand == null;
             if (_plainShown != plain)
             {
                 _plainShown = plain;
@@ -251,6 +276,15 @@ namespace Valkyrie.Game.World
             }
             if (plain) return;
             if (_animator != null) _animator.SetFloat("Speed", speed);
+            if (_canRide) _animator.SetBool("Riding", Seated);
+            if (ToolHand != null && _chopping != Working)
+            {
+                _chopping = Working;
+                if (Working) _animator.SetTrigger("Chop");
+                else _animator.Rebind(); // работу могли прервать на замахе
+                if (_sword != null) _sword.gameObject.SetActive(!Working);
+                if (_ownAxe != null) _ownAxe.gameObject.SetActive(Working && !WithPick);
+            }
             _model.localRotation = Quaternion.Euler(28f * Crouch, 0f, 0f);
         }
 
