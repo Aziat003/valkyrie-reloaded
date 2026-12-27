@@ -90,6 +90,9 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
   Стрелок в рукопашной бьёт вполсилы. Всадник после разбега на 2+ клетки бьёт на 25% сильнее.
   Высокая мораль даёт шанс крита, низкая — шанс паники (пропуск хода).
 - Ответный удар — один раз за раунд; блазни бьют так, что ответить нельзя.
+- Клетку для удара выбирает игрок: `Battle.TryPickMeleeFrom` берёт сторону врага, на которой стоит курсор, `BattleView.StrikeFrom` её показывает.
+- Лечение (`Mending`, `Regeneration`) у обычного отряда считается за каждого живого воина, у героя отряда на весь ход.
+- Сложность по землям проверяет `DifficultyTests`: бот проходит земли по порядку, потери должны расти от земли к земле.
 - `BattleAI` годится для обеих сторон: на нём работают враги, автобой и симуляция кампании в тестах.
 
 ## Герои отряда
@@ -110,7 +113,7 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
 
 - **Героя или звание:** `ChampionContent.cs`, имена в `Names.cs` (мужской и женский вариант).
 
-- **Юнита:** `UnitDef` в `DefaultContent.AddUnits`, имя в `Names.cs`, при желании — в найм (`GameSession.NewGame`).
+- **Юнита:** `UnitDef` в `DefaultContent.AddUnits`, имя в `Names.cs`, при желании — в найм: сразу (`GameSession.NewGame`) или после победы (`CampaignSettings.RecruitUnlocks`). Врагу нужны заметка в `HeroContent.FoeNote` и модель в `FoeModels`.
 - **Встречу:** `Enc(...)` в `AddEncounters` и точку карты с `EncounterId`.
 - **Событие:** `StoryEventDef` в `AddEvents` с триггером (`NewGame`, `EnterNode`, `VisitSettlement`, `AfterBattle`).
   Выборы содержат список `Effect` (золото, мораль, флаг, отряд, путь поселения, бой и т. д.).

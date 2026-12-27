@@ -20,7 +20,7 @@ namespace Valkyrie.Game.World
                 case "ash_thrower": return AshThrower(parent, mats, rnd);
                 case "drowned": return Drowned(parent, mats, rnd);
                 case "mist_hound": return MistHound(parent, mats, rnd);
-                case "regul_shield": return Regul("Щитоносец Регулов", parent, mats, rnd, Gear.Shield);
+                case "regul_shield": return Regul("Латник Регулов", parent, mats, rnd, Gear.Shield);
                 case "regul_medic": return Regul("Лекарь Регулов", parent, mats, rnd, Gear.Medic);
                 case "regul_rider": return RegulRider(parent, mats, rnd);
                 default: return null;

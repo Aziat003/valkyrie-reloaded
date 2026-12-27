@@ -41,7 +41,7 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(row, Ui.PanelLight);
                 string mentor = s.HasMentorFor(slot.UnitId) ? Ui.Colored("  наставник: новобранцы обучены", Ui.Good) : "";
                 GUI.Label(new Rect(row.x + 10, row.y + 4, row.width - 360, 24), def.NamePlural + "  " + Ui.Colored(s.RecruitPrice(slot.UnitId) + " зол., лидерство " + def.LeadershipCost, Ui.Muted) + mentor, Ui.Label);
-                GUI.Label(new Rect(row.x + 10, row.y + 26, row.width - 360, 24), "Желающих: " + slot.Available + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health + " / ход " + def.Move + (def.IsRanged ? " / стрелок" : ""), Ui.Small);
+                GUI.Label(new Rect(row.x + 10, row.y + 26, row.width - 360, 24), "Желающих: " + slot.Available + "   атк " + def.Attack + " / защ " + def.Defense + " / зд " + def.Health + " / ход " + def.Move + (def.IsRanged ? " / стрелок" : "") + "   " + Ui.Colored(HeroContent.RecruitNote(def.Id), Ui.Accent), Ui.Small);
                 float bx = row.xMax - 340;
                 if (Ui.Btn(new Rect(bx, row.y + 8, 100, 36), "+1", max >= 1)) Recruit(root, slot.UnitId, 1);
                 if (Ui.Btn(new Rect(bx + 110, row.y + 8, 100, 36), "+5", max >= 5)) Recruit(root, slot.UnitId, 5);

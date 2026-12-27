@@ -73,6 +73,18 @@ namespace Valkyrie.Core.Content
             { "gear_axe", WeaponContent.Axe1 }, { "gear_long_spear", WeaponContent.Spear1 }, { "gear_war_bow", WeaponContent.Bow1 }
         };
 
+        /// <summary>Чем полезен отряд, который приходит в стойбище после побед. Для первых трёх отрядов пусто.</summary>
+        public static string RecruitNote(string unitId)
+        {
+            switch (unitId)
+            {
+                case DefaultContent.Shieldman: return "Прикрывают щитами соседние отряды.";
+                case DefaultContent.Axeman: return "Рубят всех врагов рядом с собой одним ударом.";
+                case DefaultContent.Herbalist: return "Лечат раненые отряды травами и повязками.";
+                default: return "";
+            }
+        }
+
         /// <summary>Что о враге рассказывают. Числа бестиарий берёт из UnitDef.</summary>
         public static string FoeNote(string unitId)
         {
@@ -85,14 +97,14 @@ namespace Valkyrie.Core.Content
                 case DefaultContent.RegulShooter: return "Бьёт издалека из-за чужих щитов. Вблизи слаб, в личный бой не выходит.";
                 case DefaultContent.StoneGuard: return "Хранит места силы. Медленный, но удар у него тяжёлый. Ударь и отойди, пока он разворачивается.";
                 case DefaultContent.SpiritMaster: return "Хозяин места, не нечисть: испытывает тех, кто пришёл. Примет подношение, а за победу в тяжёлом бою отдаст редкий дар.";
-                case DefaultContent.RootBrute: return "Старый пень, который поднял чёрный туман. Медленный и крепкий, отвечает на каждый удар. Стрелы и молния берут его без ответа.";
-                case DefaultContent.EmberImp: return "Горящая головня на коротких ножках. Жаром задевает всех, кто рядом, но рассыпается от пары ударов. Не ставь отряды тесно.";
-                case DefaultContent.AshThrower: return "Лепится из золы и кидает угли издалека, жар достаёт и соседей. Подойди вплотную: вблизи почти беспомощен.";
-                case DefaultContent.Drowned: return "Вода раз за разом затягивает его раны. Бей одного всеми отрядами сразу, пока не ляжет последний.";
-                case DefaultContent.MistHound: return "Стелется над землёй быстрее всадника и сильнее бьёт с разбега. Встреть щитами или подойди первым: здоровья у него мало.";
-                case DefaultContent.RegulShield: return "Щит в рост прикрывает и соседей. Пока строй цел, бить его трудно: сначала разлучи отряды или зови молнию.";
-                case DefaultContent.RegulRider: return "Конница Ливара в броне. С разбега пробивает строй, а в тесноте теряет силу. Не оставляй стрелков без прикрытия.";
-                case DefaultContent.RegulMedic: return "Поднимает раненых прямо во время боя. Сам слаб: доберись до него первым, иначе бить остальных придётся дважды.";
+                case DefaultContent.RootBrute: return "Живой пень, медленный и крепкий. Отвечает на каждый удар, поэтому вблизи с ним тяжело. Стрелам и молнии ответить не может.";
+                case DefaultContent.EmberImp: return "Горящая головня на ножках. Обжигает всех, кто стоит рядом. Хрупкий, долго не продержится.";
+                case DefaultContent.AshThrower: return "Кидает угли издалека, жар задевает и соседей цели. Подойди вплотную: вблизи он почти беспомощен.";
+                case DefaultContent.Drowned: return "Раздутый утопленник. Каждый ход его раны затягиваются, и павшие встают. Бей один отряд всеми сразу.";
+                case DefaultContent.MistHound: return "Быстрый, с разбега кусает больнее. Здоровья мало: встречай его строем или бей первым.";
+                case DefaultContent.RegulShield: return "Щит в рост прикрывает и соседей. Отрежь его от своих или бей молнией: от неё щит не спасёт.";
+                case DefaultContent.RegulRider: return "Быстрый, с разбега бьёт сильнее, а броня держит удары. Не давай ему разогнаться и прикрывай стрелков.";
+                case DefaultContent.RegulMedic: return "Каждый ход лечит самый раненый отряд и поднимает павших. Сам слаб, бей его первым.";
                 default: return "О нём пока мало что известно.";
             }
         }
