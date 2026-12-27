@@ -25,7 +25,7 @@ namespace Valkyrie.Game.Screens
         private string _selectedSpell;
         private GUIStyle _spellButton;
         private List<BattleUnit> _order = new List<BattleUnit>(); // очередь на экране: меняется, когда показ догнал правила
-        private int _round;
+        private int _round, _logShown;
         private float _threatShown;
         private int _threatUnit = -1, _threatEvents;
 
@@ -44,6 +44,7 @@ namespace Valkyrie.Game.Screens
             {
                 _order = b.TurnOrder();
                 _round = b.Round;
+                _logShown = b.Log.Count;
             }
             DrawTurnOrder(view);
             var side = new Rect(Ui.Width - LogWidth - 16, OrderHeight + 10, LogWidth, Ui.Height - OrderHeight - 26);
@@ -218,13 +219,13 @@ namespace Valkyrie.Game.Screens
             }
         }
 
-        private static void DrawLog(Battle b, Rect r)
+        private void DrawLog(Battle b, Rect r)
         {
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 12, r.y + 6, r.width - 24, 30), "Ход боя", Ui.Header);
             float top = r.y + 44;
             float y = r.yMax - 10;
-            for (int i = b.Log.Count - 1; i >= 0; i--)
+            for (int i = Mathf.Min(_logShown, b.Log.Count) - 1; i >= 0; i--)
             {
                 string line = System.Text.RegularExpressions.Regex.Replace(b.Log[i], " (?=[0-9+])", "\u00a0"); // число не уезжает на новую строку одно
                 float h = Ui.Small.CalcHeight(new GUIContent(line), r.width - 24);
@@ -277,7 +278,7 @@ namespace Valkyrie.Game.Screens
                 SpellDef sp = b.HeroSpells[i];
                 bool selected = _selectedSpell == sp.Id;
                 var br = new Rect(sx, sy, width, 52);
-                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b> (" + sp.ManaCost + " маны)", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
+                if (Ui.Btn(br, "<b>" + (i + 1) + ". " + sp.Name + "</b> (" + sp.ManaCost + "\u00a0маны)", my && b.CanCast(sp), _spellButton)) _selectedSpell = selected ? null : sp.Id;
                 if (selected) Ui.Fill(new Rect(br.x, br.yMax - 4, br.width, 4), Ui.Accent);
                 if (br.Contains(mouse)) described = sp;
                 sx += width + gap;

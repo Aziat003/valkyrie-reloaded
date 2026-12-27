@@ -28,6 +28,8 @@ public class PolishCapture : MonoBehaviour
         if (Application.productName == "Game") { Debug.Log("CAP REFUSED: это сборка игры, сохранение настоящее"); return; }
         Directory.CreateDirectory(Dir);
         Application.runInBackground = true;
+        QualitySettings.vSyncCount = 0; // с погашенным экраном синхронизация даёт 7 кадров в секунду
+        Application.targetFrameRate = 120;
         AudioListener.volume = 0f; // проверка идёт на чужом компьютере, часто ночью: без звука
         new GameObject("Cap").AddComponent<PolishCapture>();
     }

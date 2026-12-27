@@ -55,9 +55,21 @@ namespace Valkyrie.Game.Views
                 f._horse = f._body.GetComponentInChildren<RiderFigure>();
                 f._floats = u.Def.Id == DefaultContent.Haunt;
             }
-            FigureBaker.Bake(f._body);
+            Mute(FigureBaker.Bake(f._body), mats, u);
             f._body.localScale = Vector3.one * SizeOf(u) * (1f + 0.08f * (rnd - 0.5f));
             return f;
+        }
+
+        /// <summary>Краски мира на тёмном поле слишком яркие, особенно белые блазни и рыжие кони. Глаза и огонь не трогаем.</summary>
+        private static void Mute(SkinnedMeshRenderer skin, WorldMaterials mats, BattleUnit u)
+        {
+            int slot = System.Array.IndexOf(skin.sharedMaterials, mats.Lit);
+            if (slot < 0) return;
+            Color tint = u.Def.Id == DefaultContent.Haunt ? new Color(0.56f, 0.62f, 0.72f)
+                       : u.Def.Has(UnitTags.Mounted) ? new Color(0.72f, 0.74f, 0.80f) : new Color(0.90f, 0.90f, 0.94f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_Color", tint);
+            skin.SetPropertyBlock(block, slot);
         }
 
         private void BuildHuman(HeroLook look, bool mounted, bool shield, WorldMaterials mats)
@@ -74,6 +86,8 @@ namespace Valkyrie.Game.Views
             _hero.Seated = mounted;
             HeroOutfit.LightArmor(_hero, mats, look);
             _hero.DrawWeapon(true);
+            // Издали тонкое древко и лук не видны, поэтому на поле они толще
+            if (_hero.Weapon != null) _hero.Weapon.localScale = _hero.WeaponKind == WeaponKind.Bow ? new Vector3(2.4f, 1.25f, 1.6f) : new Vector3(2f, 1.15f, 2f);
             if (shield) AddShield(_hero.Forearm[0], look, mats);
         }
 
@@ -96,13 +110,14 @@ namespace Valkyrie.Game.Views
         {
             var look = new HeroLook
             {
-                Name = "Воин", Cloth = new Color(0.20f, 0.27f, 0.36f), Trim = new Color(0.42f, 0.36f, 0.26f), Armor = new Color(0.27f, 0.20f, 0.15f),
+                Name = "Воин", Cloth = new Color(0.20f, 0.31f, 0.47f), Trim = new Color(0.42f, 0.36f, 0.26f), Armor = new Color(0.27f, 0.20f, 0.15f),
                 Weapon = new WeaponDef { Name = "Копьё", Kind = WeaponKind.Spear }
             };
             switch (id)
             {
                 case DefaultContent.Archer:
-                    look.Cloth = new Color(0.25f, 0.30f, 0.20f);
+                    look.Cloth = new Color(0.28f, 0.40f, 0.20f);
+                    look.Trim = look.Cloth;
                     look.Weapon = new WeaponDef { Name = "Лук", Kind = WeaponKind.Bow };
                     break;
                 case DefaultContent.Shieldman:
@@ -127,10 +142,10 @@ namespace Valkyrie.Game.Views
             if (u.Def.Id == DefaultContent.SpiritMaster) return 0.62f;
             if (u.Def.Has(UnitTags.Boss)) return 0.8f;
             if (u.Def.Id == DefaultContent.StoneGuard || u.Def.Id == DefaultContent.RootBrute) return 0.75f;
-            if (u.Def.Id == DefaultContent.Drowned) return 0.9f;
-            if (u.Def.Id == DefaultContent.MistHound) return 1.15f;
-            if (u.Def.Has(UnitTags.Mounted)) return 0.88f;
-            return u.Def.IsChampion ? 1.3f : 1.08f;
+            if (u.Def.Id == DefaultContent.Drowned) return 1f;
+            if (u.Def.Id == DefaultContent.MistHound) return 1.3f;
+            if (u.Def.Has(UnitTags.Mounted)) return 1f;
+            return u.Def.IsChampion ? 1.5f : 1.3f;
         }
 
         /// <summary>Сколько фигур стоит за полный отряд.</summary>
@@ -212,8 +227,10 @@ namespace Valkyrie.Game.Views
                 up = _floats ? 0.22f + 0.10f * Mathf.Sin(_phase) : speed > 0.3f ? Mathf.Abs(Mathf.Sin(_phase)) * 0.12f : 0f;
             }
             float fall = Fallen ? Mathf.SmoothStep(0f, 1f, _fall / FallTime) : 0f;
-            _body.localRotation = Quaternion.Euler(Mathf.Lerp(pitch, -86f, fall), 0f, _hero != null ? 0f : Mathf.Sin(_phase) * 2f * (1f - fall));
-            _body.localPosition = new Vector3(0f, up + 0.18f * fall - Sunk, forward);
+            _body.localRotation = _horse != null
+                ? Quaternion.Euler(pitch * (1f - fall), 0f, 82f * fall) // конь валится на бок
+                : Quaternion.Euler(Mathf.Lerp(pitch, -86f, fall), 0f, _hero != null ? 0f : Mathf.Sin(_phase) * 2f * (1f - fall));
+            _body.localPosition = new Vector3(0f, up + (_horse != null ? 0.38f : 0.18f) * fall - Sunk, forward);
         }
 
         private float Sunk { get { return Fallen ? Mathf.Max(0f, _fall - LieTime) * 1.5f : 0f; } }

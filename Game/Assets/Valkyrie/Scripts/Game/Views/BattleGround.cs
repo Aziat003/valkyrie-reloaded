@@ -8,7 +8,7 @@ using Valkyrie.Game.World;
 namespace Valkyrie.Game.Views
 {
     /// <summary>
-    /// Земля битвы: поле с холмами, зарослями и камнями, вокруг него лес и пологие склоны.
+    /// Земля битвы: поле с холмами, зарослями и камнями, вокруг него кромка леса и пологие склоны.
     /// Краски берёт у той земли, где идёт бой. Всё лежит в нескольких крупных сетках и строится один раз.
     /// </summary>
     public class BattleGround
@@ -118,7 +118,7 @@ namespace Valkyrie.Game.Views
             }
             if (stones.VertexCount > 0) stones.ToObject("Камни", parent, mats.Lit);
             if (plants.VertexCount > 0) plants.ToObject("Заросли", parent, mats.Lit);
-            Forest(parent, mats);
+            Edge(parent, mats);
             if (_land == null || !_land.Snowy) Grass(parent, mats);
         }
 
@@ -144,51 +144,61 @@ namespace Valkyrie.Game.Views
                 float tall = (z < p.z ? 0.75f : 1.35f) + 0.25f * Noise(seed, i + 20); // ближние к камере ниже
                 float dark = 0.8f + 0.2f * Noise(seed, i + 40);
                 var foot = new Vector3(x, Height(x, z) - 0.05f, z);
-                for (int tier = 0; tier < 4; tier++)
-                {
-                    float w = (0.40f - tier * 0.085f) * (0.7f + tall * 0.3f);
-                    b.Cone(foot + Vector3.up * tall * (0.10f + tier * 0.22f), w, w * 0.2f, tall * 0.34f, 9, new Color(0.10f, 0.16f, 0.12f) * (dark + tier * 0.12f), a + tier);
-                }
+                Spruce(b, foot, tall, dark, a);
             }
             b.Sway = 0f;
         }
 
-        /// <summary>Лес стеной за полем и по бокам. Со стороны камеры пусто, чтобы ничего не заслоняло.</summary>
-        private void Forest(Transform parent, WorldMaterials mats)
+        /// <summary>Кромка поля: валуны, пни и молодые ели. Высокие деревья сюда не ставим: в кадр попали бы одни стволы.</summary>
+        private void Edge(Transform parent, WorldMaterials mats)
         {
             var b = new LowPolyBuilder();
             bool burnt = _land != null && _land.Burnt;
-            for (int i = 0; i < 150; i++)
+            for (int i = 0; i < 170; i++)
             {
-                float x = Mathf.Lerp(_min.x - Margin + 3f, _max.x + Margin - 3f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 2f, _max.y + Margin - 3f, Frac(i * 0.569840f));
+                float x = Mathf.Lerp(_min.x - 12f, _max.x + 12f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 6f, _max.y + 12f, Frac(i * 0.569840f));
                 float away = Outside(x, z);
-                if (away < 3.5f || z < _max.y && away < 6f) continue;
-                float pick = Frac(i * 0.381966f);
-                var prop = new Prop
+                if (away < 0.9f) continue;
+                float pick = Frac(i * 0.381966f), size = 0.7f + 0.6f * Frac(i * 0.271f);
+                var foot = new Vector3(x, Height(x, z) - 0.05f, z);
+                if (pick < 0.35f)
                 {
-                    Kind = burnt ? PropKind.CharredTree : pick < 0.25f ? PropKind.DeadTree : PropKind.Larch,
-                    Position = new WorldPoint(x, z), Rotation = pick * 360f, Scale = 0.8f + 0.6f * Frac(i * 0.271f)
-                };
-                WorldModels.AddProp(b, prop, Height(x, z), true, _land != null && _land.Snowy ? 0.8f : 0f);
+                    float shade = 0.20f + 0.08f * pick;
+                    b.Ball(foot + Vector3.up * 0.12f, new Vector3(0.55f, 0.42f, 0.48f) * size, new Color(shade, shade, shade * 1.06f), 9, 6, 0.1f, i);
+                }
+                else if (burnt || pick < 0.55f)
+                {
+                    Color bark = burnt ? new Color(0.09f, 0.08f, 0.08f) : new Color(0.20f, 0.16f, 0.13f);
+                    b.Cone(foot, 0.24f * size, 0.17f * size, 0.65f * size, 8, bark, i);
+                }
+                else Spruce(b, foot, z < _min.y ? 0.6f : 1.1f * size, 0.85f, i);
             }
-            b.Transform = Matrix4x4.identity;
-            if (b.VertexCount > 0) b.ToObject("Лес", parent, mats.Lit);
+            if (b.VertexCount > 0) b.ToObject("Кромка", parent, mats.Lit);
+        }
+
+        private static void Spruce(LowPolyBuilder b, Vector3 foot, float tall, float dark, float turn)
+        {
+            for (int tier = 0; tier < 4; tier++)
+            {
+                float w = (0.40f - tier * 0.085f) * (0.7f + tall * 0.3f);
+                b.Cone(foot + Vector3.up * tall * (0.10f + tier * 0.22f), w, w * 0.2f, tall * 0.34f, 9, new Color(0.10f, 0.16f, 0.12f) * (dark + tier * 0.12f), turn + tier);
+            }
         }
 
         private void Grass(Transform parent, WorldMaterials mats)
         {
             var b = new LowPolyBuilder();
-            for (int i = 0; i < 2600; i++)
+            for (int i = 0; i < 4200; i++)
             {
                 float x = Mathf.Lerp(_min.x - 9f, _max.x + 9f, Frac(i * 0.754877f)), z = Mathf.Lerp(_min.y - 7f, _max.y + 9f, Frac(i * 0.569840f));
                 if (Mathf.PerlinNoise(x * 0.31f + 11f, z * 0.31f + 2f) > 0.58f || Mathf.PerlinNoise(x * 0.2f + 90f, z * 0.2f) < 0.42f) continue; // голая земля
                 if (_taken.Exists(t => (t - new Vector2(x, z)).sqrMagnitude < _hex * _hex * 0.7f)) continue;
                 Color foot = GroundColor(x, z) * 0.75f, top = Color.Lerp(GroundColor(x, z) * 1.45f, new Color(0.46f, 0.41f, 0.26f), 0.35f);
-                float y = Height(x, z) - 0.02f, tall = 0.16f + 0.16f * Frac(i * 0.4142f);
+                float y = Height(x, z) - 0.02f, tall = 0.24f + 0.24f * Frac(i * 0.4142f);
                 for (int k = 0; k < 4; k++)
                 {
                     float a = i * 1.7f + k * 1.6f;
-                    Vector3 side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.025f, lean = new Vector3(Mathf.Cos(a + 1.2f), 0f, Mathf.Sin(a + 1.2f)) * 0.10f;
+                    Vector3 side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.035f, lean = new Vector3(Mathf.Cos(a + 1.2f), 0f, Mathf.Sin(a + 1.2f)) * 0.10f;
                     Vector3 root = new Vector3(x, y, z) + lean * 0.8f;
                     b.Blade(root - side, root + side, root + lean + Vector3.up * tall, foot, top, 0.15f);
                 }

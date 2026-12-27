@@ -5,7 +5,7 @@ Shader "Valkyrie/BattleGround"
     Properties
     {
         _Detail ("Detail", 2D) = "gray" {}
-        _Tile ("Tiles per metre", Float) = 0.2
+        _Tile ("Tiles per metre", Float) = 0.33
         _Bump ("Bump", Float) = 1.6
     }
     SubShader

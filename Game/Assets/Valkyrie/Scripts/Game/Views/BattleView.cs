@@ -17,7 +17,7 @@ namespace Valkyrie.Game.Views
     public partial class BattleView : MonoBehaviour
     {
         public const float HexSize = 1.6f;    // метров от середины клетки до угла
-        private const float CameraPitch = 47f;
+        private const float CameraPitch = 42f;
         private const float CameraFov = 28f;
 
         private const int MaxPopupRows = 3;   // выше стопка чисел закрывала бы соседние отряды
@@ -276,7 +276,7 @@ namespace Valkyrie.Game.Views
                 Shown shown = _shown[u.Id];
                 Stand stand = _stands[u.Id];
                 shown.Heading = Mathf.MoveTowardsAngle(shown.Heading, shown.Face, dt * 540f);
-                Vector3 at = Vector3.Lerp(shown.At, shown.LungeTo, Mathf.Sin(shown.Lunge * Mathf.PI) * 0.3f);
+                Vector3 at = Vector3.Lerp(shown.At, shown.LungeTo, Mathf.Sin(shown.Lunge * Mathf.PI) * 0.18f);
                 Quaternion turn = Quaternion.Euler(0f, shown.Heading, 0f);
                 stand.Root.localPosition = new Vector3(at.x, 0f, at.z);
                 stand.Root.localRotation = turn;
@@ -287,9 +287,22 @@ namespace Valkyrie.Game.Views
                 for (int i = 0; i < full; i++)
                 {
                     BattleFigure f = stand.Figures[i];
-                    if (i >= alive) f.Fall();
-                    else if (f.Fallen) f.Rise();
-                    if (!f.gameObject.activeSelf) continue;
+                    if (i >= alive && !f.Fallen)
+                    {
+                        f.Fall();
+                        f.transform.SetParent(_scene, true); // павший остаётся там, где погиб
+                    }
+                    else if (i < alive && f.Fallen)
+                    {
+                        f.Rise();
+                        f.transform.SetParent(stand.Root, false);
+                        f.transform.localRotation = Quaternion.identity;
+                    }
+                    if (f.Fallen)
+                    {
+                        if (f.gameObject.activeSelf) f.Tick(0f, dt);
+                        continue;
+                    }
                     Vector3 place = stand.Root.localPosition + turn * f.Slot;
                     f.transform.localPosition = f.Slot + Vector3.up * _ground.Height(place.x, place.z);
                     f.Tick(shown == _walker ? WalkSpeed : 0f, dt);
@@ -389,7 +402,7 @@ namespace Valkyrie.Game.Views
         private Vector2 LabelPoint(BattleUnit u)
         {
             Vector3 at = _stands[u.Id].Root.localPosition;
-            float z = at.z - HexSize * 0.62f;
+            float z = at.z - HexSize * 0.5f;
             return GuiOf(new Vector3(at.x, _ground.Height(at.x, z), z));
         }
 
@@ -412,12 +425,14 @@ namespace Valkyrie.Game.Views
             {
                 if (!_shown[u.Id].Alive) continue;
                 Vector2 g = LabelPoint(u);
-                var countRect = new Rect(g.x - 25, g.y - 11, 50, 22);
+                string plate = u.ShortName + " " + (u.Def.IsSingle ? ShownHealth(u) : ShownCount(u));
+                float half = Ui.SmallCenter.CalcSize(new GUIContent(plate)).x / 2f + 5f;
+                var countRect = new Rect(g.x - half, g.y - 10, half * 2f, 20);
                 Color side = u.Id == _shownActive ? Ui.Active * 0.55f : (u.Side == BattleSide.Player ? Ui.PlayerColor : Ui.EnemyColor) * 0.55f;
                 side.a = 0.92f;
                 Ui.Fill(new Rect(countRect.x - 2, countRect.y - 2, countRect.width + 4, countRect.height + 4), u.IsVeteran ? Ui.Accent : new Color(0.03f, 0.03f, 0.04f, 0.9f));
                 Ui.Fill(countRect, side);
-                GUI.Label(countRect, u.Def.IsSingle ? ShownHealth(u).ToString() : ShownCount(u).ToString(), Ui.Center);
+                GUI.Label(countRect, Ui.Colored(plate, Color.white), Ui.SmallCenter);
                 string mark = StatusMark(u);
                 if (mark.Length == 0) continue;
                 float w = Ui.SmallCenter.CalcSize(new GUIContent(mark)).x + 8f;
@@ -443,6 +458,9 @@ namespace Valkyrie.Game.Views
                 }
                 if (!free || r.y < PopupTop) continue; // стопка полна: старое число уступает место свежим
                 _popupRects.Add(r);
+                // Тёмная обводка: число читается и на рыжем коне, и на снегу
+                string dark = "<b>" + Ui.Colored(p.Text, new Color(0.04f, 0.02f, 0.02f, a)) + "</b>";
+                for (int k = 0; k < 4; k++) GUI.Label(new Rect(r.x + (k < 2 ? -1.5f : 1.5f), r.y + (k % 2 == 0 ? -1.5f : 1.5f), r.width, r.height), dark, Ui.Center);
                 GUI.Label(r, "<b>" + Ui.Colored(p.Text, new Color(p.Color.r, p.Color.g, p.Color.b, a)) + "</b>", Ui.Center);
             }
         }

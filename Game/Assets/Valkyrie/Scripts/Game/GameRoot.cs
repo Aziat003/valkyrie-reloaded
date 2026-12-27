@@ -659,13 +659,19 @@ namespace Valkyrie.Game
             WorldView.SetVisible(false);
             var looks = new Dictionary<string, HeroLook>();
             foreach (ChampionState ch in Session.State.Champions) looks[ch.Id] = HeroLook.For(Session, ch);
-            BattleView.Build(CurrentBattle, _camera, WorldView.Materials, World.Def, looks);
+            BattleView.Build(CurrentBattle, _camera, WorldView.Materials, LandOf(encounterId), looks);
             AutoBattle = false;
             _aiTimer = EnemyTurnDelay;
             _tip = null;
             _tipEvents = CurrentBattle.Events.Count;
             Screen = ScreenId.Battle;
             GameAudio.Play(Sfx.Horn, 1f, 0f);
+        }
+
+        /// <summary>Земля, где стоит этот враг: от неё зависят краски поля боя.</summary>
+        private WorldDef LandOf(string encounterId)
+        {
+            return _worldDefs.Find(d => d.Foes.Exists(f => f.EncounterId == encounterId)) ?? World.Def;
         }
 
         /// <summary>Подсказка для хода игрока или null. Гаснет, когда он сделал то, о чём она говорит.</summary>

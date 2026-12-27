@@ -270,7 +270,7 @@ namespace Valkyrie.Game.Views
                     break;
                 case BattleEventType.Damage:
                     Hurt(target, t, e);
-                    AddPopup(t.At, "−" + e.Amount + (e.Killed > 0 && !target.Def.IsSingle ? ", убито " + e.Killed : ""), Ui.Bad);
+                    AddPopup(t.At, "−" + e.Amount + (e.Killed > 0 && !target.Def.IsSingle ? ", убито " + e.Killed : ""), new Color(1f, 0.56f, 0.44f));
                     GameAudio.Play(e.Killed > 0 ? Sfx.HeavyHit : Sfx.Hit);
                     _pause = HitPause;
                     break;
