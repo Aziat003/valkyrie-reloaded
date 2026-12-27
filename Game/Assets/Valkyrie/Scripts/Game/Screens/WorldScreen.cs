@@ -9,31 +9,36 @@ using Valkyrie.Game.World;
 namespace Valkyrie.Game.Screens
 {
     /// <summary>
-    /// Интерфейс поверх открытого мира: цели, мини-карта, подписи над стаями,
+    /// Интерфейс поверх открытого мира. Курсор во время бега спрятан, поэтому у каждой кнопки есть клавиша.
+    /// Здесь цели, мини-карта, подписи над стаями,
     /// подсказки у мест и вопрос перед боем.
     /// </summary>
     public class WorldScreen
     {
         private const float MapSize = 250f;
 
-        private readonly List<Rect> _uiRects = new List<Rect>();
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
         private bool _help = true;
+        private bool _menu;              // пауза по Esc
 
         public void Draw(GameRoot root)
         {
             WorldView view = root.WorldView;
             WorldSession w = root.World;
-            _uiRects.Clear();
 
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
             CommonPanels.TopBar(root);
-            _uiRects.Add(new Rect(0, 0, Ui.Width, CommonPanels.TopBarHeight));
-            bool modal = view.Contact != null || _exit != null;
+            Event key = Event.current;
+            if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null)
+            {
+                key.Use();
+                _menu = !_menu;
+            }
+            bool modal = view.Contact != null || _exit != null || _menu;
             bool openChampions = DrawGoals(root, w) && !modal;
             DrawMinimap(root, view, w);
-            DrawHelp();
+            DrawHelp(view);
             if (openChampions) { root.OpenChampions(); return; }
 
             if (!modal)
@@ -45,7 +50,16 @@ namespace Valkyrie.Game.Screens
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.M) { e.Use(); root.OpenRegionMap(); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.G) { e.Use(); root.OpenChampions(); return; }
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.H) { e.Use(); _help = !_help; }
-                if (near != null)
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.F) { e.Use(); root.Toast(view.UseHorse()); }
+                if (view.HerbInReach >= 0)
+                {
+                    if (DrawHerb(view, w) || act)
+                    {
+                        if (act) e.Use();
+                        root.Toast(view.GatherHerb());
+                    }
+                }
+                else if (near != null)
                 {
                     if (w.Discover(near)) root.Toast("Найдено место: " + near.Name + ". " + near.Description);
                     if (DrawPrompt(near) || act)
@@ -56,12 +70,11 @@ namespace Valkyrie.Game.Screens
                 }
             }
             else if (view.Contact != null) DrawFightQuestion(root, view, w);
-            else DrawExitQuestion(root, w);
+            else if (_exit != null) DrawExitQuestion(root, w);
+            else DrawMenu(root);
 
-            view.Paused = view.Contact != null || _exit != null;
-            bool over = view.Paused;
-            foreach (Rect r in _uiRects) if (r.Contains(Event.current.mousePosition)) over = true;
-            view.PointerOverUi = over;
+            view.Paused = view.Contact != null || _exit != null || _menu;
+            view.CursorFree = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
         }
 
         // ------------------------------------------------------------------
@@ -104,10 +117,31 @@ namespace Valkyrie.Game.Screens
             string action = ActionLabel(p);
             var r = new Rect(Ui.Width / 2 - 300, Ui.Height - 250, 600, action != null ? 122 : 74);
             Ui.PanelBox(r);
-            _uiRects.Add(r);
             GUI.Label(new Rect(r.x + 10, r.y + 6, r.width - 20, 34), "<b>" + Ui.Colored(p.Name, Ui.Accent) + "</b>", Ui.Center);
             GUI.Label(new Rect(r.x + 10, r.y + 36, r.width - 20, 32), p.Description, new GUIStyle(Ui.Small) { alignment = TextAnchor.MiddleCenter });
             return action != null && Ui.Btn(new Rect(r.x + 160, r.y + 74, 280, 40), action + "  [E]");
+        }
+
+        private static bool DrawHerb(WorldView view, WorldSession w)
+        {
+            HerbKind kind = w.Map.Herbs[view.HerbInReach].Kind;
+            var r = new Rect(Ui.Width / 2 - 230, Ui.Height - 190, 460, 104);
+            Ui.PanelBox(r);
+            GUI.Label(new Rect(r.x + 10, r.y + 5, r.width - 20, 28), "<b>" + Ui.Colored(WorldSession.HerbName(kind), Ui.Accent) + "</b>, " + WorldSession.HerbUse(kind), Ui.Center);
+            return Ui.Btn(new Rect(r.x + 110, r.y + 50, 240, 40), "Собрать  [E]");
+        }
+
+        private void DrawMenu(GameRoot root)
+        {
+            Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.45f));
+            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 170, 400, 330);
+            Ui.PanelBox(r);
+            GUI.Label(new Rect(r.x, r.y + 14, r.width, 42), "Пауза", new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
+            float y = r.y + 72;
+            if (Ui.Btn(new Rect(r.x + 40, y, 320, 50), "Продолжить", true, Ui.BigButton)) _menu = false;
+            if (Ui.Btn(new Rect(r.x + 40, y + 60, 320, 50), "Герои", true, Ui.BigButton)) { _menu = false; root.OpenChampions(); }
+            if (Ui.Btn(new Rect(r.x + 40, y + 120, 320, 50), "Карта региона", true, Ui.BigButton)) { _menu = false; root.OpenRegionMap(); }
+            if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
         }
 
         private void Interact(GameRoot root, WorldSession w, PlaceDef p)
@@ -251,12 +285,10 @@ namespace Valkyrie.Game.Screens
             List<string> goals = w.Goals();
             var r = new Rect(16, CommonPanels.TopBarHeight + 14, 390, 52 + goals.Count * 27);
             Ui.PanelBox(r);
-            _uiRects.Add(r);
             GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 36), w.Def.Name, Ui.Header);
             for (int i = 0; i < goals.Count; i++)
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
             var button = new Rect(r.x, r.yMax + 8, r.width, 38);
-            _uiRects.Add(button);
             return Ui.Btn(button, root.Session.AnyChampionCanPromote ? Ui.Colored("Выберите новое звание!  [G]", Ui.Accent) : "Герои  [G]");
         }
 
@@ -264,7 +296,6 @@ namespace Valkyrie.Game.Screens
         {
             var r = new Rect(Ui.Width - MapSize - 24, CommonPanels.TopBarHeight + 14, MapSize + 8, MapSize + 52);
             Ui.PanelBox(r);
-            _uiRects.Add(r);
             var map = new Rect(r.x + 4, r.y + 4, MapSize, MapSize);
             GUI.DrawTexture(map, view.MapTexture);
             foreach (PlaceDef p in w.Def.Places)
@@ -286,10 +317,11 @@ namespace Valkyrie.Game.Screens
             return at;
         }
 
-        private void DrawHelp()
+        private void DrawHelp(WorldView view)
         {
+            string horse = view.Mounted ? "F — спешиться" : view.HorseIsNear ? "F — сесть на коня" : "F — подозвать коня";
             string text = _help
-                ? "WASD или щелчок по земле — ехать · Shift — галоп · правая кнопка мыши — повернуть камеру · колесо — ближе и дальше · H — скрыть"
+                ? "WASD — бег · мышь — камера · Shift — быстрее · Пробел — прыжок · " + horse + " · E — действие · Alt — курсор · Esc — пауза · H — скрыть"
                 : "H — подсказка";
             float width = Ui.Small.CalcSize(new GUIContent(text)).x + 24f;
             var r = new Rect(16, Ui.Height - 40, width, 28);

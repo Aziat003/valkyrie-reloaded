@@ -20,10 +20,17 @@ namespace Valkyrie.Core.World
         public const float HeroRadius = 0.7f;
         public const float BridgeHalfLength = 11f;
         public const float BridgeHalfWidth = 2.3f;
+        public const float PierHalfWidth = 1.05f;
+        public const float PierLength = 11.2f;
+        public const float PierHeight = 0.68f;
+        public const float StepHeight = 0.35f; // на такую высоту герой поднимается без прыжка
+        private const float Anywhere = 1000f;  // «высота ног», при которой препятствия по высоте не учитываются
+        private const float Tall = 100f;
         private const float EdgeMargin = 5f;
 
         public readonly WorldDef Def;
         public readonly List<Prop> Props = new List<Prop>();
+        public readonly List<HerbSpot> Herbs = new List<HerbSpot>();
 
         private readonly float[] _heights = new float[CountX * CountZ];
         private readonly float[] _padHeights;
@@ -34,6 +41,7 @@ namespace Valkyrie.Core.World
         private struct Blocker
         {
             public float X, Z, R;
+            public float Top; // высота верха над уровнем воды; у деревьев и юрт недостижима
         }
 
         public WorldMap(WorldDef def)
@@ -53,6 +61,7 @@ namespace Valkyrie.Core.World
             foreach (StructureDef s in def.Structures)
                 if (s.BlockRadius > 0f) AddBlocker(s.Position.X, s.Position.Z, s.BlockRadius);
             PlaceProps();
+            PlaceHerbs();
         }
 
         // ==================================================================
@@ -167,13 +176,51 @@ namespace Valkyrie.Core.World
             return WorldNoise.Lerp(west, east, u) + 0.08f + (float)Math.Sin(Math.PI * u) * 0.9f;
         }
 
+        public bool OnPier(float x, float z)
+        {
+            return Math.Abs(x - Def.Pier.X) <= PierHalfWidth && z <= Def.Pier.Z + 2.6f && z >= Def.Pier.Z + 2.6f - PierLength;
+        }
+
+        /// <summary>Есть ли здесь настил моста или пристани и какой он высоты.</summary>
+        private bool Deck(float x, float z, out float height)
+        {
+            height = 0f;
+            if (OnBridge(x, z))
+            {
+                height = BridgeHeight((x - Def.Bridge.X + BridgeHalfLength) / (2f * BridgeHalfLength));
+                return true;
+            }
+            if (!OnPier(x, z)) return false;
+            height = PierHeight;
+            return true;
+        }
+
         /// <summary>Высота, на которой стоит герой: земля или настил моста.</summary>
         public float StandHeight(float x, float z)
         {
-            float h = GroundHeight(x, z);
-            if (!OnBridge(x, z)) return h;
-            float u = (x - Def.Bridge.X + BridgeHalfLength) / (2f * BridgeHalfLength);
-            return Math.Max(h, BridgeHeight(u));
+            float h = GroundHeight(x, z), deck;
+            return Deck(x, z, out deck) ? Math.Max(h, deck) : h;
+        }
+
+        /// <summary>
+        /// Опора под ногами на высоте feetY: земля, настил или верх камня, на который герой запрыгнул.
+        /// То, что заметно выше ног, опорой не считается.
+        /// </summary>
+        public float SupportHeight(float x, float z, float feetY)
+        {
+            float h = GroundHeight(x, z), deck;
+            if (Deck(x, z, out deck) && deck <= feetY + StepHeight + 0.3f) h = Math.Max(h, deck);
+            List<Blocker> list = _blockers[Bucket(z) * _buckets + Bucket(x)];
+            if (list == null) return h;
+            foreach (Blocker b in list)
+                if (b.Top <= feetY + StepHeight && b.Top > h && Touches(b, x, z)) h = b.Top;
+            return h;
+        }
+
+        private static bool Touches(Blocker b, float x, float z)
+        {
+            float dx = x - b.X, dz = z - b.Z, r = b.R + HeroRadius;
+            return dx * dx + dz * dz < r * r;
         }
 
         public float Slope(float x, float z)
@@ -187,10 +234,10 @@ namespace Valkyrie.Core.World
         // Проходимость и движение
         // ==================================================================
 
-        /// <summary>Непроходимый круг: дерево, юрта, камень.</summary>
-        public void AddBlocker(float x, float z, float radius)
+        /// <summary>Непроходимый круг: дерево, юрта, камень. На низкие препятствия можно запрыгнуть.</summary>
+        public void AddBlocker(float x, float z, float radius, float height = Tall)
         {
-            var b = new Blocker { X = x, Z = z, R = radius };
+            var b = new Blocker { X = x, Z = z, R = radius, Top = GroundHeight(x, z) + height };
             int x0 = Bucket(x - radius - 1f), x1 = Bucket(x + radius + 1f);
             int z0 = Bucket(z - radius - 1f), z1 = Bucket(z + radius + 1f);
             for (int bz = z0; bz <= z1; bz++)
@@ -205,18 +252,24 @@ namespace Valkyrie.Core.World
 
         private int Bucket(float v) { return Math.Max(0, Math.Min(_buckets - 1, (int)(v / BucketSize))); }
 
-        public bool CanStand(float x, float z)
+        /// <summary>
+        /// Можно ли находиться в точке. feetY — высота ног: в прыжке низкие камни не мешают,
+        /// а на настил нельзя попасть снизу. Без неё считаем, что существо просто идёт по земле.
+        /// </summary>
+        public bool CanStand(float x, float z, float feetY = -Anywhere)
         {
+            bool walker = feetY <= -Anywhere;
+            float deck;
             if (x < EdgeMargin || z < EdgeMargin || x > Def.Size - EdgeMargin || z > Def.Size - EdgeMargin) return false;
-            if (OnBridge(x, z)) return true;
+            if (Deck(x, z, out deck) && (walker || deck <= feetY + StepHeight + 0.3f)) return true;
             if (GroundHeight(x, z) < -WadeDepth) return false;
             if (Slope(x, z) > MaxSlope) return false;
             List<Blocker> list = _blockers[Bucket(z) * _buckets + Bucket(x)];
             if (list == null) return true;
             foreach (Blocker b in list)
             {
-                float dx = x - b.X, dz = z - b.Z, r = b.R + HeroRadius;
-                if (dx * dx + dz * dz < r * r) return false;
+                if (!walker && b.Top <= feetY + StepHeight) continue;
+                if (Touches(b, x, z)) return false;
             }
             return true;
         }
@@ -225,7 +278,7 @@ namespace Valkyrie.Core.World
         private static readonly float[] SlideAngles = { 0f, 25f, -25f, 50f, -50f, 75f, -75f };
 
         /// <summary>Шаг со скольжением вдоль препятствий. Если идти некуда, возвращает исходную точку.</summary>
-        public WorldPoint Move(WorldPoint from, float dx, float dz)
+        public WorldPoint Move(WorldPoint from, float dx, float dz, float feetY = -Anywhere)
         {
             float length = (float)Math.Sqrt(dx * dx + dz * dz);
             if (length < 1e-5f) return from;
@@ -233,16 +286,16 @@ namespace Valkyrie.Core.World
             int parts = Math.Max(1, (int)Math.Ceiling(length / 0.5f));
             for (int i = 0; i < parts; i++)
             {
-                WorldPoint next = SmallStep(from, dx / parts, dz / parts);
+                WorldPoint next = SmallStep(from, dx / parts, dz / parts, feetY);
                 if (next.X == from.X && next.Z == from.Z) break;
                 from = next;
             }
             return from;
         }
 
-        private WorldPoint SmallStep(WorldPoint from, float dx, float dz)
+        private WorldPoint SmallStep(WorldPoint from, float dx, float dz, float feetY)
         {
-            if (!CanStand(from.X, from.Z)) // застрял (например, старое сохранение): выпускаем
+            if (!CanStand(from.X, from.Z, feetY)) // застрял (например, старое сохранение): выпускаем
             {
                 WorldPoint free = NearestStand(from);
                 return free;
@@ -253,7 +306,7 @@ namespace Valkyrie.Core.World
                 float cos = (float)Math.Cos(a), sin = (float)Math.Sin(a);
                 float x = from.X + (dx * cos - dz * sin) * cos;
                 float z = from.Z + (dx * sin + dz * cos) * cos;
-                if (CanStand(x, z)) return new WorldPoint(x, z);
+                if (CanStand(x, z, feetY)) return new WorldPoint(x, z);
             }
             return from;
         }
@@ -498,8 +551,27 @@ namespace Valkyrie.Core.World
                     else continue;
                     Props.Add(p);
                     if (p.BlockRadius > 0f && x > 0f && z > 0f && x < Def.Size && z < Def.Size)
-                        AddBlocker(x, z, p.BlockRadius);
+                        AddBlocker(x, z, p.BlockRadius, p.Kind == PropKind.Rock ? 1.05f * scale : Tall);
                 }
+        }
+
+        private void PlaceHerbs()
+        {
+            var rnd = new GameRandom(Def.Seed * 104729u + 3u);
+            for (int attempt = 0; attempt < 4000 && Herbs.Count < 36; attempt++)
+            {
+                float x = 15f + (Def.Size - 30f) * (float)rnd.NextDouble();
+                float z = 60f + (Def.Size - 75f) * (float)rnd.NextDouble();
+                if (!CanStand(x, z) || GroundHeight(x, z) < 0.5f || Slope(x, z) > 0.6f) continue;
+                if (RoadDistance(x, z) < 3f || NearSomething(x, z)) continue;
+                var at = new WorldPoint(x, z);
+                bool crowded = false;
+                foreach (HerbSpot h in Herbs) if (h.Position.DistanceTo(at) < 14f) crowded = true;
+                if (crowded) continue;
+                float water = Math.Min(Inland(x, z), RiverDistance(x, z));
+                HerbKind kind = water < 26f ? HerbKind.Skyleaf : Forest(x, z) > 0.45f ? HerbKind.Redroot : HerbKind.Honeycup;
+                Herbs.Add(new HerbSpot { Kind = kind, Position = at });
+            }
         }
 
         private bool NearSomething(float x, float z)

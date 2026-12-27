@@ -113,5 +113,95 @@ namespace Valkyrie.Tests
             _world.TouchStones();
             Assert.AreEqual(0, _game.State.Hero.Mana);
         }
+
+        private static void Run(HeroMotor m, float dx, float dz, float seconds, bool sprint = false)
+        {
+            for (float t = 0; t < seconds; t += 0.02f) m.Step(dx, dz, sprint, 0.02f);
+        }
+
+        [Test]
+        public void Hero_RunsJumpsAndLands()
+        {
+            var m = new HeroMotor(_map);
+            m.Place(_world.HeroPosition);
+            WorldPoint start = m.Position;
+            Run(m, 1, 0, 1f);
+            Assert.Greater(start.DistanceTo(m.Position), 4f);
+            Run(m, 0, 0, 1f);
+            Assert.IsTrue(m.Grounded);
+
+            float ground = m.FeetY, top = ground;
+            m.Jump();
+            for (int i = 0; i < 60; i++) { m.Step(0, 0, false, 0.02f); top = System.Math.Max(top, m.FeetY); }
+            Assert.Greater(top - ground, 1.1f);
+            Assert.Less(top - ground, 1.7f);
+            Assert.IsTrue(m.Grounded);
+            Assert.AreEqual(ground, m.FeetY, 0.05f);
+        }
+
+        [Test]
+        public void Rock_StopsRunner_ButCanBeJumpedOnto()
+        {
+            Prop rock = _map.Props.Find(p => p.Kind == PropKind.Rock && p.Position.X > 40 && p.Position.X < 280 && p.Position.Z > 100 && p.Position.Z < 250
+                && _map.Slope(p.Position.X, p.Position.Z) < 0.25f && _map.LineIsClear(new WorldPoint(p.Position.X - 5, p.Position.Z), new WorldPoint(p.Position.X - 2.3f, p.Position.Z)));
+            Assert.Greater(rock.Scale, 0f, "нет подходящего камня");
+            float top = _map.GroundHeight(rock.Position.X, rock.Position.Z) + 1.05f * rock.Scale;
+            var from = new WorldPoint(rock.Position.X - 2.3f, rock.Position.Z);
+            Assert.IsFalse(_map.CanStand(rock.Position.X, rock.Position.Z, _map.GroundHeight(from.X, from.Z)));
+            Assert.IsTrue(_map.CanStand(rock.Position.X, rock.Position.Z, top));
+
+            var m = new HeroMotor(_map);
+            m.Place(from);
+            m.Jump();
+            bool stood = false;
+            for (int i = 0; i < 50; i++)
+            {
+                bool over = m.Position.DistanceTo(rock.Position) < 0.4f;
+                m.Step(over ? 0 : 1, 0, false, 0.02f);
+                if (m.Grounded && System.Math.Abs(m.FeetY - top) < 0.05f) stood = true;
+            }
+            Assert.IsTrue(stood, "герой не запрыгнул на камень");
+        }
+
+        [Test]
+        public void Pier_IsWalkable_WaterAroundItIsNot()
+        {
+            var m = new HeroMotor(_map);
+            m.Place(new WorldPoint(_map.Def.Pier.X, _map.Def.Pier.Z + 5f));
+            Run(m, 0, -1, 1.6f);
+            Assert.IsTrue(_map.OnPier(m.Position.X, m.Position.Z), m.Position.ToString());
+            Assert.AreEqual(WorldMap.PierHeight, m.FeetY, 0.05f);
+            Run(m, 0, -1, 4f);
+            m.Jump();
+            Run(m, 0, -1, 2f);
+            Assert.IsTrue(_map.OnPier(m.Position.X, m.Position.Z), "герой упал в озеро: " + m.Position);
+        }
+
+        [Test]
+        public void Herbs_AreReachable_HelpOnce_AndRegrow()
+        {
+            Assert.Greater(_map.Herbs.Count, 20);
+            foreach (HerbKind kind in new[] { HerbKind.Skyleaf, HerbKind.Redroot, HerbKind.Honeycup })
+                Assert.GreaterOrEqual(_map.Herbs.FindIndex(h => h.Kind == kind), 0, kind.ToString());
+            foreach (HerbSpot h in _map.Herbs) Assert.NotNull(_map.FindPath(_world.HeroPosition, h.Position), h.Position.ToString());
+
+            string message;
+            int sky = _map.Herbs.FindIndex(h => h.Kind == HerbKind.Skyleaf);
+            Assert.IsFalse(_world.Gather(sky, out message), "мана полна, трава не нужна");
+            _game.State.Hero.Mana = 0;
+            Assert.IsTrue(_world.Gather(sky, out message));
+            Assert.AreEqual(4, _game.State.Hero.Mana);
+            Assert.IsFalse(_world.Gather(sky, out message));
+            _game.State.Day += WorldSession.HerbRegrowDays;
+            Assert.IsTrue(_world.IsGrown(sky));
+
+            int root = _map.Herbs.FindIndex(h => h.Kind == HerbKind.Redroot);
+            Assert.IsFalse(_world.Gather(root, out message));
+            _game.State.Army[0].Wounded = 2;
+            int count = _game.State.Army[0].Count;
+            Assert.IsTrue(_world.Gather(root, out message));
+            Assert.AreEqual(1, _game.State.Army[0].Wounded);
+            Assert.AreEqual(count + 1, _game.State.Army[0].Count);
+        }
     }
 }

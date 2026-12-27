@@ -30,7 +30,7 @@ namespace Valkyrie.Core.Content
         public const string NodeLair = "Логово Многоглава";
 
         // --- Люди ---
-        public const string Hero = "Тайгир";                        // главный герой (имя не утверждено)
+        public const string Hero = "Тайгира";                       // главная героиня (имя не утверждено)
         public const string Elder = "Старейшина Ульдар";
         public const string Smith = "Кузнец Тормат";
         public const string ShamanWoman = "Шаманка Ильсэ";
@@ -77,6 +77,11 @@ namespace Valkyrie.Core.Content
         public const string SpiritMaster = "Хозяин Седого Хребта";  // дух-хозяин горы (раб. «эжин»)
         public const string StoneGuard = "Каменный страж";          // слуга духа-хозяина
         public const string StoneGuardPl = "Каменные стражи";
+
+        // --- Травы ---
+        public const string HerbSkyleaf = "Небесница";
+        public const string HerbRedroot = "Рудокорень";
+        public const string HerbHoneycup = "Медовка";
 
         // --- Заклинания героя ---
         public const string SpellSkyWrath = "Гнев неба";

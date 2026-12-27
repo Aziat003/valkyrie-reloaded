@@ -13,45 +13,57 @@ namespace Valkyrie.Game.World
     /// </summary>
     public class WorldView : MonoBehaviour
     {
-        public const float TrotSpeed = 8f;
-        public const float GallopSpeed = 14f;
         private const float ChunkSize = 64f;
 
         /// <summary>Мир на паузе: герой и стаи стоят (открыт диалог, вопрос о бое).</summary>
         [System.NonSerialized] public bool Paused;
-        /// <summary>Мышь над панелью интерфейса: щелчок не отправляет героя в путь.</summary>
-        [System.NonSerialized] public bool PointerOverUi;
+        /// <summary>Курсор свободен (нажат Alt): мышь не вращает камеру, можно нажимать кнопки.</summary>
+        [System.NonSerialized] public bool CursorFree;
+        /// <summary>Только пейзаж: фигуры скрыты, управление и камера выключены. Камерой распоряжается вызывающий.</summary>
+        [System.NonSerialized] public bool SceneryOnly;
+        /// <summary>Откуда брать ввод. По умолчанию клавиатура.</summary>
+        [System.NonSerialized] public System.Func<HeroInput> InputSource = HeroInput.Keyboard;
         /// <summary>Стая догнала героя (или герой её).</summary>
         [System.NonSerialized] public FoePackDef Contact;
 
         public WorldSession World { get; private set; }
         public Texture2D MapTexture { get; private set; }
-        public float HeroHeading { get { return _heading; } }
+        public float HeroHeading { get { return _motor.Heading; } }
+        public bool Mounted { get { return _motor.Mounted; } }
+        public HeroMotor Motor { get { return _motor; } }
+        public ThirdPersonCamera View { get { return _view; } }
+        public WorldMaterials Materials { get { return _mats; } }
+        public WorldPoint HorsePoint { get { return _horsePos; } }
+        /// <summary>Номер травы, до которой герой может дотянуться, или -1.</summary>
+        public int HerbInReach { get; private set; }
 
         private WorldMaterials _mats;
         private Camera _camera;
         private Transform _scene;
         private Transform _actors;
-        private RiderFigure _hero;
-        private Transform _marker;
+        private HeroFigure _hero;
+        private RiderFigure _horse;
         private Transform _fisher;
         private Light _sun;
         private Material _oldSkybox;
         private float _oldShadowDistance;
         private bool _visible;
 
+        private HeroMotor _motor;
+        private readonly ThirdPersonCamera _view = new ThirdPersonCamera();
         private WorldPoint _heroPos;
-        private float _heading = 200f;
-        private List<WorldPoint> _path;
-        private float _stuckTime;
-
-        private float _yaw = 200f;
-        private float _pitch = 24f;
-        private float _distance = 17f;
         private bool _cameraReady;
+        private float _shownY;            // высота фигуры, сглаженная на кочках
+        private float _gather;            // сколько ещё длится сбор травы
+
+        private WorldPoint _horsePos;
+        private float _horseHeading = 200f;
+        private float _horseSpeed;
+        private List<WorldPoint> _horsePath; // конь бежит на зов
 
         private readonly List<FoeActor> _foes = new List<FoeActor>();
         private readonly Dictionary<string, Transform> _loot = new Dictionary<string, Transform>();
+        private readonly Dictionary<int, Transform> _herbs = new Dictionary<int, Transform>();
         private float _shownFog = -1f;
 
         private class FoeActor
@@ -80,6 +92,7 @@ namespace Valkyrie.Game.World
             World = world;
             _camera = cam;
             if (!sameMap) BuildScene();
+            if (_motor == null || !sameMap) _motor = new HeroMotor(world.Map) { Heading = 200f };
             BuildActors();
             SyncHero();
             _scene.gameObject.SetActive(_visible);
@@ -90,7 +103,11 @@ namespace Valkyrie.Game.World
         public void SyncHero()
         {
             _heroPos = World.HeroPosition;
-            _path = null;
+            _motor.Place(_heroPos);
+            _motor.Mounted = World.State.Mounted;
+            _horsePos = World.HorsePosition;
+            _horsePath = null;
+            _gather = 0f;
             Contact = null;
             _cameraReady = false;
             foreach (FoeActor f in _foes) f.Calm = Mathf.Max(f.Calm, 2f);
@@ -368,18 +385,19 @@ namespace Valkyrie.Game.World
             _actors.SetParent(transform, false);
             WorldMap map = World.Map;
 
-            _hero = WorldModels.Rider(_actors, _mats);
-
-            var ring = new LowPolyBuilder();
-            for (int i = 0; i < 20; i++)
+            _hero = HeroFigure.Create(_actors, _mats);
+            HeroOutfit.LightArmor(_hero, _mats);
+            _horse = WorldModels.Horse(_actors, _mats);
+            HerbInReach = -1;
+            _herbs.Clear();
+            for (int i = 0; i < map.Herbs.Count; i++)
             {
-                float a = i * Mathf.PI / 10f, b = (i + 1) * Mathf.PI / 10f;
-                Vector3 pa = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)), pb = new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b));
-                var gold = new Color(1f, 0.82f, 0.40f);
-                ring.Triangle(pa * 0.62f, pb * 0.8f, pa * 0.8f, gold);
-                ring.Triangle(pa * 0.62f, pb * 0.62f, pb * 0.8f, gold);
+                WorldPoint p = map.Herbs[i].Position;
+                Transform t = WorldModels.Herb(map.Herbs[i].Kind, _actors, _mats);
+                t.localPosition = new Vector3(p.X, map.GroundHeight(p.X, p.Z), p.Z);
+                t.localRotation = Quaternion.Euler(0f, p.X * 31f, 0f);
+                _herbs[i] = t;
             }
-            _marker = ring.ToObject("Метка пути", _actors, _mats.Glow, false).transform;
 
             PlaceDef fisher = map.Def.Place(UntalWorld.PlaceFisher);
             _fisher = WorldModels.Person(_actors, _mats);
@@ -450,6 +468,7 @@ namespace Valkyrie.Game.World
             else
             {
                 RestoreSettings();
+                LockCursor(false);
                 _camera.orthographic = true;
                 _camera.farClipPlane = 1000f;
                 _camera.clearFlags = CameraClearFlags.SolidColor;
@@ -465,7 +484,9 @@ namespace Valkyrie.Game.World
 
         private void OnDestroy()
         {
-            if (_visible) RestoreSettings();
+            if (!_visible) return;
+            RestoreSettings();
+            LockCursor(false);
         }
 
         // ==================================================================
@@ -476,96 +497,142 @@ namespace Valkyrie.Game.World
         {
             if (!_visible || World == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            float speed = 0f;
-            if (!Paused)
-            {
-                ReadCameraInput();
-                speed = MoveHero(dt);
-                foreach (FoeActor f in _foes) MoveFoe(f, dt);
-            }
-            PlaceFigures(speed, dt);
             UpdateFog(dt);
+            if (_actors.gameObject.activeSelf == SceneryOnly) _actors.gameObject.SetActive(!SceneryOnly);
+            if (SceneryOnly) return;
+
+            LockCursor(!Paused && !CursorFree);
+            if (Paused)
+            {
+                _motor.Stop();
+            }
+            else
+            {
+                if (!CursorFree) _view.ReadMouse();
+                MoveHero(dt);
+                MoveHorse(dt);
+                foreach (FoeActor f in _foes) MoveFoe(f, dt);
+                FindHerb();
+            }
+            PlaceFigures(dt);
         }
 
         private void LateUpdate()
         {
-            if (_visible && World != null) PlaceCamera(Mathf.Min(Time.deltaTime, 0.05f));
+            if (_visible && World != null && !SceneryOnly) PlaceCamera(Mathf.Min(Time.deltaTime, 0.05f));
         }
 
-        private void ReadCameraInput()
+        /// <summary>Во время бега курсор спрятан, а мышь вращает камеру.</summary>
+        public static void LockCursor(bool locked)
         {
-            if (Input.GetMouseButton(1))
-            {
-                _yaw += Input.GetAxis("Mouse X") * 4f;
-                _pitch = Mathf.Clamp(_pitch - Input.GetAxis("Mouse Y") * 2.5f, 8f, 68f);
-            }
-            float turn = (Input.GetKey(KeyCode.X) ? 1f : 0f) - (Input.GetKey(KeyCode.Z) ? 1f : 0f);
-            _yaw += turn * 90f * Time.deltaTime;
-            if (!PointerOverUi) _distance = Mathf.Clamp(_distance * (1f - Input.mouseScrollDelta.y * 0.1f), 7f, 42f);
+            CursorLockMode mode = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            if (Cursor.lockState != mode) Cursor.lockState = mode;
+            if (Cursor.visible == locked) Cursor.visible = !locked;
         }
 
-        private float MoveHero(float dt)
+        private void MoveHero(float dt)
         {
-            float ix = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-            float iz = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
-            bool gallop = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            Vector3 dir = Vector3.zero;
-
-            if (Input.GetMouseButtonDown(0) && !PointerOverUi)
-            {
-                WorldPoint target;
-                if (PickGround(Input.mousePosition, out target)) RideTo(target);
-            }
-            if (ix != 0f || iz != 0f)
-            {
-                _path = null;
-                dir = Quaternion.Euler(0f, _yaw, 0f) * new Vector3(ix, 0f, iz).normalized;
-            }
-            else if (_path != null)
-            {
-                while (_path.Count > 0 && _heroPos.DistanceTo(_path[0]) < 0.5f) _path.RemoveAt(0);
-                if (_path.Count == 0) _path = null;
-                else dir = new Vector3(_path[0].X - _heroPos.X, 0f, _path[0].Z - _heroPos.Z).normalized;
-            }
-            if (dir == Vector3.zero) return 0f;
-
-            float speed = gallop ? GallopSpeed : TrotSpeed;
-            if (World.Map.GroundHeight(_heroPos.X, _heroPos.Z) < -0.15f && !World.Map.OnBridge(_heroPos.X, _heroPos.Z)) speed *= 0.55f; // вброд медленнее
-            WorldPoint before = _heroPos;
-            _heroPos = World.Map.Move(_heroPos, dir.x * speed * dt, dir.z * speed * dt);
+            HeroInput input = InputSource();
+            _gather = Mathf.Max(0f, _gather - dt);
+            if (_gather > 0f) input = default(HeroInput);
+            if (input.Jump) _motor.Jump();
+            Vector3 dir = _view.ToWorld(input.Right, input.Forward);
+            _motor.Step(dir.x, dir.z, input.Sprint, dt);
+            _heroPos = _motor.Position;
             World.HeroPosition = _heroPos;
-            float moved = before.DistanceTo(_heroPos);
-            if (moved > 0.0005f)
-                _heading = Mathf.LerpAngle(_heading, Mathf.Atan2(_heroPos.X - before.X, _heroPos.Z - before.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-10f * dt));
-
-            // Щелчок завёл в тупик: перестаём бодать препятствие
-            _stuckTime = moved < speed * dt * 0.2f ? _stuckTime + dt : 0f;
-            if (_stuckTime > 0.6f) { _path = null; _stuckTime = 0f; }
-            return moved / Mathf.Max(dt, 0.0001f);
+            if (!_motor.Mounted) return;
+            _horsePos = _heroPos;
+            World.HorsePosition = _heroPos;
         }
 
-        /// <summary>Поехать к точке в обход воды и деревьев.</summary>
-        public void RideTo(WorldPoint target) { _path = World.Map.FindPath(_heroPos, target); }
+        // ------------------------------------------------------------------
+        // Конь
+        // ------------------------------------------------------------------
 
-        /// <summary>Точка земли под указателем мыши.</summary>
-        private bool PickGround(Vector3 screen, out WorldPoint point)
+        public bool HorseIsNear { get { return _horsePos.DistanceTo(_heroPos) < 4.5f; } }
+
+        /// <summary>Сесть на коня, спешиться или подозвать его, если он далеко. Возвращает сообщение или null.</summary>
+        public string UseHorse()
         {
-            Ray ray = _camera.ScreenPointToRay(screen);
-            float t = 0f;
-            for (int i = 0; i < 700; i++)
+            if (Paused || !_motor.Grounded) return null;
+            if (_motor.Mounted)
             {
-                Vector3 p = ray.GetPoint(t);
-                float ground = Mathf.Max(0f, World.Map.StandHeight(p.x, p.z));
-                if (p.y <= ground)
-                {
-                    point = new WorldPoint(Mathf.Clamp(p.x, 0f, World.Def.Size), Mathf.Clamp(p.z, 0f, World.Def.Size));
-                    return true;
-                }
-                t += Mathf.Max(0.25f, (p.y - ground) * 0.35f);
-                if (t > 600f) break;
+                _motor.Mounted = false;
+                _horsePos = _heroPos;
+                _horseHeading = _motor.Heading;
+                _horseSpeed = 0f;
+                Vector3 side = Quaternion.Euler(0f, _motor.Heading - 90f, 0f) * Vector3.forward * 1.7f;
+                _heroPos = World.Map.Move(_heroPos, side.x, side.z);
+                _motor.Place(_heroPos);
             }
-            point = default(WorldPoint);
-            return false;
+            else if (HorseIsNear)
+            {
+                _motor.Place(World.Map.NearestStand(_horsePos));
+                _motor.Heading = _horseHeading;
+                _motor.Mounted = true;
+                _horsePath = null;
+            }
+            else
+            {
+                _horsePath = World.Map.FindPath(_horsePos, _heroPos);
+                return _horsePath == null ? "Коню сюда не добраться." : "Конь бежит на зов.";
+            }
+            _heroPos = _motor.Position;
+            World.HeroPosition = _heroPos;
+            World.HorsePosition = _horsePos;
+            World.State.Mounted = _motor.Mounted;
+            return null;
+        }
+
+        private void MoveHorse(float dt)
+        {
+            if (_motor.Mounted) { _horseSpeed = _motor.Speed; return; }
+            _horseSpeed = 0f;
+            if (_horsePath == null) return;
+            while (_horsePath.Count > 0 && _horsePos.DistanceTo(_horsePath[0]) < 0.6f) _horsePath.RemoveAt(0);
+            if (_horsePath.Count == 0 || _horsePos.DistanceTo(_heroPos) < 2.6f) { _horsePath = null; return; }
+            WorldPoint goal = _horsePath[0];
+            float d = _horsePos.DistanceTo(goal), step = Mathf.Min(HeroMotor.GallopSpeed * dt, d);
+            WorldPoint next = World.Map.Move(_horsePos, (goal.X - _horsePos.X) / d * step, (goal.Z - _horsePos.Z) / d * step);
+            _horseSpeed = next.DistanceTo(_horsePos) / Mathf.Max(dt, 0.0001f);
+            if (_horseSpeed < 0.5f) _horsePath = null;
+            _horseHeading = Mathf.LerpAngle(_horseHeading, Mathf.Atan2(goal.X - _horsePos.X, goal.Z - _horsePos.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-7f * dt));
+            _horsePos = next;
+            World.HorsePosition = next;
+        }
+
+        // ------------------------------------------------------------------
+        // Травы
+        // ------------------------------------------------------------------
+
+        private void FindHerb()
+        {
+            HerbInReach = -1;
+            float best = 2.2f;
+            for (int i = 0; i < World.Map.Herbs.Count; i++)
+            {
+                float d = World.Map.Herbs[i].Position.DistanceTo(_heroPos);
+                if (d >= best || !World.IsGrown(i)) continue;
+                best = d;
+                HerbInReach = i;
+            }
+        }
+
+        /// <summary>Нагнуться и сорвать траву рядом. Возвращает сообщение.</summary>
+        public string GatherHerb()
+        {
+            if (HerbInReach < 0 || _gather > 0f || !_motor.Grounded) return null;
+            if (_motor.Mounted) return "Сначала спешьтесь: F.";
+            WorldPoint p = World.Map.Herbs[HerbInReach].Position;
+            string message;
+            if (World.Gather(HerbInReach, out message))
+            {
+                _gather = 0.7f;
+                _motor.Stop();
+                _motor.Heading = Mathf.Atan2(p.X - _heroPos.X, p.Z - _heroPos.Z) * Mathf.Rad2Deg;
+                HerbInReach = -1;
+            }
+            return message;
         }
 
         private void MoveFoe(FoeActor f, float dt)
@@ -589,7 +656,7 @@ namespace Valkyrie.Game.World
             if (f.Chasing)
             {
                 goal = _heroPos;
-                speed = f.Floats ? 8.6f : 7.2f; // от мракунов уходят рысью, от блазней — галопом
+                speed = f.Floats ? 8.4f : 7.2f; // шагом бега не уйти, рывком или верхом — можно
             }
             else
             {
@@ -621,34 +688,54 @@ namespace Valkyrie.Game.World
                 f.Calm = 6f;
                 var away = new Vector3(_heroPos.X - f.Position.X, 0f, _heroPos.Z - f.Position.Z);
                 away = away.sqrMagnitude < 0.01f ? Vector3.forward : away.normalized;
-                _heroPos = World.Map.Move(_heroPos, away.x * 9f, away.z * 9f);
+                _motor.Place(World.Map.Move(_heroPos, away.x * 9f, away.z * 9f));
+                _motor.Heading = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+                _heroPos = _motor.Position;
                 World.HeroPosition = _heroPos;
-                _heading = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+                if (_motor.Mounted) _horsePos = _heroPos;
             }
-            _path = null;
             Contact = null;
         }
 
-        private void PlaceFigures(float speed, float dt)
+        private void PlaceFigures(float dt)
         {
             WorldMap map = World.Map;
-            float y = Mathf.Max(map.StandHeight(_heroPos.X, _heroPos.Z), -0.6f);
-            Transform h = _hero.transform;
-            float smoothY = _cameraReady ? Mathf.Lerp(h.localPosition.y, y, 1f - Mathf.Exp(-14f * dt)) : y;
-            h.localPosition = new Vector3(_heroPos.X, smoothY, _heroPos.Z);
-            // Конь наклоняется вместе с землёй
-            Vector3 f = Quaternion.Euler(0f, _heading, 0f) * Vector3.forward;
-            float rise = map.StandHeight(_heroPos.X + f.x, _heroPos.Z + f.z) - map.StandHeight(_heroPos.X - f.x, _heroPos.Z - f.z);
-            float tilt = -Mathf.Atan(Mathf.Clamp(rise / 2f, -0.6f, 0.6f)) * Mathf.Rad2Deg;
-            h.localRotation = Quaternion.Slerp(h.localRotation, Quaternion.Euler(tilt, _heading, 0f), 1f - Mathf.Exp(-10f * dt));
-            _hero.Animate(speed, dt);
+            // На кочках сглаживаем, в прыжке показываем как есть
+            _shownY = _cameraReady && _motor.Grounded ? Mathf.Lerp(_shownY, _motor.FeetY, 1f - Mathf.Exp(-20f * dt)) : _motor.FeetY;
 
-            _marker.gameObject.SetActive(_path != null);
-            if (_path != null)
+            bool mounted = _motor.Mounted;
+            Transform h = _hero.transform;
+            Transform home = mounted ? _horse.Saddle : _actors;
+            if (h.parent != home) h.SetParent(home, false);
+            _hero.Seated = mounted;
+            _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / 0.7f) * Mathf.PI) : 0f;
+            if (mounted)
             {
-                WorldPoint end = _path[_path.Count - 1];
-                _marker.localPosition = new Vector3(end.X, Mathf.Max(0f, map.StandHeight(end.X, end.Z)) + 0.15f, end.Z);
-                _marker.localScale = Vector3.one * (1.1f + 0.15f * Mathf.Sin(Time.time * 6f));
+                h.localPosition = Vector3.zero;
+                h.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                h.localPosition = new Vector3(_heroPos.X, _shownY, _heroPos.Z);
+                h.localRotation = Quaternion.Euler(0f, _motor.Heading, 0f);
+            }
+            _hero.Animate(_motor.Speed, !_motor.Grounded, dt);
+
+            // Конь наклоняется вместе с землёй
+            Transform horse = _horse.transform;
+            float heading = mounted ? _motor.Heading : _horseHeading;
+            float y = mounted ? _shownY : Mathf.Max(map.StandHeight(_horsePos.X, _horsePos.Z), -0.6f);
+            Vector3 f = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
+            float rise = map.StandHeight(_horsePos.X + f.x, _horsePos.Z + f.z) - map.StandHeight(_horsePos.X - f.x, _horsePos.Z - f.z);
+            float tilt = mounted && !_motor.Grounded ? -_motor.VerticalSpeed * 2.2f : -Mathf.Atan(Mathf.Clamp(rise / 2f, -0.6f, 0.6f)) * Mathf.Rad2Deg;
+            horse.localPosition = new Vector3(_horsePos.X, y, _horsePos.Z);
+            horse.localRotation = Quaternion.Slerp(horse.localRotation, Quaternion.Euler(tilt, heading, 0f), 1f - Mathf.Exp(-12f * dt));
+            _horse.Animate(_horseSpeed, dt);
+
+            foreach (KeyValuePair<int, Transform> herb in _herbs)
+            {
+                bool grown = World.IsGrown(herb.Key);
+                if (herb.Value.gameObject.activeSelf != grown) herb.Value.gameObject.SetActive(grown);
             }
 
             foreach (FoeActor foe in _foes)
@@ -696,24 +783,14 @@ namespace Valkyrie.Game.World
 
         private void PlaceCamera(float dt)
         {
-            Vector3 focus = _hero.transform.position + Vector3.up * 2.1f;
             if (!_cameraReady)
             {
-                _hero.transform.localRotation = Quaternion.Euler(0f, _heading, 0f);
+                _view.Snap(_motor.Mounted);
                 _cameraReady = true;
             }
-            Shader.SetGlobalVector("_ValkHero", focus);
-            Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
-            // Подтягиваем камеру, если между ней и героем холм
-            float dist = _distance;
-            for (float t = 2f; t <= _distance; t += 1f)
-            {
-                Vector3 p = focus - rot * Vector3.forward * t;
-                if (p.y < World.Map.GroundHeight(p.x, p.z) + 0.8f) { dist = Mathf.Max(3f, t - 1f); break; }
-            }
-            Vector3 pos = focus - rot * Vector3.forward * dist;
-            pos.y = Mathf.Max(pos.y, Mathf.Max(0f, World.Map.GroundHeight(pos.x, pos.z)) + 0.8f);
-            _camera.transform.SetPositionAndRotation(pos, rot);
+            _view.Follow(_motor.Mounted, _motor.Speed, dt);
+            var focus = new Vector3(_heroPos.X, _shownY + (_motor.Mounted ? 2.5f : 1.45f), _heroPos.Z);
+            _view.Place(_camera, focus, World.Map.GroundHeight, dt);
         }
 
         // ==================================================================
@@ -742,13 +819,5 @@ namespace Valkyrie.Game.World
         }
 
         public WorldPoint HeroPoint { get { return _heroPos; } }
-
-        /// <summary>Повернуть камеру из кода (для сцен и проверочных снимков).</summary>
-        public void SetCamera(float yaw, float pitch, float distance)
-        {
-            _yaw = yaw;
-            _pitch = pitch;
-            _distance = distance;
-        }
     }
 }

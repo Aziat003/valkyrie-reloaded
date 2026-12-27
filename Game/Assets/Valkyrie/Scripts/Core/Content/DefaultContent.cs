@@ -267,7 +267,7 @@ namespace Valkyrie.Core.Content
             var lair = new StoryEventDef { Id = "lair_reveal", Title = "След Многоглава", Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = 20,
                 Requirement = new Requirement { MinClearedBattles = 4, FlagNotSet = FlagLairKnown } };
             lair.Lines.Add(new EventLine(Names.Elder, "Охотники нашли след: огромный, как от телеги, и не одна голова тянула его. Нечисть ведёт " + Names.Boss + "."));
-            lair.Lines.Add(new EventLine(Names.Elder, "Логово за Распадком. Иди, когда будешь готов. Назад оттуда не отступают."));
+            lair.Lines.Add(new EventLine(Names.Elder, "Логово за Распадком. Иди, когда соберёшься с силами. Назад оттуда не отступают."));
             lair.Choices.Add(Choice("Я найду его", "На карте открылось логово.",
                 new Effect(EffectType.SetFlag, 0, FlagLairKnown), new Effect(EffectType.RevealNode, 0, "lair")));
             c.Add(lair);
@@ -291,7 +291,7 @@ namespace Valkyrie.Core.Content
             // 8. Финал
             var outro = new StoryEventDef { Id = "outro", Title = "Туман уходит", Trigger = EventTrigger.AfterBattle, EncounterId = "e_boss", Priority = 100 };
             outro.Lines.Add(new EventLine(null, "Туман над озером " + Names.Lake + " рассеивается к утру. Стойбище жжёт костры в честь живых и павших."));
-            outro.Lines.Add(new EventLine(Names.Elder, "Ты вернул нам озеро. Но на западе, говорят, туман гуще. Путь только начинается."));
+            outro.Lines.Add(new EventLine(Names.Elder, "Ты вернула нам озеро. Но на западе, говорят, туман гуще. Путь только начинается."));
             c.Add(outro);
         }
     }

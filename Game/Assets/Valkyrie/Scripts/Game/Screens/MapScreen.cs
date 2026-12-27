@@ -62,6 +62,9 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(captionRect, caption, Ui.SmallCenter);
             }
 
+            // Остальные земли пока открываются картой. Отсюда всегда можно вернуться к игре от третьего лица
+            if (Ui.Btn(new Rect(mapRect.xMax - 350, mapRect.y + 10, 336, 48), root.World.HeroIsHere ? "Вернуться к озеру" : "К озеру " + Names.Lake, true, Ui.BigButton)) root.ReturnToLake();
+
             if (_selected == null || !s.Content.Nodes.ContainsKey(_selected)) _selected = s.State.CurrentNodeId;
             DrawNodeInfo(root, new Rect(16, mapRect.yMax + 12, mapRect.width, Ui.Height - mapRect.yMax - 28));
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, CommonPanels.TopBarHeight + 16, sideW, Ui.Height - CommonPanels.TopBarHeight - 32));
@@ -115,7 +118,6 @@ namespace Valkyrie.Game.Screens
                     if (Ui.Btn(new Rect(bx, by, 300, 48), "В бой: " + enc.Name, s.CanFight, Ui.BigButton)) root.StartBattle(enc.Id);
                     by += 56;
                 }
-                if (root.World.HeroIsHere && Ui.Btn(new Rect(bx, by, 300, 44), "Вернуться к озеру")) root.OpenMap();
                 if (n.Type == NodeType.SpiritPlace && Ui.Btn(new Rect(bx, by, 300, 44), "Подойти к месту силы")) root.GoToMapOrPlace();
             }
             else

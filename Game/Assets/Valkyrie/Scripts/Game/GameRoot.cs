@@ -220,6 +220,17 @@ namespace Valkyrie.Game
             TravelTo(exit.NodeId);
         }
 
+        /// <summary>С карты региона вернуться в открытый мир: из другой земли — к стойбищу, как после отступления.</summary>
+        public void ReturnToLake()
+        {
+            if (!World.HeroIsHere)
+            {
+                Session.ReturnToSettlement();
+                PlaceHeroInWorld(Session.State.CurrentNodeId);
+            }
+            OpenMap();
+        }
+
         public void OpenRegionMap()
         {
             Save();
@@ -272,6 +283,7 @@ namespace Valkyrie.Game
                 Toast("Сохранение не найдено или устарело.");
                 return;
             }
+            state.Hero.Name = Names.Hero; // в старых сохранениях осталось прежнее имя
             SetSession(new GameSession(Content, state));
             GoToMapOrPlace();
         }

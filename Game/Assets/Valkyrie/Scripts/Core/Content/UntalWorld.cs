@@ -135,7 +135,8 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Banner, camp.X + 21f, camp.Z - 9f, 0f, 0.3f);
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
 
-            w.Build(StructureKind.Pier, fisher.X + 5f, WorldMap.ShoreZ(fisher.X + 5f), 180f, 0f);
+            w.Pier = P(fisher.X + 5f, WorldMap.ShoreZ(fisher.X + 5f));
+            w.Build(StructureKind.Pier, w.Pier.X, w.Pier.Z, 180f, 0f);
             w.Build(StructureKind.Boat, fisher.X - 6f, WorldMap.ShoreZ(fisher.X - 6f) + 2.5f, 25f, 1.4f);
             w.Build(StructureKind.Boat, fisher.X + 9f, WorldMap.ShoreZ(fisher.X + 9f) - 9f, 200f, 0f);
 
