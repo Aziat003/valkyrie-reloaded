@@ -134,6 +134,9 @@ namespace Valkyrie.Core.Content
                 if (System.Math.Abs(x - GateX) > 7f) w.Build(StructureKind.Palisade, x, South, 0f, 1.9f);
             }
 
+            w.Build(StructureKind.Watchtower, West + 4f, North - 4f, 0f, 2f);
+            w.Build(StructureKind.Watchtower, West + 4f, South + 4f, 180f, 2f);
+
             // Палатки рядами вдоль стен
             for (int i = 0; i < 6; i++)
             {

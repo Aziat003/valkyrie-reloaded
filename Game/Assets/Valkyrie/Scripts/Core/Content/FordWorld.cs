@@ -147,6 +147,7 @@ namespace Valkyrie.Core.Content
                 w.Build(StructureKind.Palisade, 202f + i * 4f, 190f, 0f, 1.9f);
                 w.Build(StructureKind.Palisade, 202f + i * 4f, 142f, 0f, 1.9f);
             }
+            w.Build(StructureKind.Watchtower, 204.5f, 186f, 270f, 2f); // смотрит на брод
             w.Build(StructureKind.Tent, 210f, 184f, 180f, 2f);
             w.Build(StructureKind.Tent, 217f, 184f, 180f, 2f);
             w.Build(StructureKind.Tent, 209f, 149f, 0f, 2f);

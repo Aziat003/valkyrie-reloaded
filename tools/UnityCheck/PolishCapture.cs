@@ -148,6 +148,17 @@ public class PolishCapture : MonoBehaviour
             Debug.Log("CAP FPS world " + node + " " + (n / t).ToString("0"));
             yield return Shot("11_" + node);
         }
+        // Новые постройки вблизи: загон и сруб, коновязь, вышка у брода
+        foreach (var v in new[] { ("camp", 56f, 156f, 0f), ("camp", 98f, 157f, 50f), ("camp", 101f, 146f, 25f), ("ford", 211f, 178f, 320f) })
+        {
+            R.Session.State.CurrentNodeId = v.Item1;
+            place.Invoke(R, new object[] { v.Item1, null });
+            R.GoToMapOrPlace();
+            R.World.HeroPosition = new Valkyrie.Core.World.WorldPoint(v.Item2, v.Item3);
+            R.WorldView.SyncHero();
+            R.WorldView.Face(v.Item4);
+            yield return Wait(0.8f); yield return Shot("12_" + v.Item1 + "_" + v.Item2);
+        }
         Debug.Log("CAP ERRORS " + errors);
         Debug.Log("CAP DONE");
         Application.Quit();

@@ -253,6 +253,80 @@ namespace Valkyrie.Game.World
                         b.Cone(new Vector3(-1.8f + i * 0.45f, 2.3f + 0.25f * Mathf.Repeat(i * 0.61f, 1f), 0), 0.20f, 0f, 0.45f, 6, new Color(0.62f, 0.49f, 0.34f));
                     b.Box(new Vector3(0, 1.6f, -0.24f), new Vector3(4f, 0.16f, 0.12f), Bark);
                     break;
+                case StructureKind.Fence: // звено 3 м вдоль X
+                    for (int side = -1; side <= 1; side += 2)
+                        b.Cone(new Vector3(side * 1.45f, -0.4f, 0), 0.10f, 0.07f, 1.55f, 7, Vary(Wood, side > 0 ? 0.2f : 0.7f, 0.4f));
+                    for (int i = 0; i < 3; i++) // жерди лежат неровно
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(-1.6f, 0.35f + i * 0.33f, i == 1 ? 0.09f : -0.08f), Quaternion.Euler(0f, 0f, -90f + (i - 1) * 2f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.06f, 0.045f, 3.2f, 6, Vary(Wood, i * 0.4f, 0.4f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.HitchingPost:
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Cone(new Vector3(side * 1.1f, -0.5f, 0), 0.14f, 0.11f, 2.1f, 8, Bark);
+                        b.Cone(new Vector3(side * 1.1f, 1.05f, 0), 0.16f, 0.16f, 0.14f, 8, new Color(0.55f, 0.47f, 0.33f)); // верёвка
+                    }
+                    b.Transform = Matrix4x4.TRS(new Vector3(-1.4f, 1.25f, 0), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.09f, 0.08f, 2.8f, 7, Wood);
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.LogHouse:
+                {
+                    var log = new Color(0.27f, 0.21f, 0.16f);
+                    var sod = new Color(0.25f, 0.27f, 0.15f);
+                    b.Box(new Vector3(0, 1.0f, 0), new Vector3(4.6f, 2.8f, 3.8f), new Color(0.12f, 0.10f, 0.09f));
+                    for (int row = 0; row < 8; row++)
+                    {
+                        float at = -0.25f + row * 0.32f;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            Color c = Vary(log, Mathf.Repeat(row * 0.37f + side * 0.21f, 1f), 0.4f);
+                            b.Transform = Matrix4x4.TRS(new Vector3(-2.7f, at, side * 1.95f), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                            b.Cone(Vector3.zero, 0.18f, 0.17f, 5.4f, 7, c);
+                            b.Transform = Matrix4x4.TRS(new Vector3(side * 2.35f, at + 0.16f, -2.3f), Quaternion.Euler(90f, 0f, 0f), Vector3.one);
+                            b.Cone(Vector3.zero, 0.18f, 0.17f, 4.6f, 7, c);
+                        }
+                    }
+                    for (int side = -1; side <= 1; side += 2) // дерновая крыша, конёк вдоль X
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(0f, 3.15f, side * 1.25f), Quaternion.Euler(side * 36f, 0f, 0f), Vector3.one);
+                        b.Box(Vector3.zero, new Vector3(5.8f, 0.28f, 3.3f), Vary(sod, side > 0 ? 1f : 0f, 0.3f));
+                    }
+                    for (int side = -1; side <= 1; side += 2) // фронтоны
+                    {
+                        b.Transform = Matrix4x4.identity;
+                        for (int i = 0; i < 4; i++) b.Box(new Vector3(side * 2.3f, 2.5f + i * 0.33f, 0f), new Vector3(0.2f, 0.34f, 3.3f - i * 0.9f), Vary(log, i * 0.3f, 0.4f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    b.Box(new Vector3(-0.7f, 0.85f, 2.14f), new Vector3(1.05f, 1.8f, 0.12f), Wood);
+                    b.Box(new Vector3(1.2f, 1.25f, 2.14f), new Vector3(0.7f, 0.6f, 0.1f), Bark);
+                    b.Box(new Vector3(1.5f, 3.9f, -0.7f), new Vector3(0.7f, 1.8f, 0.7f), new Color(0.30f, 0.29f, 0.28f));
+                    break;
+                }
+                case StructureKind.Watchtower:
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = (i & 1) == 0 ? -1.3f : 1.3f, z = (i & 2) == 0 ? -1.3f : 1.3f;
+                        b.Cone(new Vector3(x, -0.6f, z), 0.17f, 0.13f, 7.2f, 7, Vary(Bark, i * 0.3f, 0.3f));
+                        // Раскосы: на каждой стороне по одному
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, i * 90f, 0f)) * Matrix4x4.TRS(new Vector3(-1.3f, 0.6f, 1.32f), Quaternion.Euler(0f, 0f, -40f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.08f, 0.07f, 4.0f, 6, Wood);
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, i * 90f, 0f));
+                        b.Box(new Vector3(0f, 5.0f, 1.5f), new Vector3(3.2f, 0.75f, 0.1f), Vary(Wood, i * 0.25f, 0.35f)); // перила
+                        b.Transform = Matrix4x4.identity;
+                    }
+                    b.Box(new Vector3(0f, 4.3f, 0f), new Vector3(3.3f, 0.2f, 3.3f), Wood);
+                    b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, 45f, 0f));
+                    b.Cone(new Vector3(0f, 6.4f, 0f), 2.7f, 0.15f, 1.3f, 4, new Color(0.34f, 0.28f, 0.22f), 0f);
+                    b.Transform = Matrix4x4.identity;
+                    for (int side = -1; side <= 1; side += 2) b.Box(new Vector3(side * 0.3f, 2.1f, 1.75f), new Vector3(0.08f, 4.8f, 0.08f), Bark);
+                    for (int i = 0; i < 9; i++) b.Box(new Vector3(0f, 0.3f + i * 0.48f, 1.75f), new Vector3(0.62f, 0.07f, 0.07f), Wood);
+                    break;
+                }
                 case StructureKind.Tent:
                 {
                     var canvas = new Color(0.58f, 0.56f, 0.52f);
