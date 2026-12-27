@@ -144,6 +144,38 @@ namespace Valkyrie.Game.World
                     b.Box(new Vector3(0, 0.72f, 3.16f), new Vector3(1.05f, 1.45f, 0.14f), Blue);
                     b.Box(new Vector3(0, 0.72f, 3.24f), new Vector3(0.1f, 1.45f, 0.04f), new Color(0.85f, 0.65f, 0.25f));
                     break;
+                case StructureKind.BurntYurt:
+                {
+                    // Осевшая стена, голые жерди и угли
+                    var soot = new Color(0.13f, 0.11f, 0.10f);
+                    b.Cone(new Vector3(0, -0.1f, 0), 3.5f, 3.2f, 0.18f, 14, new Color(0.20f, 0.18f, 0.17f));
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float a = i * 30f;
+                        float height = 0.7f + 1.3f * Mathf.Repeat(i * 0.37f + s.Rotation * 0.01f, 1f);
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, a, 0f));
+                        if (i % 4 != 0) b.Box(new Vector3(0, height * 0.5f - 0.2f, 3f), new Vector3(1.5f, height, 0.12f), Vary(soot, Mathf.Repeat(i * 0.6f, 1f), 0.3f));
+                        if (i % 2 == 0)
+                        {
+                            b.Transform = b.Transform * Matrix4x4.TRS(new Vector3(0, 0f, 2.9f), Quaternion.Euler(-28f - i * 2f, 0f, 0f), Vector3.one);
+                            b.Cone(Vector3.zero, 0.09f, 0.05f, 2.2f + 0.25f * (i % 3), 5, soot);
+                        }
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    b.Ball(new Vector3(0.4f, 0f, -0.3f), new Vector3(1.4f, 0.4f, 1.2f), soot, 7, 4, 0.2f, 3);
+                    for (int i = 0; i < 5; i++)
+                        glow.Box(new Vector3(Mathf.Sin(i * 2.3f) * 1.3f, 0.2f, Mathf.Cos(i * 2.3f) * 1.2f), new Vector3(0.28f, 0.10f, 0.20f), new Color(0.95f, 0.36f, 0.10f));
+                    break;
+                }
+                case StructureKind.Grave:
+                    for (int i = 0; i < 14; i++)
+                    {
+                        float a = i * 2.4f, r = 0.25f + 0.075f * i;
+                        b.Ball(new Vector3(Mathf.Sin(a) * r * 0.7f, 0.62f - r * 0.42f, Mathf.Cos(a) * r * 1.2f), new Vector3(0.38f, 0.28f, 0.34f), Vary(Stone, Mathf.Repeat(i * 0.31f, 1f), 0.3f), 6, 4, 0.18f, i);
+                    }
+                    b.Cone(new Vector3(0, -0.2f, 1.45f), 0.34f, 0.20f, 1.9f, 5, Stone);
+                    b.Cone(new Vector3(0, 1.05f, 1.45f), 0.30f, 0.28f, 0.14f, 5, Blue);
+                    break;
                 case StructureKind.Campfire:
                     for (int i = 0; i < 7; i++)
                     {
@@ -226,7 +258,7 @@ namespace Valkyrie.Game.World
                     glow.Cone(new Vector3(0, 8.4f, 0), 1.68f, 1.64f, 0.22f, 5, new Color(0.40f, 0.62f, 0.95f));
                     break;
             }
-            b.ToObject("Модель", root, s.Kind == StructureKind.Yurt ? mats.Forest : mats.Lit); // юрта не заслоняет героя от камеры
+            b.ToObject("Модель", root, s.Kind == StructureKind.Yurt || s.Kind == StructureKind.BurntYurt ? mats.Forest : mats.Lit); // юрта не заслоняет героя от камеры
             if (cloth.VertexCount > 0) cloth.ToObject("Ткань", root, mats.Foliage);
             if (glow.VertexCount > 0)
             {
@@ -468,9 +500,9 @@ namespace Valkyrie.Game.World
         {
             var root = new GameObject(shooter ? "Стрелок Регулов" : "Регул").transform;
             root.SetParent(parent, false);
-            Color steel = Vary(new Color(0.48f, 0.50f, 0.54f), rnd, 0.2f);
-            var dark = new Color(0.24f, 0.25f, 0.29f);
-            var cloak = new Color(0.36f, 0.13f, 0.15f);
+            Color steel = Vary(new Color(0.68f, 0.70f, 0.74f), rnd, 0.2f);
+            var dark = new Color(0.31f, 0.32f, 0.37f);
+            var cloak = new Color(0.60f, 0.15f, 0.16f);
             var b = new LowPolyBuilder();
             for (int side = -1; side <= 1; side += 2)
             {

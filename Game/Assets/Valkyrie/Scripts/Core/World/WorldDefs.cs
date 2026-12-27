@@ -109,7 +109,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;
     }
 
-    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith }
+    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave }
 
     /// <summary>Постройка или сооружение. Модель выбирает Unity-слой, проходимость считает WorldMap.</summary>
     public class StructureDef

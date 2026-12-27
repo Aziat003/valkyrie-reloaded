@@ -607,7 +607,7 @@ namespace Valkyrie.Core.Battle
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
             if (!defender.IsAlive)
             {
-                Log.Add(defender.DisplayName + (defender.Def.IsChampion ? " падает без сил." : " уничтожены."));
+                Log.Add(defender.DisplayName + (defender.Def.IsChampion ? " падает без сил." : defender.Def.Has(UnitTags.Boss) ? " повержен." : " уничтожены."));
                 UpdateAuras();
                 Emit(new BattleEvent { Type = BattleEventType.Death, TargetId = defender.Id });
             }

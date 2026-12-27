@@ -51,7 +51,7 @@ namespace Valkyrie.Game.World
 
             f.Hips = Bone("Таз", root.transform, new Vector3(0f, HipHeight, 0f));
             f.Torso = Bone("Торс", f.Hips, new Vector3(0f, 0.08f, 0f));
-            f.Head = Bone("Голова", f.Torso, new Vector3(0f, 0.50f, 0f));
+            f.Head = Bone("Голова", f.Torso, new Vector3(0f, look.Female ? 0.50f : 0.475f, 0f));
 
             var b = new LowPolyBuilder();
             Flat(b, 0.72f);
@@ -63,10 +63,11 @@ namespace Valkyrie.Game.World
             b.Cone(new Vector3(0, 0f, 0), 0.135f, 0.175f, 0.27f, 9, Linen);
             b.Cone(new Vector3(0, 0.27f, 0), 0.175f, 0.12f, 0.15f, 9, Linen);
             b.Transform = Matrix4x4.identity;
-            b.Cone(new Vector3(0, 0.38f, 0), 0.062f, 0.052f, 0.17f, 8, Skin);
+            if (look.Female) b.Cone(new Vector3(0, 0.38f, 0), 0.062f, 0.052f, 0.17f, 8, Skin);
+            else b.Cone(new Vector3(0, 0.37f, 0), 0.088f, 0.070f, 0.18f, 8, Skin);
             Attach(b, f.Torso, mats);
 
-            BuildHead(f, mats, look.Hair);
+            BuildHead(f, mats, look.Hair, look.Female);
             f.Braid.gameObject.SetActive(look.Female);
 
             for (int side = 0; side < 2; side++)
@@ -101,22 +102,30 @@ namespace Valkyrie.Game.World
             return f;
         }
 
-        private static void BuildHead(HeroFigure f, WorldMaterials mats, Color Hair)
+        private static void BuildHead(HeroFigure f, WorldMaterials mats, Color Hair, bool female)
         {
             var b = new LowPolyBuilder();
             b.Ball(new Vector3(0, 0.135f, 0.012f), new Vector3(0.088f, 0.122f, 0.10f), Skin, 9, 6);
-            b.Ball(new Vector3(0, 0.055f, 0.045f), new Vector3(0.048f, 0.045f, 0.05f), Skin, 7, 4); // подбородок
+            if (female) b.Ball(new Vector3(0, 0.055f, 0.045f), new Vector3(0.048f, 0.045f, 0.05f), Skin, 7, 4); // подбородок
+            else
+            {
+                b.Box(new Vector3(0, 0.052f, 0.040f), new Vector3(0.122f, 0.060f, 0.095f), Skin); // широкая челюсть
+                b.Box(new Vector3(0, 0.030f, 0.078f), new Vector3(0.062f, 0.036f, 0.036f), Skin);
+            }
             b.Cone(new Vector3(0, 0.105f, 0.118f), 0.016f, 0.006f, 0.045f, 4, new Color(0.79f, 0.57f, 0.43f));
             b.Box(new Vector3(0, 0.072f, 0.102f), new Vector3(0.038f, 0.009f, 0.012f), new Color(0.66f, 0.36f, 0.31f));
             for (int side = -1; side <= 1; side += 2)
             {
                 b.Box(new Vector3(side * 0.036f, 0.148f, 0.101f), new Vector3(0.026f, 0.014f, 0.012f), new Color(0.12f, 0.10f, 0.10f));
-                b.Box(new Vector3(side * 0.037f, 0.172f, 0.100f), new Vector3(0.036f, 0.008f, 0.014f), Hair);
+                b.Box(new Vector3(side * 0.037f, 0.172f, 0.100f), new Vector3(female ? 0.036f : 0.046f, female ? 0.008f : 0.015f, 0.014f), Hair);
             }
             // Волосы: шапка сзади, пробор, пряди у лица
             b.Ball(new Vector3(0, 0.165f, -0.018f), new Vector3(0.102f, 0.118f, 0.108f), Hair, 9, 6);
-            b.Box(new Vector3(-0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
-            b.Box(new Vector3(0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
+            if (female)
+            {
+                b.Box(new Vector3(-0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
+                b.Box(new Vector3(0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
+            }
             Attach(b, f.Head, mats);
 
             f.Braid = Bone("Коса", f.Head, new Vector3(0f, 0.10f, -0.105f));

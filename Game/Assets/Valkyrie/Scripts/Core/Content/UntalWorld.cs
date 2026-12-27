@@ -11,6 +11,7 @@ namespace Valkyrie.Core.Content
     {
         public const string Id = "untal";
         public const string PlaceCamp = "w_camp";
+        public const string PlaceGrave = "w_grave";
         public const string PlaceFisher = "w_fisher";
         public const string PlaceStones = "w_stones";
         public const string PlaceBarrow = "w_barrow";
@@ -93,6 +94,12 @@ namespace Valkyrie.Core.Content
             });
             w.Places.Add(new PlaceDef
             {
+                Id = PlaceGrave, Kind = PlaceKind.Landmark, Name = "Могила хана",
+                Position = Shore(100, 14), Radius = 5f, FlattenRadius = 4f,
+                Description = "Хан " + Names.Father + " лежит под камнями там, где стоял. Лицом к воде."
+            });
+            w.Places.Add(new PlaceDef
+            {
                 Id = PlaceNorthPass, Kind = PlaceKind.Exit, Name = "Северный проход",
                 Position = P(120, 304), Radius = 8f, ExitFromNodeId = "camp", NodeId = "hollow",
                 Description = "За проходом " + Names.NodeHollow + "."
@@ -138,13 +145,18 @@ namespace Valkyrie.Core.Content
             {
                 double a = angle * System.Math.PI / 180.0;
                 float x = camp.X + 14.5f * (float)System.Math.Sin(a), z = camp.Z + 14.5f * (float)System.Math.Cos(a);
-                w.Build(StructureKind.Yurt, x, z, angle + 180f, 3.5f, angle == 312f ? 1.2f : 1f);
+                // Со стороны озера юрты сгорели при набеге
+                bool burnt = angle == 128f || angle == 168f || angle == 262f;
+                w.Build(burnt ? StructureKind.BurntYurt : StructureKind.Yurt, x, z, angle + 180f, 3.5f, angle == 312f ? 1.2f : 1f);
             }
             w.Build(StructureKind.Campfire, camp.X - 4f, camp.Z + 3f, 0f, 0.9f);
             w.Build(StructureKind.Campfire, camp.X + 4f, camp.Z + 4f, 40f, 0.9f);
             w.Build(StructureKind.Campfire, camp.X + 1f, camp.Z - 5f, 80f, 0.9f);
             w.Build(StructureKind.Banner, camp.X + 21f, camp.Z - 9f, 0f, 0.3f);
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
+
+            WorldPoint grave = w.Place(PlaceGrave).Position;
+            w.Build(StructureKind.Grave, grave.X, grave.Z, 0f, 1.3f);
 
             w.Pier = P(fisher.X + 5f, WorldMap.ShoreZ(fisher.X + 5f));
             w.Build(StructureKind.Pier, w.Pier.X, w.Pier.Z, 180f, 0f);

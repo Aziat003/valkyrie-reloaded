@@ -29,9 +29,9 @@ namespace Valkyrie.Core.Content
 
         public static void AddTo(GameContent c)
         {
-            c.Add(new ItemDef { Id = Skyleaf, Name = Names.HerbSkyleaf, Description = "Растёт у воды. Основа настоя маны." });
-            c.Add(new ItemDef { Id = Redroot, Name = Names.HerbRedroot, Description = "Растёт в лесу. Затягивает раны." });
-            c.Add(new ItemDef { Id = Honeycup, Name = Names.HerbHoneycup, Description = "Растёт на лугах. Сладкая и сытная." });
+            c.Add(new ItemDef { Id = Skyleaf, Name = Names.HerbSkyleaf, Description = "Растёт у воды. Из неё варят настой маны." });
+            c.Add(new ItemDef { Id = Redroot, Name = Names.HerbRedroot, Description = "Растёт в лесной тени. Затягивает раны." });
+            c.Add(new ItemDef { Id = Honeycup, Name = Names.HerbHoneycup, Description = "Растёт на лугах. Сладкая и сытная, годится в провизию." });
             c.Add(new ItemDef { Id = Arrow, Name = Names.ItemArrows, Kind = ItemKind.Ammo, Description = "Тратятся в личном бою, часть потом находят." });
             c.Add(new ItemDef { Id = ManaPotion, Name = Names.PotionMana, Kind = ItemKind.Potion, Mana = 10, Description = "Возвращает 10 маны." });
             c.Add(new ItemDef { Id = Salve, Name = Names.PotionSalve, Kind = ItemKind.Potion, HealsWounded = 3, Description = "Ставит на ноги до 3 раненых." });

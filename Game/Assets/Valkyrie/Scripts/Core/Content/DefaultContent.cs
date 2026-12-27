@@ -245,8 +245,8 @@ namespace Valkyrie.Core.Content
             // 1. Вступление
             var intro = new StoryEventDef { Id = "intro", Title = Names.Camp, Trigger = EventTrigger.NewGame, Priority = 100 };
             intro.Lines.Add(new EventLine(null, "Темнота и вода. Кто-то зовёт из глубины, и голос этот знаком с детства, из сна о горящей стоянке."));
-            intro.Lines.Add(new EventLine(null, Names.Hero + " открывает глаза на берегу " + Names.LakeGenitive + ". Рёбра болят, руки пусты. Чужаки сбросили его с обрыва и сочли мёртвым. За спиной догорают юрты, а над водой стоит чёрный туман."));
-            intro.Lines.Add(new EventLine(null, "Отец лежит у самой воды, лицом к врагу. Хан " + Names.Father + " не отступил. " + Names.Hero + " берёт его копьё."));
+            intro.Lines.Add(new EventLine(null, Names.Hero + " открывает глаза на берегу " + Names.LakeGenitive + ". Рёбра болят, руки пусты. Чужаки сбросили его с обрыва и сочли мёртвым. За спиной чернеют сгоревшие юрты, а над водой стоит чёрный туман."));
+            intro.Lines.Add(new EventLine(null, "У воды свежая груда камней, и в ней стоит отцовское копьё. Хан " + Names.Father + " не отступил. " + Names.Hero + " берёт копьё и поднимается к стойбищу."));
             intro.Lines.Add(new EventLine(Names.Elder, "Живой! А мы тебя оплакали. Это были Регулы, люди империи " + Names.Empire + ". Они искали что-то в озере, а наших угнали на восток. Уцелели мы да три костра."));
             intro.Lines.Add(new EventLine(Names.Hero, "Сколько нас?"));
             intro.Lines.Add(new EventLine(Names.Elder, "Кто может держать копьё, все здесь. Но из тумана лезут мракуны. Не очистим берег, до пленных не дойдём. Веди. Больше некому."));
@@ -326,7 +326,7 @@ namespace Valkyrie.Core.Content
                 Requirement = new Requirement { ClearedNode = "ravine" } };
             mentor.Lines.Add(new EventLine(Names.Mentor, "Зверь в их клетке раньше был духом озера. Регулы ломали его, как ломают людей. Вышел " + Names.Boss + "."));
             mentor.Lines.Add(new EventLine(Names.Hero, "Откуда пленнице знать, как ломают Регулов?"));
-            mentor.Lines.Add(new EventLine(Names.Mentor, "Когда-нибудь расскажу. " + Names.Captain + " знает меня в лицо, и этого пока довольно. Ум это остриё клинка, " + Names.Hero + ". Чему тебя учить?"));
+            mentor.Lines.Add(new EventLine(Names.Mentor, "Когда-нибудь расскажу. " + Names.Captain + " знает меня в лицо, и этого пока довольно. Ум — это остриё клинка, " + Names.Hero + ". Чему тебя учить?"));
             mentor.Choices.Add(Choice("Вести людей", Names.Mentor + " чертит на золе строй за строем, пока костёр не гаснет.",
                 new Effect(EffectType.Leadership, 20), new Effect(EffectType.HeroExperience, 40)));
             mentor.Choices.Add(Choice("Слышать озеро", "Она велит закрыть глаза и молчать. К рассвету голос из глубины становится ближе.",
@@ -335,7 +335,7 @@ namespace Valkyrie.Core.Content
 
             // 6. Странник на гари
             var wanderer = new StoryEventDef { Id = "burnt_wanderer", Title = Names.Wanderer, Trigger = EventTrigger.EnterNode, NodeId = "burnt", Priority = 5 };
-            wanderer.Lines.Add(new EventLine(Names.Wanderer, "Не ходите туда ночью. Блазни бьют со спины и не дают ответить. А за бродом уже Регулы. Многие из них сами были пленными, оттого и не жалеют никого. Дай хлеба, расскажу, как бить блазней."));
+            wanderer.Lines.Add(new EventLine(Names.Wanderer, "Не ходи туда ночью. Блазни бьют со спины и не дают ответить. А за бродом уже Регулы. Многие из них сами были пленными, оттого и не жалеют никого. Дай хлеба, расскажу, как бить блазней."));
             var wYes = Choice("Дать 5 провизии", "«Ставь копья в первый ряд и не гонись за ними. Лучники пусть бьют, пока блазни вязнут». Армия ободрилась.",
                 new Effect(EffectType.Provisions, -5), new Effect(EffectType.Morale, 5), new Effect(EffectType.HeroExperience, 40));
             wYes.Requirement = new Requirement { MinProvisions = 5 };
