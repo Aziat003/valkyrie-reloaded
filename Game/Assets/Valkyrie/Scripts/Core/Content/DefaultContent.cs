@@ -309,7 +309,7 @@ namespace Valkyrie.Core.Content
                 new Effect(EffectType.SetFlag, 0, FlagLairKnown), new Effect(EffectType.RevealNode, 0, "lair")));
             c.Add(lair);
 
-            // Колонна отбита: пленные и Вальтия
+            // Колонна отбита: пленные и Балтия
             var freed = new StoryEventDef { Id = "column_freed", Title = "Пленные", Trigger = EventTrigger.AfterBattle, EncounterId = "e_ravine", Priority = 50 };
             freed.Lines.Add(new EventLine(null, "Верёвки падают на землю. Люди обнимаются и не верят. Одна женщина стоит в стороне: светлые волосы, чужое лицо, а кандалы на ней тяжелее, чем на всех."));
             freed.Lines.Add(new EventLine(Names.Hero, "Ты не из Унари. За что тебя держали?"));
