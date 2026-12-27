@@ -90,7 +90,7 @@ public class SkirmishCapture : MonoBehaviour
         yield return Wait(0.4f);
         yield return Shot("07_block_after");
         mode = "dodge";
-        yield return Wait(0.1f); yield return Shot("08_dodge");
+        yield return WaitFor(() => k.Action == HeroAction.Dodge && k.ActionTime > 0.1f, 2f); yield return Shot("08_dodge");
         yield return WaitFor(() => k.Action == HeroAction.Free, 2f);
         mode = "wave";
         yield return WaitFor(() => k.Action == HeroAction.Wave && k.ActionTime > 0.32f, 2f);

@@ -469,9 +469,9 @@ namespace Valkyrie.Core.Skirmish
             {
                 SkirmishFoe a = Foes[i];
                 if (!a.IsAlive) continue;
-                a.Position = PushFrom(a.Position, HeroPosition, 1.1f);
+                a.Position = PushFrom(a.Position, HeroPosition, 1.35f);
                 for (int j = i + 1; j < Foes.Count; j++)
-                    if (Foes[j].IsAlive) Foes[j].Position = PushFrom(Foes[j].Position, a.Position, 1.3f);
+                    if (Foes[j].IsAlive) Foes[j].Position = PushFrom(Foes[j].Position, a.Position, 1.5f);
             }
         }
 

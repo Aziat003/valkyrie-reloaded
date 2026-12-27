@@ -256,12 +256,12 @@ namespace Valkyrie.Game.Skirmishes
             Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? 1.6f : 1.8f, finisher ? 2.6f : 2.4f, finisher ? 80f : 90f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
             float side = step == 1 ? -1f : 1f;
             Quaternion facing = Quaternion.Euler(0f, Skirmish.HeroHeading, 0f);
-            // Плоскость следа наклонена к камере, иначе он виден с ребра
-            arc.localRotation = finisher ? facing * Quaternion.Euler(-50f, 0f, 0f) * Quaternion.Euler(0f, 0f, 78f)
-                                         : facing * Quaternion.Euler(-24f, 0f, 0f) * Quaternion.Euler(0f, side * 50f, 0f);
-            AddFlash(arc, Ground(Skirmish.HeroPosition) + Vector3.up * 1.15f, finisher ? 0.24f : 0.16f, new Vector3(0.8f, 1f, 0.8f), Vector3.one);
+            // Боковой след чуть приподнят спереди, чтобы камера видела его не с ребра; след третьего удара стоит почти отвесно
+            arc.localRotation = finisher ? facing * Quaternion.Euler(0f, 0f, 72f) * Quaternion.Euler(0f, 45f, 0f)
+                                         : facing * Quaternion.Euler(-9f, 0f, 0f) * Quaternion.Euler(0f, side * 50f, 0f);
+            AddFlash(arc, Ground(Skirmish.HeroPosition) + Vector3.up * (finisher ? 1.1f : 0.9f), finisher ? 0.2f : 0.16f, new Vector3(0.8f, 1f, 0.8f), Vector3.one);
             Flash f = _flashes[_flashes.Count - 1];
-            f.Turn = Quaternion.Euler(0f, finisher ? 60f : -side * 100f, 0f);
+            f.Turn = Quaternion.Euler(0f, finisher ? -65f : -side * 100f, 0f);
         }
 
         private void Hit(SkirmishEvent e, Vector3 at, bool killed)
