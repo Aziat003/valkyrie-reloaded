@@ -8,10 +8,10 @@ namespace Valkyrie.Game.Views
 {
     /// <summary>
     /// Отрисовка поля боя: гексы и фишки отрядов из простых мешей, подписи через IMGUI.
-    /// Ничего не решает сам: только показывает Battle и переводит клик в клетку.
+    /// Ничего не решает сам: только показывает Battle и переводит клик в клетку. Порядок показа — в BattlePlayback.
     /// Когда появятся модели и спрайты, меняется только этот класс.
     /// </summary>
-    public class BattleView : MonoBehaviour
+    public partial class BattleView : MonoBehaviour
     {
         public const float HexSize = 0.5f;
 
@@ -33,7 +33,8 @@ namespace Valkyrie.Game.Views
         private readonly Dictionary<int, Transform> _tokens = new Dictionary<int, Transform>();
         private readonly List<Popup> _popups = new List<Popup>();
         private readonly List<Rect> _popupRects = new List<Rect>();
-        private int _eventCursor;
+        private readonly Dictionary<int, Mesh> _tokenMeshes = new Dictionary<int, Mesh>();
+        private readonly List<Mesh> _otherMeshes = new List<Mesh>(); // земля, рельеф, кольца: удаляются вместе с полем
         private Transform _activeRing;  // ярко-зелёный круг под тем, чей ход
         private Camera _camera;
         private Vector2 _gridMin, _gridMax;
@@ -42,11 +43,14 @@ namespace Valkyrie.Game.Views
         public Rect ScreenArea = new Rect(20, 70, 1200, 640);
 
         [System.NonSerialized] public HexCoord? Hovered;
+        /// <summary>Клетка вместо той, что под мышью. Нужна только проверочным снимкам из tools/UnityCheck.</summary>
+        [System.NonSerialized] public HexCoord? HoverOverride;
         /// <summary>Клетка, с которой отряд ударит наведённого врага.</summary>
         [System.NonSerialized] public HexCoord? StrikeFrom;
         [System.NonSerialized] public HashSet<HexCoord> Reachable = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> Targets = new HashSet<HexCoord>();
         [System.NonSerialized] public HashSet<HexCoord> FarTargets = new HashSet<HexCoord>(); // цели для выстрела издалека (урон вдвое меньше)
+        [System.NonSerialized] public HashSet<HexCoord> Threat = new HashSet<HexCoord>();     // докуда достанет враг под курсором
 
         public void Build(Battle battle, Camera cam)
         {
@@ -54,7 +58,6 @@ namespace Valkyrie.Game.Views
             _battle = battle;
             _camera = cam;
             _layout = new HexLayout(HexSize, 0, 0);
-            _eventCursor = battle.Events.Count;
             _gridMin = new Vector2(float.MaxValue, float.MaxValue);
             _gridMax = new Vector2(float.MinValue, float.MinValue);
 
@@ -64,51 +67,89 @@ namespace Valkyrie.Game.Views
                 Mesh mesh = MeshFactory.Hex(HexSize * 0.95f, BaseColor(h));
                 GameObject go = MeshFactory.CreateObject("Hex " + h, mesh, transform, 0);
                 go.transform.localPosition = p;
+                Mesh relief = Relief(h);
+                if (relief != null) Piece("Relief " + h, relief, transform, 1).localPosition = p;
                 _cellMeshes[h] = mesh;
                 _cellColors[h] = BaseColor(h);
                 _gridMin = Vector2.Min(_gridMin, new Vector2(p.x - HexSize, p.y - HexSize));
                 _gridMax = Vector2.Max(_gridMax, new Vector2(p.x + HexSize, p.y + HexSize));
             }
 
+            _otherMeshes.Add(BattleGround.Build(transform, _gridMin, _gridMax));
+
             foreach (BattleUnit u in battle.Units)
             {
-                Color c = u.Side == BattleSide.Player ? Ui.PlayerColor : Ui.EnemyColor;
                 var root = new GameObject("Unit " + u.Id + " " + u.DisplayName).transform;
                 root.SetParent(transform, false);
                 root.localPosition = World(u.Position) + new Vector3(0, 0, -0.1f);
                 if (u.IsVeteran)
                 {
-                    GameObject ring = MeshFactory.CreateObject("Veteran ring", MeshFactory.Circle(HexSize * 0.72f, 28, Ui.Accent), root, 1);
-                    ring.transform.localPosition = new Vector3(0, 0, 0.01f);
+                    Piece("Veteran ring", MeshFactory.Circle(HexSize * 0.76f, 28, Ui.Accent), root, 3);
                 }
                 if (u.Def.IsChampion)
                 {
                     // Герой: светлый ромб под фишкой, чтобы сразу отличать от отрядов
-                    GameObject mark = MeshFactory.CreateObject("Champion mark", MeshFactory.Circle(HexSize * 0.9f, 4, new Color(0.95f, 0.93f, 0.85f)), root, 1);
-                    mark.transform.localPosition = new Vector3(0, 0, 0.01f);
+                    Piece("Champion mark", MeshFactory.Circle(HexSize * 0.92f, 4, new Color(0.85f, 0.82f, 0.72f)), root, 3);
                 }
                 float r = u.Def.Has(Valkyrie.Core.Data.UnitTags.Boss) ? HexSize * 0.8f : HexSize * 0.62f;
-                MeshFactory.CreateObject("Token", MeshFactory.Circle(r, 28, c), root, 2);
+                // Свои круглые, враги шестиугольные: стороны различимы и без цвета
+                int corners = u.Side == BattleSide.Player ? 32 : 6;
+                Piece("Token rim", MeshFactory.Circle(r + HexSize * 0.07f, corners, new Color(0.05f, 0.05f, 0.06f)), root, 4);
+                Mesh face = MeshFactory.Circle(r, corners, TokenColor(u));
+                Piece("Token", face, root, 5);
+                _tokenMeshes[u.Id] = face;
                 _tokens[u.Id] = root;
             }
-            _activeRing = MeshFactory.CreateObject("Active ring", MeshFactory.Circle(HexSize * 0.98f, 36, Ui.Active), transform, 1).transform;
+            _activeRing = Piece("Active ring", MeshFactory.Circle(HexSize * 0.98f, 36, Ui.Active), transform, 2);
+            _arrow = Piece("Arrow", MeshFactory.Circle(HexSize * 0.3f, 3, new Color(0.93f, 0.88f, 0.72f)), transform, 8);
+            _arrow.localScale = new Vector3(1f, 0.25f, 1f);
+            _arrow.gameObject.SetActive(false);
+            ResetPlayback();
+        }
+
+        private Transform Piece(string name, Mesh mesh, Transform parent, int order)
+        {
+            _otherMeshes.Add(mesh);
+            return MeshFactory.CreateObject(name, mesh, parent, order).transform;
+        }
+
+        private Mesh Relief(HexCoord h)
+        {
+            int col, row;
+            h.ToOffset(out col, out row);
+            int seed = col * 31 + row * 7 + 1;
+            if (_battle.Grid.IsBlocked(h)) return BattleGround.Rocks(HexSize, seed);
+            if (_battle.TerrainAt(h) == BattleTerrain.Hill) return BattleGround.Hill(HexSize);
+            return _battle.TerrainAt(h) == BattleTerrain.Thicket ? BattleGround.Thicket(HexSize, seed) : null;
+        }
+
+        private static Color TokenColor(BattleUnit u)
+        {
+            return u.Side == BattleSide.Player ? new Color(0.20f, 0.36f, 0.56f) : new Color(0.55f, 0.17f, 0.16f);
         }
 
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--) Destroy(transform.GetChild(i).gameObject);
             foreach (Mesh m in _cellMeshes.Values) Destroy(m);
+            foreach (Mesh m in _otherMeshes) Destroy(m);
+            _otherMeshes.Clear();
+            _tokenMeshes.Clear();
             _cellMeshes.Clear();
             _cellColors.Clear();
             _tokens.Clear();
             _activeRing = null;
+            _arrow = null;
             _popups.Clear();
             Reachable.Clear();
             Targets.Clear();
             FarTargets.Clear();
+            Threat.Clear();
             Hovered = null;
             StrikeFrom = null;
+            Hurry = false;
             _battle = null;
+            ResetPlayback();
         }
 
         public Vector3 World(HexCoord h)
@@ -120,18 +161,18 @@ namespace Valkyrie.Game.Views
 
         private Color BaseColor(HexCoord h)
         {
-            if (_battle != null && _battle.Grid.IsBlocked(h)) return new Color(0.28f, 0.24f, 0.2f);
+            if (_battle.Grid.IsBlocked(h)) return new Color(0.05f, 0.05f, 0.06f, 0.55f);
             int col, row;
             h.ToOffset(out col, out row);
-            return ((col + row) % 2 == 0) ? new Color(0.26f, 0.36f, 0.24f) : new Color(0.23f, 0.33f, 0.21f);
+            return new Color(0.62f, 0.66f, 0.55f, (col + row) % 2 == 0 ? 0.13f : 0.08f); // тонкая плёнка: сквозь неё видна земля
         }
 
         private void LateUpdate()
         {
             if (_battle == null || _camera == null) return;
             FitCamera();
-            AnimateTokens(Time.deltaTime);
-            ReadEvents();
+            Play(Time.deltaTime);
+            PlaceTokens();
             UpdateCellColors();
             for (int i = _popups.Count - 1; i >= 0; i--)
             {
@@ -154,23 +195,26 @@ namespace Valkyrie.Game.Views
             _camera.transform.rotation = Quaternion.identity;
         }
 
-        private void AnimateTokens(float dt)
+        private void PlaceTokens()
         {
-            _activeRing.gameObject.SetActive(_battle.Active != null);
+            bool anyActive = false;
             foreach (BattleUnit u in _battle.Units)
             {
-                Transform t;
-                if (!_tokens.TryGetValue(u.Id, out t)) continue;
-                if (t.gameObject.activeSelf != u.IsAlive) t.gameObject.SetActive(u.IsAlive);
-                Vector3 target = World(u.Position) + new Vector3(0, 0, -0.1f);
-                t.localPosition = Vector3.MoveTowards(t.localPosition, target, dt * 8f);
-                bool active = _battle.Active == u;
-                float s = active ? 1f + 0.06f * Mathf.Sin(Time.time * 6f) : 1f;
+                Transform t = _tokens[u.Id];
+                Shown shown = _shown[u.Id];
+                if (t.gameObject.activeSelf != shown.Alive) t.gameObject.SetActive(shown.Alive);
+                float reach = Mathf.Sin(shown.Lunge * Mathf.PI) * 0.45f;
+                t.localPosition = Vector3.Lerp(shown.At, shown.LungeTo, reach);
+                MeshFactory.SetColor(_tokenMeshes[u.Id], Color.Lerp(TokenColor(u), new Color(1f, 0.93f, 0.85f), shown.Flash));
+                bool active = u.Id == _shownActive && shown.Alive;
+                float s = active ? 1f + 0.05f * Mathf.Sin(Time.time * 6f) : 1f;
                 t.localScale = new Vector3(s, s, 1f);
                 if (!active) continue;
+                anyActive = true;
                 _activeRing.localPosition = t.localPosition + new Vector3(0f, 0f, 0.05f);
                 _activeRing.localScale = new Vector3(s, s, 1f);
             }
+            _activeRing.gameObject.SetActive(anyActive);
         }
 
         private bool OverlapsPopup(Rect r)
@@ -179,41 +223,17 @@ namespace Valkyrie.Game.Views
             return false;
         }
 
-        private void ReadEvents()
-        {
-            while (_eventCursor < _battle.Events.Count)
-            {
-                BattleEvent e = _battle.Events[_eventCursor++];
-                BattleUnit target = e.TargetId >= 0 ? _battle.Get(e.TargetId) : null;
-                if (target == null) continue;
-                Vector3 pos = World(target.Position);
-                switch (e.Type)
-                {
-                    case BattleEventType.Damage:
-                        _popups.Add(new Popup { World = pos, Text = "-" + e.Amount + (e.Killed > 0 ? ", убито " + e.Killed : ""), Color = Ui.Bad });
-                        break;
-                    case BattleEventType.Spell:
-                        _popups.Add(new Popup { World = pos, Text = e.Text + (e.Killed > 0 ? ", убито " + e.Killed : ""), Color = Ui.Accent });
-                        break;
-                    case BattleEventType.Heal:
-                        _popups.Add(new Popup { World = pos, Text = "+" + e.Amount, Color = Ui.Good });
-                        break;
-                }
-            }
-        }
-
         private void UpdateCellColors()
         {
-            BattleUnit active = _battle.Active;
             foreach (KeyValuePair<HexCoord, Mesh> kv in _cellMeshes)
             {
                 HexCoord h = kv.Key;
                 Color c = BaseColor(h);
-                if (Reachable.Contains(h)) c = Color.Lerp(c, new Color(0.45f, 0.65f, 0.95f), 0.45f);
-                if (Targets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.35f, 0.3f), 0.55f);
-                if (FarTargets.Contains(h)) c = Color.Lerp(c, new Color(0.95f, 0.65f, 0.25f), 0.55f);
-                if (active != null && active.Position == h) c = Ui.Active;
-                if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, Color.white, 0.25f);
+                if (Reachable.Contains(h)) c = new Color(0.36f, 0.55f, 0.80f, 0.42f);
+                if (Threat.Contains(h)) c = Reachable.Contains(h) ? new Color(0.72f, 0.72f, 0.45f, 0.5f) : new Color(0.85f, 0.66f, 0.15f, 0.36f);
+                if (Targets.Contains(h)) c = new Color(0.85f, 0.25f, 0.20f, 0.6f);
+                if (FarTargets.Contains(h)) c = new Color(0.90f, 0.55f, 0.20f, 0.55f);
+                if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, new Color(1f, 1f, 1f, 0.6f), 0.35f);
                 if (StrikeFrom.HasValue && StrikeFrom.Value == h) c = Color.Lerp(c, Ui.Accent, 0.85f);
                 Color old;
                 if (_cellColors.TryGetValue(h, out old) && old == c) continue;
@@ -265,27 +285,35 @@ namespace Valkyrie.Game.Views
             Ui.Line(tip - along * 21f - side * 17f, tip, 8f, Ui.Accent);
         }
 
+        private static string StatusMark(BattleUnit u)
+        {
+            string s = "";
+            if (u.IsDefending) s += Ui.Colored("щит ", Ui.Accent);
+            if (u.AttackBuff > 0) s += Ui.Colored("атк+" + u.AttackBuff + " ", Ui.Good);
+            if (u.DefenseBuff > 0) s += Ui.Colored("защ+" + u.DefenseBuff + " ", Ui.Good);
+            if (u.RootedRounds > 0) s += Ui.Colored("корни ", Ui.Bad);
+            if (u.BlindRounds > 0) s += Ui.Colored("туман ", Ui.Bad);
+            return s;
+        }
+
         /// <summary>Подписи над фишками и всплывающие цифры. Вызывать из OnGUI.</summary>
         public void DrawOverlay()
         {
             if (_battle == null || _camera == null) return;
             foreach (BattleUnit u in _battle.Units)
             {
-                if (!u.IsAlive) continue;
-                Transform t;
-                if (!_tokens.TryGetValue(u.Id, out t)) continue;
-                Vector2 g = GuiOf(t.localPosition);
+                if (!_shown[u.Id].Alive) continue;
+                Vector2 g = GuiOf(_tokens[u.Id].localPosition);
                 GUI.Label(new Rect(g.x - 40, g.y - 22, 80, 22), u.ShortName, Ui.Center);
                 var countRect = new Rect(g.x - 26, g.y + 2, 52, 20);
                 Ui.Fill(countRect, new Color(0, 0, 0, 0.6f));
-                GUI.Label(countRect, u.Def.IsChampion ? u.TotalHealth.ToString() : u.Count.ToString(), Ui.Center);
-                if (u.AttackBuff > 0) GUI.Label(new Rect(g.x + 14, g.y - 30, 40, 20), Ui.Colored("+" + u.AttackBuff, Ui.Good), Ui.Small);
-                if (u.IsDefending)
-                {
-                    var shield = new Rect(g.x - 52, g.y - 34, 34, 20);
-                    Ui.Fill(shield, new Color(0, 0, 0, 0.7f)); // иначе жёлтое слово теряется на кольце ветеранов
-                    GUI.Label(shield, Ui.Colored("щит", Ui.Accent), Ui.SmallCenter);
-                }
+                GUI.Label(countRect, u.Def.IsSingle ? ShownHealth(u).ToString() : ShownCount(u).ToString(), Ui.Center);
+                string mark = StatusMark(u);
+                if (mark.Length == 0) continue;
+                float w = Ui.SmallCenter.CalcSize(new GUIContent(mark)).x + 8f;
+                var status = new Rect(g.x - w / 2f, g.y - 42, w, 20);
+                Ui.Fill(status, new Color(0, 0, 0, 0.75f));
+                GUI.Label(status, mark, Ui.SmallCenter);
             }
             if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
             // Свежие числа стоят у отряда, прежние поднимаются над ними и не ложатся друг на друга

@@ -170,6 +170,8 @@ namespace Valkyrie.Core.Content
                 if (!Units.ContainsKey(s.UnitId)) errors.Add("Стартовая армия: нет юнита " + s.UnitId);
             foreach (string sp in Settings.StartingSpells)
                 if (!Spells.ContainsKey(sp)) errors.Add("Стартовые заклинания: нет " + sp);
+            foreach (PerkDef p in Perks)
+                if (!string.IsNullOrEmpty(p.SpellId) && !Spells.ContainsKey(p.SpellId)) errors.Add("Умение " + p.Id + ": нет заклинания " + p.SpellId);
             foreach (ChampionDef ch in Champions)
                 if (!Ranks.ContainsKey(ch.RootRankId ?? "")) errors.Add("Герой " + ch.Id + ": нет звания " + ch.RootRankId);
             foreach (ChampionRankDef rank in Ranks.Values)

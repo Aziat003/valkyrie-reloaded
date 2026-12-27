@@ -198,6 +198,7 @@ namespace Valkyrie.Game.UI
             GUI.enabled = old && enabled;
             bool clicked = GUI.Button(r, text, style ?? Button);
             GUI.enabled = old;
+            if (clicked) Audio.GameAudio.Play(Core.Audio.Sfx.Click);
             return clicked;
         }
 
@@ -207,6 +208,7 @@ namespace Valkyrie.Game.UI
             GUI.enabled = old && enabled;
             bool clicked = GUILayout.Button(text, Button, GUILayout.Height(height));
             GUI.enabled = old;
+            if (clicked) Audio.GameAudio.Play(Core.Audio.Sfx.Click);
             return clicked;
         }
     }

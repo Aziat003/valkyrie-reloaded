@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
+using Valkyrie.Game.Audio;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.World;
@@ -260,34 +262,42 @@ namespace Valkyrie.Game.Skirmishes
                         break;
                     case SkirmishEventType.HeroSwing:
                     {
+                        GameAudio.Play(Skirmish.Style.IsRanged ? Sfx.Shot : Sfx.Swing);
                         _trailPending = true; // след появится вместе с ударом, а не с замахом
                         break;
                     }
                     case SkirmishEventType.FoeHit:
                         Hit(e, at, false);
+                        GameAudio.Play(Sfx.Hit);
                         break;
                     case SkirmishEventType.FoeKilled:
                         Hit(e, at, true);
+                        GameAudio.Play(Sfx.HeavyHit);
+                        GameAudio.Play(Sfx.Fall, 0.6f);
                         _freeze = 0.06f;
                         _shake = Mathf.Max(_shake, 0.12f);
                         break;
                     case SkirmishEventType.HeroHit:
                         AddText("−" + e.Amount, at + Vector3.up * 2.1f, SkirmishModels.Danger, true);
                         HurtFlash = 1f;
+                        GameAudio.Play(Sfx.Hurt);
                         _shake = 0.3f;
                         break;
                     case SkirmishEventType.NoArrows:
                         AddText("Стрел нет", at + Vector3.up * 2.2f, SkirmishModels.Gold, false);
                         break;
                     case SkirmishEventType.Drank:
+                        GameAudio.Play(Sfx.Heal);
                         AddText("+" + e.Amount, at + Vector3.up * 2.2f, SkirmishModels.Healing, true);
                         AddFlash(SkirmishModels.Arc("Отвар", _root, _mats, 0.85f, 1f, 360f, SkirmishModels.Healing), at + Vector3.up * 0.3f, 0.45f, Vector3.one * 0.5f, new Vector3(1.6f, 1f, 1.6f));
                         break;
                     case SkirmishEventType.Blocked:
+                        GameAudio.Play(Sfx.Block);
                         AddText("Блок −" + e.Amount, at + Vector3.up * 2.1f, new Color(0.85f, 0.85f, 0.85f), false);
                         _shake = Mathf.Max(_shake, 0.12f);
                         break;
                     case SkirmishEventType.Parried:
+                        GameAudio.Play(Sfx.Parry);
                         AddText("Отбито!", at + Vector3.up * 2.2f, SkirmishModels.Gold, true);
                         AddFlash(SkirmishModels.Arc("Отбив", _root, _mats, 1.0f, 1.35f, 360f, SkirmishModels.Gold), at + Vector3.up * 1.2f, 0.25f, Vector3.one * 0.6f, Vector3.one * 1.5f);
                         _freeze = 0.08f;
@@ -302,6 +312,7 @@ namespace Valkyrie.Game.Skirmishes
                     }
                     case SkirmishEventType.Wave:
                     {
+                        GameAudio.Play(Sfx.Wave);
                         float r = Skirmish.Settings.WaveRadius;
                         for (int i = 0; i < 3; i++)
                             AddFlash(SkirmishModels.Arc("Волна силы", _root, _mats, 0.90f, 1f, 360f, SkirmishModels.Water), at + Vector3.up * (0.25f + 0.35f * i), 0.45f + 0.08f * i, new Vector3(0.8f, 1f, 0.8f), new Vector3(r, 1f, r));

@@ -37,10 +37,10 @@ namespace Valkyrie.Core.Content
             c.Add(new PerkDef { Id = "perk_banner_2", BranchId = BranchBanner, Tier = 2, Name = "Сомкнутый строй", Description = "Защита всех отрядов +2.", ArmyDefense = 2 });
             c.Add(new PerkDef { Id = "perk_banner_3", BranchId = BranchBanner, Tier = 3, Name = "За мной!", Description = "Атака всех отрядов +3.", ArmyAttack = 3 });
 
-            c.Add(new PerkBranchDef { Id = BranchGift, Name = "Путь дара", Description = "Слышит духов: мана и волна силы." });
-            c.Add(new PerkDef { Id = "perk_gift_1", BranchId = BranchGift, Tier = 1, Name = "Глубокая вода", Description = "Запас маны +8.", Mana = 8 });
-            c.Add(new PerkDef { Id = "perk_gift_2", BranchId = BranchGift, Tier = 2, Name = "Тяжёлая волна", Description = "Волна силы бьёт на 50% сильнее.", WavePercent = 50 });
-            c.Add(new PerkDef { Id = "perk_gift_3", BranchId = BranchGift, Tier = 3, Name = "Отклик духов", Description = "Волна силы дешевле на 3 маны, запас маны +6.", WaveDiscount = 3, Mana = 6 });
+            c.Add(new PerkBranchDef { Id = BranchGift, Name = "Путь дара", Description = "Слышит духов: новые заклинания, мана и волна силы." });
+            c.Add(new PerkDef { Id = "perk_gift_1", BranchId = BranchGift, Tier = 1, Name = "Глубокая вода", Description = "Заклинание «" + Names.SpellRoots + "». Запас маны +8.", Mana = 8, SpellId = DefaultContent.SpellRoots });
+            c.Add(new PerkDef { Id = "perk_gift_2", BranchId = BranchGift, Tier = 2, Name = "Тяжёлая волна", Description = "Заклинание «" + Names.SpellThunder + "». Волна силы бьёт на 50% сильнее.", WavePercent = 50, SpellId = DefaultContent.SpellThunder });
+            c.Add(new PerkDef { Id = "perk_gift_3", BranchId = BranchGift, Tier = 3, Name = "Отклик духов", Description = "Заклинание «" + Names.SpellBlindMist + "». Волна дешевле на 3 маны, запас маны +6.", WaveDiscount = 3, Mana = 6, SpellId = DefaultContent.SpellBlindMist });
         }
 
         /// <summary>Чем герой отряда дерётся, пока ему не сделали оружие. Зависит от звания.</summary>

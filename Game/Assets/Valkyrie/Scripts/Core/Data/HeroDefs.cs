@@ -39,6 +39,7 @@ namespace Valkyrie.Core.Data
         public int Mana;
         public int WavePercent;           // урон волны силы
         public int WaveDiscount;          // на сколько маны волна дешевле
+        public string SpellId;            // заклинание для битвы, которое даёт умение
     }
 
     [Serializable]

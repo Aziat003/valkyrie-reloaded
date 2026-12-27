@@ -69,6 +69,9 @@ namespace Valkyrie.Core.Campaign
             UnlockRecruits(null); // в сохранениях прежних версий этих воинов ещё не было
         }
 
+        /// <summary>Сложность партии. Её можно менять по ходу игры.</summary>
+        public DifficultyDef Difficulty { get { return DifficultyDef.For(State.Difficulty); } }
+
         public CampaignSettings Settings { get { return Content.Settings; } }
 
         // ==================================================================
@@ -482,11 +485,7 @@ namespace Valkyrie.Core.Campaign
                         messages.Add("Мана +" + fx.Value);
                         break;
                     case EffectType.LearnSpell:
-                        if (!State.Hero.Spells.Contains(fx.StringArg))
-                        {
-                            State.Hero.Spells.Add(fx.StringArg);
-                            messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
-                        }
+                        if (LearnSpell(fx.StringArg)) messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
                         break;
                     case EffectType.JoinChampion:
                         messages.Add(JoinChampion(fx.StringArg));
@@ -526,7 +525,8 @@ namespace Valkyrie.Core.Campaign
             bool won = battle.Outcome == BattleOutcome.PlayerWon;
 
             State.Hero.Mana = Math.Max(0, battle.HeroMana);
-            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints;
+            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints + Difficulty.WoundedPercent;
+            woundedPercent = Math.Max(0, Math.Min(100, woundedPercent));
             if (battle.Outcome == BattleOutcome.PlayerLost) woundedPercent = 0; // поле боя осталось за врагом
 
             int moraleDelta = 0;
@@ -792,7 +792,9 @@ namespace Valkyrie.Core.Campaign
             SetFlag(Settings.BlessingFlag);
             ChangeMorale(Settings.MoraleOffering);
             NodeState(State.CurrentNodeId).Cleared = true;
-            message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите).";
+            bool taught = LearnSpell(DefaultContent.SpellStoneStance);
+            message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите)."
+                      + (taught ? " Он учит вас заклинанию «" + Names.SpellStoneStance + "»." : "");
             Log(message);
             return true;
         }

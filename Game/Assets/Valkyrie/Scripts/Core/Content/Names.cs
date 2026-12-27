@@ -164,6 +164,10 @@ namespace Valkyrie.Core.Content
         public const string SpellSkyWrath = "Гнев неба";
         public const string SpellAncestors = "Благословение предков";
         public const string SpellLivingWater = "Живая вода";
+        public const string SpellRoots = "Цепкие корни";
+        public const string SpellThunder = "Раскат грома";
+        public const string SpellBlindMist = "Слепой туман";
+        public const string SpellStoneStance = "Каменная стать";
 
         // --- Пути развития поселения ---
         public const string PathMilitary = "Военный путь";

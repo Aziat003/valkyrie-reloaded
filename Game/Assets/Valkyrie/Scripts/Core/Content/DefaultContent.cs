@@ -40,6 +40,10 @@ namespace Valkyrie.Core.Content
         public const string SpellSkyWrath = "sky_wrath";
         public const string SpellAncestors = "ancestors";
         public const string SpellLivingWater = "living_water";
+        public const string SpellRoots = "roots";
+        public const string SpellThunder = "thunder";
+        public const string SpellBlindMist = "blind_mist";
+        public const string SpellStoneStance = "stone_stance";
 
         // флаги
         public const string FlagLairKnown = "lair_known";
@@ -272,6 +276,36 @@ namespace Valkyrie.Core.Content
                 Target = SpellTarget.Ally, Effect = SpellEffect.Heal,
                 ManaCost = 6, Power = 40, PowerPerLevel = 10
             });
+
+            // Эти заклинания открывают умения Пути дара и хозяин места силы
+            c.Add(new SpellDef
+            {
+                Id = SpellRoots, Name = Names.SpellRoots,
+                Description = "Отряд врага не сойдёт с места в этом и следующем раунде. Бить соседей и стрелять он может. Вожаков корни не держат.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Root,
+                ManaCost = 7, Power = 0, PowerPerLevel = 0, Duration = 1
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellThunder, Name = Names.SpellThunder,
+                Description = "Гром бьёт отряд врага на {power} урона и вполсилы всех врагов рядом с ним. Защита не помогает. Сила растёт с уровнем героя.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Burst,
+                ManaCost = 12, Power = 24, PowerPerLevel = 6
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellBlindMist, Name = Names.SpellBlindMist,
+                Description = "Стрелки врага не видят цели и не стреляют в этом и двух следующих раундах.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Blind,
+                ManaCost = 8, Power = 0, PowerPerLevel = 0, Duration = 2
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellStoneStance, Name = Names.SpellStoneStance,
+                Description = "Союзный отряд получает +{power} к защите на этот и два следующих раунда.",
+                Target = SpellTarget.Ally, Effect = SpellEffect.BuffDefense,
+                ManaCost = 6, Power = 6, PowerPerLevel = 0, Duration = 2
+            });
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)
@@ -297,6 +331,7 @@ namespace Valkyrie.Core.Content
             spirit.IsSpiritChallenge = true;
             spirit.OnVictory.Add(new Effect(EffectType.Leadership, 60));
             spirit.OnVictory.Add(new Effect(EffectType.MaxMana, 10));
+            spirit.OnVictory.Add(new Effect(EffectType.LearnSpell, 0, SpellStoneStance));
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 

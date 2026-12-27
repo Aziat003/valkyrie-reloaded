@@ -21,8 +21,9 @@ namespace Valkyrie.Game.World
 
         public void ReadMouse()
         {
-            Yaw += Input.GetAxis("Mouse X") * Sensitivity;
-            Pitch = Mathf.Clamp(Pitch - Input.GetAxis("Mouse Y") * Sensitivity * 0.7f, -12f, 60f);
+            float speed = Sensitivity * GameSettings.MouseSpeed;
+            Yaw += Input.GetAxis("Mouse X") * speed;
+            Pitch = Mathf.Clamp(Pitch - Input.GetAxis("Mouse Y") * speed * (GameSettings.InvertY ? -0.7f : 0.7f), -12f, 60f);
             Distance = Mathf.Clamp(Distance * (1f - Input.mouseScrollDelta.y * 0.1f), 3f, 14f);
         }
 

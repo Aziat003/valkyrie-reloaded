@@ -179,7 +179,7 @@ namespace Valkyrie.Core.World
         public double Threat(FoePackDef foe)
         {
             double enemy = 0, mine = 0;
-            foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count);
+            foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count, Game.Difficulty.EnemyAttack + Game.Difficulty.EnemyDefense);
             foreach (Squad s in Game.State.Army) if (s.IsReady) mine += Power(s.UnitId, s.Count);
             foreach (ChampionState ch in Game.State.MarchingChampions()) if (!ch.IsDown) mine += Power(ch.RankId, 1);
             return mine <= 0 ? 99 : enemy / mine;
@@ -193,11 +193,11 @@ namespace Valkyrie.Core.World
             return "сильнее вас";
         }
 
-        private double Power(string unitId, int count)
+        private double Power(string unitId, int count, int extra = 0)
         {
             UnitDef u = Game.Content.Unit(unitId);
             double damage = (u.DamageMin + u.DamageMax) / 2.0;
-            return count * Math.Sqrt(u.Health * damage) * (1 + 0.04 * (u.Attack + u.Defense));
+            return count * Math.Sqrt(u.Health * damage) * (1 + 0.04 * (u.Attack + u.Defense + extra));
         }
 
         // ------------------------------------------------------------------

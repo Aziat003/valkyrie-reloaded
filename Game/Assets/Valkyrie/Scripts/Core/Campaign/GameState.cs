@@ -139,6 +139,7 @@ namespace Valkyrie.Core.Campaign
         public const int CurrentVersion = 1;
 
         public int Version = CurrentVersion;
+        public int Difficulty;        // номер в DifficultyDef.All; 0 — обычная, как во всех прежних партиях
         public GameRandom Random = new GameRandom(1);
         public int Day = 1;
         public int Gold;

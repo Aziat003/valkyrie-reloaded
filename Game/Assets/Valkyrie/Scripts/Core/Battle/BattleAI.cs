@@ -50,7 +50,7 @@ namespace Valkyrie.Core.Battle
             foreach (BattleUnit t in battle.Units)
             {
                 if (!t.IsAlive || t.Side == u.Side) continue;
-                double score = Score(battle, u, t, true, false);
+                double score = Score(battle, u, t, true, false, u.Position);
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -68,7 +68,7 @@ namespace Valkyrie.Core.Battle
             foreach (MeleeOption opt in battle.MeleeOptions(u))
             {
                 BattleUnit t = battle.Get(opt.TargetId);
-                double score = Score(battle, u, t, false, true);
+                double score = Score(battle, u, t, false, true, opt.From);
                 // Чуть предпочитаем не ходить далеко
                 score -= 0.01 * HexCoord.Distance(u.Position, opt.From);
                 if (score > bestScore)
@@ -82,9 +82,9 @@ namespace Valkyrie.Core.Battle
         }
 
         /// <summary>Оценка удара: ценность убитых минус ожидаемый ответ.</summary>
-        private static double Score(Battle battle, BattleUnit attacker, BattleUnit target, bool ranged, bool considerRetaliation)
+        private static double Score(Battle battle, BattleUnit attacker, BattleUnit target, bool ranged, bool considerRetaliation, HexCoord from)
         {
-            int dmg = battle.EstimateDamage(attacker, target, ranged);
+            int dmg = battle.EstimateDamage(attacker, target, ranged, from);
             int kills = System.Math.Min(target.Count, dmg / System.Math.Max(1, target.MaxHealth));
             double value = kills * target.Def.ExperienceValue + (dmg >= target.TotalHealth ? 20 : 0);
             // Героя редко убивают одним ударом, поэтому ценим и частичный урон, иначе враги его не замечают
@@ -97,7 +97,8 @@ namespace Valkyrie.Core.Battle
                 if (remaining > 0)
                 {
                     double back = (target.Def.DamageMin + target.Def.DamageMax) / 2.0 * remaining
-                                  * Battle.AttackDefenseMultiplier(target.EffectiveAttack, attacker.EffectiveDefense);
+                                  * Battle.AttackDefenseMultiplier(target.EffectiveAttack, attacker.EffectiveDefense)
+                                  * battle.TerrainMultiplier(target.Position, from, false);
                     if (target.IsRanged) back *= 0.5;
                     int lost = (int)(back / System.Math.Max(1, attacker.MaxHealth));
                     value -= 0.6 * lost * attacker.Def.ExperienceValue;
@@ -111,13 +112,16 @@ namespace Valkyrie.Core.Battle
             step = u.Position;
             Dictionary<HexCoord, int> reach = battle.ReachableFor(u);
             int bestDist = int.MaxValue;
+            bool bestHill = false;
             foreach (KeyValuePair<HexCoord, int> kv in reach)
             {
                 if (kv.Key == u.Position) continue;
                 int d = NearestEnemyDistance(battle, u, kv.Key);
-                if (d < bestDist)
+                bool hill = battle.TerrainAt(kv.Key) == BattleTerrain.Hill;
+                if (d < bestDist || d == bestDist && hill && !bestHill) // при равном пути лучше встать на холм
                 {
                     bestDist = d;
+                    bestHill = hill;
                     step = kv.Key;
                 }
             }

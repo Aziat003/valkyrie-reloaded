@@ -174,7 +174,7 @@ namespace Valkyrie.Game.Screens
         private void DrawMenu(GameRoot root)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.45f));
-            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 200, 400, 390);
+            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 230, 400, 450);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x, r.y + 14, r.width, 42), "Пауза", new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             float y = r.y + 72;
@@ -182,7 +182,8 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(r.x + 40, y + 240, 320, 50), root.Session.State.Hero.Name + ": развитие", true, Ui.BigButton)) { _menu = false; root.OpenHero(HeroTab.Growth); }
             if (Ui.Btn(new Rect(r.x + 40, y + 60, 320, 50), "Герои", true, Ui.BigButton)) { _menu = false; root.OpenChampions(); }
             if (Ui.Btn(new Rect(r.x + 40, y + 120, 320, 50), "Карта региона", true, Ui.BigButton)) { _menu = false; root.OpenRegionMap(); }
-            if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
+            if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Настройки", true, Ui.BigButton)) root.OpenSettings();
+            if (Ui.Btn(new Rect(r.x + 40, y + 300, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
         }
 
         private void Interact(GameRoot root, WorldSession w, PlaceDef p)

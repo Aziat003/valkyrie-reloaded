@@ -143,7 +143,7 @@ namespace Valkyrie.Core.Campaign
                 Def = def,
                 Health = def.Health * s.EnemyHealthScale,
                 MaxHealth = def.Health * s.EnemyHealthScale,
-                Damage = (def.DamageMin + def.DamageMax) / 2f * s.EnemyDamageScale,
+                Damage = (def.DamageMin + def.DamageMax) / 2f * s.EnemyDamageScale * Difficulty.DuelDamage,
                 Speed = 1.6f + def.Move * 0.65f,
                 Reach = heavy ? 2.6f : 2.1f,
                 WindupTime = heavy ? 1f : ghost ? 0.5f : 0.6f,

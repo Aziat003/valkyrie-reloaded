@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
+using Valkyrie.Game.Audio;
 using UnityEngine.Rendering;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
@@ -799,6 +801,18 @@ namespace Valkyrie.Game.World
             if (Cursor.visible == locked) Cursor.visible = !locked;
         }
 
+        private float _stride;
+
+        /// <summary>Шаги и копыта: чем быстрее, тем чаще.</summary>
+        private void Footsteps(float dt)
+        {
+            if (!_motor.Grounded || _motor.Speed < 1f) { _stride = 0.7f; return; }
+            _stride += dt * (_motor.Mounted ? 1.2f + _motor.Speed * 0.19f : 0.9f + _motor.Speed * 0.33f);
+            if (_stride < 1f) return;
+            _stride -= 1f;
+            GameAudio.Play(_motor.Mounted ? Sfx.HorseStep : Sfx.Step, 0.7f, 0.12f);
+        }
+
         private void MoveHero(float dt)
         {
             HeroInput input = InputSource();
@@ -806,6 +820,7 @@ namespace Valkyrie.Game.World
             TickChop(dt);
             if (_gather > 0f || _chop > 0f) input = default(HeroInput);
             if (input.Jump) _motor.Jump();
+            Footsteps(dt);
             Vector3 dir = _view.ToWorld(input.Right, input.Forward);
             _motor.Step(dir.x, dir.z, input.Sprint, dt);
             _heroPos = _motor.Position;
@@ -919,6 +934,7 @@ namespace Valkyrie.Game.World
             if (World.Gather(HerbInReach, out message))
             {
                 _gather = 0.7f;
+                GameAudio.Play(Sfx.Gather);
                 _motor.Stop();
                 _motor.Heading = Mathf.Atan2(p.X - _heroPos.X, p.Z - _heroPos.Z) * Mathf.Rad2Deg;
                 HerbInReach = -1;
@@ -961,7 +977,10 @@ namespace Valkyrie.Game.World
         private void TickChop(float dt)
         {
             if (_chop <= 0f) return;
+            // Топор опускается на 0,73 каждого из трёх взмахов, см. ShowChop
+            float was = Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.27f);
             _chop -= dt;
+            if (Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.27f) > was && _chop > 0f) GameAudio.Play(Sfx.Chop);
             if (_chop > 0f) return;
             _minedText = World.Mine(_chopping);
             _chopping = -1;
