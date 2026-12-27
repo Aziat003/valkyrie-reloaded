@@ -552,7 +552,7 @@ namespace Valkyrie.Game.World
                 case DefaultContent.Haunt: return Haunt(parent, mats, rnd);
                 case DefaultContent.Regul: return Regul(parent, mats, rnd, false);
                 case DefaultContent.RegulShooter: return Regul(parent, mats, rnd, true);
-                default: return Darkling(parent, mats, rnd);
+                default: return FoeModels.Create(unitId, parent, mats, rnd) ?? Darkling(parent, mats, rnd);
             }
         }
 

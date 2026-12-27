@@ -45,6 +45,8 @@ Valkyrie.Core  (чистый C#, noEngineReferences)      Valkyrie.Game  (Unity)
 - `Core/World/WorldSession` — правила: кто побеждён, что найдено и подобрано, насколько опасна стая.
 - `Core/Content/UntalWorld` — содержимое локации: места, стаи, находки, дороги, постройки. Новые места добавляются здесь.
 - `Core/Content/HollowWorld` — Кривая Падь. Список готовых земель — `WorldCatalog`: новая земля это файл с описанием и строка в нём. `WorldDef.HasLake` и `Valleys` задают вид рельефа: берег или долина в горах.
+- `Core/Content/BurntWorld` и `FordWorld` — Старая Гарь и Брод Белых Камней. `WorldDef.Burnt` выжигает лес (кроме мест из `LivingTrees`), `HasBridge = false` убирает мост, `FordLine` делает длинный брод через широкую реку.
+- `Game/World/FoeModels` — модели врагов дальних земель по id юнита.
 - Переход между землями: `GameRoot.TravelTo` подключает нужную локацию (`EnterLand`) и ставит героя у той дороги, по которой он пришёл. Всё, что сохраняется по номеру, помнит id локации (`HerbPick.World`).
 - `Core/World/HeroMotor` — бег, рывок, прыжок и езда по карте высот, без Unity и под тестами. Низкие камни можно перепрыгнуть.
 - `Game/World/WorldView` — показ и управление. `HeroInput` — чего хочет игрок, `ThirdPersonCamera` — камера за спиной, она не знает о мире и годится для других режимов.
