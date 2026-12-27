@@ -15,6 +15,9 @@ namespace Valkyrie.Game.Views
     public class BattleFigure : MonoBehaviour
     {
         private const float AttackTime = 0.5f;
+        /// <summary>Через сколько клинок достаёт врага у готовой модели; у фигур из кода удар короче.</summary>
+        public const float ModelHitTime = 0.47f;
+        public bool IsModel { get { return _animator != null; } }
         private const float FallTime = 0.45f;
         private const float LieTime = 1.6f;    // сколько павший лежит, прежде чем уйти в землю
 
