@@ -158,6 +158,7 @@ namespace Valkyrie.Game.World
             var root = new GameObject(s.Kind.ToString()).transform;
             root.SetParent(parent, false);
             float ground = map.GroundHeight(s.Position.X, s.Position.Z);
+            if (s.Kind == StructureKind.Fence) ground -= 0.12f; // на склоне столбы не висят в воздухе
             root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
             root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
             root.localScale = Vector3.one * s.Scale;
