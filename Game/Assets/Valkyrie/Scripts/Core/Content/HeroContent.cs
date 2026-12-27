@@ -21,10 +21,10 @@ namespace Valkyrie.Core.Content
         {
             ItemContent.AddTo(c);
             // Доспехи и обереги
-            c.Add(new GearDef { Id = TravelArmor, Slot = GearSlot.Armor, Name = "Походный доспех", Description = "Кожа и один стальной наплечник. Не мешает двигаться." });
-            c.Add(new GearDef { Id = PlateArmor, Slot = GearSlot.Armor, Name = "Пластинчатый доспех", Description = "Крепче, но в нём быстрее устаёшь.", Price = 130, MinBattlesWon = 2, Health = 40, Stamina = -0.1f });
+            c.Add(new GearDef { Id = TravelArmor, Slot = GearSlot.Armor, Name = "Походный доспех", Description = "Кожа и стальной наплечник: защищает, не мешая двигаться." });
+            c.Add(new GearDef { Id = PlateArmor, Slot = GearSlot.Armor, Name = "Пластинчатый доспех", Description = "Крепче походного, но в нём быстрее устаёшь.", Price = 130, MinBattlesWon = 2, Health = 40, Stamina = -0.1f });
             c.Add(new GearDef { Id = WindCharm, Slot = GearSlot.Charm, Name = "Оберег ветра", Description = "Дышится легче, усталость проходит быстрее.", Price = 70, MinBattlesWon = 1, Stamina = 0.25f });
-            c.Add(new GearDef { Id = WaterCharm, Slot = GearSlot.Charm, Name = "Оберег воды", Description = "Капля озёрной воды в стекле. Хранит силу.", Price = 90, MinBattlesWon = 2, Mana = 8 });
+            c.Add(new GearDef { Id = WaterCharm, Slot = GearSlot.Charm, Name = "Оберег воды", Description = "Капля озёрной воды в стекле. Хранит запас маны.", Price = 90, MinBattlesWon = 2, Mana = 8 });
 
             // Ветки развития
             c.Add(new PerkBranchDef { Id = BranchBlade, Name = "Путь клинка", Description = "Сама решает исход: личный бой." });
@@ -78,11 +78,11 @@ namespace Valkyrie.Core.Content
         {
             switch (unitId)
             {
-                case DefaultContent.Darkling: return "Выходит из чёрного тумана стаями. Поодиночке слаб, берёт числом.";
-                case DefaultContent.Haunt: return "Летит над землёй и заходит со спины. Бьёт так, что ответить не успеваешь.";
-                case DefaultContent.Boss: return "Туман идёт за ним. В личный бой не выходит, только на поле.";
-                case DefaultContent.StoneGuard: return "Хранит места силы. Медленный, но удар у него тяжёлый.";
-                case DefaultContent.SpiritMaster: return "Хозяин места. Не нечисть: испытывает тех, кто пришёл.";
+                case DefaultContent.Darkling: return "Выходят из чёрного тумана стаями. Поодиночке слабы и берут числом: не дай окружить, бей крайних по одному.";
+                case DefaultContent.Haunt: return "Летит над землёй и заходит со спины, бьёт быстрее ответа. Держи спину к своим: так его видно заранее.";
+                case DefaultContent.Boss: return "Туман идёт за ним. В личный бой не выходит, встречают его только на поле. Идти к нему стоит с полной и сытой армией.";
+                case DefaultContent.StoneGuard: return "Хранит места силы. Медленный, но удар у него тяжёлый. Ударь и отойди, пока он разворачивается.";
+                case DefaultContent.SpiritMaster: return "Хозяин места, не нечисть: испытывает тех, кто пришёл. Примет подношение, а за победу в тяжёлом бою отдаст редкий дар.";
                 default: return "О нём пока мало что известно.";
             }
         }
