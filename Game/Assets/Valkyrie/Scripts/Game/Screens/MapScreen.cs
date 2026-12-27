@@ -3,6 +3,7 @@ using UnityEngine;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.World;
 using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
@@ -60,6 +61,15 @@ namespace Valkyrie.Game.Screens
                 var captionRect = new Rect(p.x - cw / 2, p.y + size / 2 + 4, cw, 24);
                 Ui.Fill(captionRect, new Color(0, 0, 0, 0.7f)); // подложка, чтобы подпись не сливалась с дорогами
                 GUI.Label(captionRect, caption, Ui.SmallCenter);
+            }
+
+            StoryGoal goal = StoryGoal.Current(s);
+            if (goal != null)
+            {
+                string text = "Цель: " + goal.Text;
+                var line = new Rect(mapRect.x + 10, mapRect.y + 10, Ui.Body.CalcSize(new GUIContent(text)).x + 24, 32);
+                Ui.Fill(line, new Color(0, 0, 0, 0.7f));
+                GUI.Label(new Rect(line.x + 12, line.y + 4, line.width, 26), Ui.Colored(text, Ui.Accent), Ui.Label);
             }
 
             // Остальные земли пока открываются картой. Отсюда всегда можно вернуться к игре от третьего лица

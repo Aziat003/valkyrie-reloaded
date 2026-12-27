@@ -50,6 +50,7 @@ namespace Valkyrie.Core.Content
             HollowWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
+            StoryContent.AddTo(c);
 
             CampaignSettings s = c.Settings;
             s.StartingArmy.Add(new StartingSquad(Spearman, 20));
@@ -243,13 +244,10 @@ namespace Valkyrie.Core.Content
         private static void AddEvents(GameContent c)
         {
             // 1. Вступление
-            var intro = new StoryEventDef { Id = "intro", Title = Names.Camp, Trigger = EventTrigger.NewGame, Priority = 100 };
+            var intro = new StoryEventDef { Id = "intro", Title = Names.NodeShore, Trigger = EventTrigger.NewGame, Priority = 100 };
             intro.Lines.Add(new EventLine(null, "Темнота и вода. Кто-то зовёт из глубины, и голос этот знаком с детства, из сна о горящей стоянке."));
             intro.Lines.Add(new EventLine(null, Names.Hero + " открывает глаза на берегу " + Names.LakeGenitive + ". Рёбра болят, руки пусты. Чужаки сбросили его с обрыва и сочли мёртвым. За спиной чернеют сгоревшие юрты, а над водой стоит чёрный туман."));
-            intro.Lines.Add(new EventLine(null, "У воды свежая груда камней, и в ней стоит отцовское копьё. Хан " + Names.Father + " не отступил. " + Names.Hero + " берёт копьё и поднимается к стойбищу."));
-            intro.Lines.Add(new EventLine(Names.Elder, "Живой! А мы тебя оплакали. Это были Регулы, люди империи " + Names.Empire + ". Они искали что-то в озере, а наших угнали на восток. Уцелели мы да три костра."));
-            intro.Lines.Add(new EventLine(Names.Hero, "Сколько нас?"));
-            intro.Lines.Add(new EventLine(Names.Elder, "Кто может держать копьё, все здесь. Но из тумана лезут мракуны. Не очистим берег, до пленных не дойдём. Веди. Больше некому."));
+            intro.Lines.Add(new EventLine(null, "Он помнит немного: крик отца, чужие щиты и обрыв. Выше по берегу кто-то сложил груду камней, и в ней торчит копьё. Дальше, у трёх уцелевших костров, двигаются люди."));
             c.Add(intro);
 
             // 2. Просьба кузнеца (военный путь)

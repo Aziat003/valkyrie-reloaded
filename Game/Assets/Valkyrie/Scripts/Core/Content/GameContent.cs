@@ -159,6 +159,8 @@ namespace Valkyrie.Core.Content
             {
                 if ((ev.Trigger == EventTrigger.EnterNode || ev.Trigger == EventTrigger.VisitSettlement) && !Nodes.ContainsKey(ev.NodeId ?? ""))
                     errors.Add("Событие " + ev.Id + ": нет точки " + ev.NodeId);
+                if (!string.IsNullOrEmpty(ev.Requirement.EventSeen) && !Events.Exists(x => x.Id == ev.Requirement.EventSeen) && !StoryContent.PlaceEvents.Contains(ev.Requirement.EventSeen))
+                    errors.Add("Событие " + ev.Id + ": нет события " + ev.Requirement.EventSeen);
                 foreach (EventChoice c in ev.Choices)
                     foreach (Effect fx in c.Effects) CheckEffect(fx, "Событие " + ev.Id, errors);
             }

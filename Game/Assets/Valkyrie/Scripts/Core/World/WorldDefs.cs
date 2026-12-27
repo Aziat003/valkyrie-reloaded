@@ -46,6 +46,9 @@ namespace Valkyrie.Core.World
         public string ExitFromNodeId;    // Exit: от какой точки карты идёт дорога
         public StoryEventDef Event;      // Talk: разговор
         public string RepeatLine;        // Talk: что говорит потом
+        public string EarlyLine;         // Talk: что видно, пока условие разговора не выполнено
+        public string Action;            // Talk: подпись кнопки; пусто — «Поговорить»
+        public bool NoPerson;            // Talk: здесь никто не стоит, осматривают само место
     }
 
     /// <summary>Вражеская стая, которая бродит по миру. Столкновение начинает бой на гексах.</summary>
@@ -129,6 +132,7 @@ namespace Valkyrie.Core.World
         public float Size = 320f;        // играбельный квадрат от 0 до Size
         public uint Seed = 7;
         public WorldPoint Start;         // где появляется герой, если неизвестно, откуда он пришёл
+        public WorldPoint? Opening;      // где начинается новая партия; пусто — там же, где Start
         public string BackLabel;         // кнопка возврата с карты региона
         public string FoesGoal;          // цель «победить все стаи»
         public bool HasLake = true;      // южнее линии берега озеро; иначе горы со всех сторон

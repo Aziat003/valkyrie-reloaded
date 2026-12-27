@@ -150,7 +150,7 @@ namespace Valkyrie.Game.World
         private string PartyKey()
         {
             GameSession s = World.Game;
-            string key = s.State.ActiveChampionId + "|" + s.State.Hero.WeaponId + s.State.Hero.ArmorId;
+            string key = s.State.ActiveChampionId + "|" + s.State.Hero.WeaponId + s.State.Hero.ArmorId + s.HeroIsUnarmed;
             foreach (ChampionState ch in s.State.Champions) key += "|" + ch.Id + ch.RankId + ch.WeaponId + ch.IsDown;
             return key;
         }
@@ -600,7 +600,7 @@ namespace Valkyrie.Game.World
 
             foreach (PlaceDef talk in map.Def.Places)
             {
-                if (talk.Kind != PlaceKind.Talk) continue;
+                if (talk.Kind != PlaceKind.Talk || talk.NoPerson) continue;
                 float x = talk.Position.X + 1.5f, z = talk.Position.Z - 1f;
                 Transform person = WorldModels.Person(_actors, _mats);
                 person.localPosition = new Vector3(x, map.GroundHeight(x, z), z);

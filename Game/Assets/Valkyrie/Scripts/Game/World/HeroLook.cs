@@ -21,7 +21,7 @@ namespace Valkyrie.Game.World
         {
             if (ch == null)
             {
-                var hero = new HeroLook { Name = s.State.Hero.Name, Weapon = s.HeroWeapon };
+                var hero = new HeroLook { Name = s.State.Hero.Name, Weapon = s.HeroIsUnarmed ? null : s.HeroWeapon };
                 if (s.State.Hero.ArmorId == HeroContent.PlateArmor) hero.Armor = new Color(0.62f, 0.65f, 0.70f);
                 return hero;
             }
