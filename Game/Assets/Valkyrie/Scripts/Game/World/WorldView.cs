@@ -208,7 +208,7 @@ namespace Valkyrie.Game.World
         private WorldPoint PartySlot(int index)
         {
             float a = (_motor.Heading + 180f + (index % 2 == 0 ? 38f : -38f) * (1 + index / 2) - (index % 2 == 0 ? 0f : 4f)) * Mathf.Deg2Rad;
-            float d = _motor.Mounted ? 5.5f : 2.8f;
+            float d = (_motor.Mounted ? 5.5f : 2.8f) + index / 2 * 1.4f; // второй ряд дальше, чтобы не стоять вплотную
             return new WorldPoint(_heroPos.X + Mathf.Sin(a) * d, _heroPos.Z + Mathf.Cos(a) * d);
         }
 

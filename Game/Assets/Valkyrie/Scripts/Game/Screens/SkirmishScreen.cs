@@ -64,7 +64,7 @@ namespace Valkyrie.Game.Screens
             float y = Ui.Height - 60 - view.Weapons.Count * 28;
             for (int i = 0; i < view.Weapons.Count; i++)
             {
-                bool held = view.HeldWeapon == view.Weapons[i];
+                bool held = view.HeldWeapon.Kind == view.Weapons[i].Kind;
                 var r = new Rect(Ui.Width - 236, y + i * 28, 212, 26);
                 Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, held ? 0.85f : 0.5f));
                 GUI.Label(new Rect(r.x + 10, r.y + 2, r.width - 12, 24), (i + 1) + "  " + (held ? Ui.Colored(view.Weapons[i].Name, Ui.Accent) : view.Weapons[i].Name), Ui.Small);
@@ -211,12 +211,13 @@ namespace Valkyrie.Game.Screens
             for (int i = 0; i < list.Count; i++)
             {
                 WeaponDef d = list[i];
-                bool on = d == view.HeldWeapon;
+                bool on = d.Kind == view.HeldWeapon.Kind; // в руках может быть и походное, хотя есть лучше
+                string held = on && d != view.HeldWeapon ? Ui.Colored("В руках " + view.HeldWeapon.Name.ToLowerInvariant() + ", нажмите, чтобы взять это. ", Ui.Accent) : "";
                 var card = new Rect(r.x + i * (w + gap), r.y + 30, w, r.height - 30);
                 if (on) Ui.Fill(new Rect(card.x - 3, card.y - 3, card.width + 6, card.height + 6), Ui.Accent);
                 bool click = Ui.Btn(card, "");
                 GUI.Label(new Rect(card.x + 10, card.y + 6, w - 20, 26), Ui.Colored((i + 1) + ". " + d.Name, on ? Ui.Accent : Color.white), new GUIStyle(Ui.Label) { fontSize = 16, wordWrap = false });
-                GUI.Label(new Rect(card.x + 10, card.y + 34, w - 20, card.height - 38), HeroWeaponText(root.Session, d), Ui.Small);
+                GUI.Label(new Rect(card.x + 10, card.y + 34, w - 20, card.height - 38), held + HeroWeaponText(root.Session, d), Ui.Small);
                 if (click) view.WantWeapon(i);
             }
         }

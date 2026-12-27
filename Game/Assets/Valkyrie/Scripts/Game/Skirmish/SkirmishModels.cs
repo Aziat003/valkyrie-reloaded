@@ -10,6 +10,7 @@ namespace Valkyrie.Game.Skirmishes
     {
         public static readonly Color Danger = new Color(1f, 0.30f, 0.16f);
         public static readonly Color Gold = new Color(1f, 0.82f, 0.40f);
+        public static readonly Color Healing = new Color(0.55f, 0.90f, 0.55f);
         public static readonly Color Water = new Color(0.45f, 0.85f, 1f);
 
         public static Transform Foe(SkirmishFoe f, Transform parent, WorldMaterials mats)
@@ -100,7 +101,9 @@ namespace Valkyrie.Game.Skirmishes
             var b = new LowPolyBuilder();
             b.Ball(Vector3.zero, new Vector3(0.06f, 0.07f, 0.045f), new Color(0.80f, 0.52f, 0.20f), 7, 4);
             b.Cone(new Vector3(0, 0.06f, 0), 0.022f, 0.018f, 0.06f, 6, new Color(0.40f, 0.28f, 0.18f));
-            return b.ToObject("Фляжка", parent, mats.Lit).transform;
+            Transform t = b.ToObject("Фляжка", parent, mats.Lit).transform;
+            t.localScale = Vector3.one * 1.7f; // иначе с камеры её не разглядеть
+            return t;
         }
 
         /// <summary>Вешка с лентой: по кругу из них видно край поля.</summary>

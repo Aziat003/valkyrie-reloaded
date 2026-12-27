@@ -128,7 +128,10 @@ namespace Valkyrie.Tests
                 Assert.GreaterOrEqual(land.Deposits.Count, 8, def.Id);
                 WorldPoint start = land.Map.NearestStand(def.Start);
                 foreach (DepositSpot d in land.Deposits)
+                {
                     Assert.IsNotNull(land.Map.FindPath(start, d.Position), def.Id + " " + d.Material + " " + d.Position);
+                    foreach (FoePackDef f in def.Foes) Assert.Greater(f.Home.DistanceTo(d.Position), f.SightRadius, def.Id + ": добывать под носом у стаи нельзя");
+                }
                 foreach (MaterialKind kind in new[] { MaterialKind.Wood, MaterialKind.Stone })
                     Assert.GreaterOrEqual(land.Deposits.FindAll(d => d.Material == kind).Count, 3, def.Id + " " + kind);
             }

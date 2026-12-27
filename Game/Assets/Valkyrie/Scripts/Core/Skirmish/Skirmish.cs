@@ -580,13 +580,20 @@ namespace Valkyrie.Core.Skirmish
         /// <summary>Фигуры не стоят друг в друге.</summary>
         private void Separate()
         {
+            // Расталкиваем обоих: иначе в тесноте один и тот же враг всё время уступает и залезает на третьего
             for (int i = 0; i < Foes.Count; i++)
             {
                 SkirmishFoe a = Foes[i];
                 if (!a.IsAlive) continue;
-                a.Position = PushFrom(a.Position, HeroPosition, 1.35f);
                 for (int j = i + 1; j < Foes.Count; j++)
-                    if (Foes[j].IsAlive) Foes[j].Position = PushFrom(Foes[j].Position, a.Position, 1.5f);
+                {
+                    SkirmishFoe b = Foes[j];
+                    if (!b.IsAlive) continue;
+                    WorldPoint was = a.Position;
+                    a.Position = PushFrom(a.Position, b.Position, a.Girth + b.Girth);
+                    b.Position = PushFrom(b.Position, was, a.Girth + b.Girth);
+                }
+                a.Position = PushFrom(a.Position, HeroPosition, 0.5f + a.Girth);
             }
         }
 

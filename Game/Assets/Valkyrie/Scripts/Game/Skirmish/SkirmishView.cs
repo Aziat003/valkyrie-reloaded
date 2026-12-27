@@ -277,7 +277,8 @@ namespace Valkyrie.Game.Skirmishes
                         AddText("Стрел нет", at + Vector3.up * 2.2f, SkirmishModels.Gold, false);
                         break;
                     case SkirmishEventType.Drank:
-                        AddText("+" + e.Amount, at + Vector3.up * 2.2f, new Color(0.55f, 0.90f, 0.55f), true);
+                        AddText("+" + e.Amount, at + Vector3.up * 2.2f, SkirmishModels.Healing, true);
+                        AddFlash(SkirmishModels.Arc("Отвар", _root, _mats, 0.85f, 1f, 360f, SkirmishModels.Healing), at + Vector3.up * 0.3f, 0.45f, Vector3.one * 0.5f, new Vector3(1.6f, 1f, 1.6f));
                         break;
                     case SkirmishEventType.Blocked:
                         AddText("Блок −" + e.Amount, at + Vector3.up * 2.1f, new Color(0.85f, 0.85f, 0.85f), false);
@@ -327,7 +328,7 @@ namespace Valkyrie.Game.Skirmishes
 
         private void Hit(SkirmishEvent e, Vector3 at, bool killed)
         {
-            AddText(e.Amount.ToString(), at + Vector3.up * 2.2f, killed ? SkirmishModels.Gold : Color.white, killed);
+            AddText(e.Amount.ToString(), at + Vector3.up * 3.1f, killed ? SkirmishModels.Gold : Color.white, killed);
             foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) a.Flinch = 1f;
         }
 
@@ -496,9 +497,9 @@ namespace Valkyrie.Game.Skirmishes
                     // Пьёт свободной рукой: лук держат в левой, остальное в правой
                     int free = kind == WeaponKind.Bow ? 1 : 0;
                     float raise = Mathf.Clamp01(Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.DrinkTime) * Mathf.PI) * 1.8f);
-                    Arm(free, -62f * raise, -128f * raise, (free == 0 ? 1f : -1f) * 26f * raise);
+                    Arm(free, -62f * raise, -128f * raise, (free == 0 ? -1f : 1f) * 48f * raise); // локоть в сторону, чтобы спина не закрывала фляжку
                     _hero.Head.localRotation = Quaternion.Euler(-16f * raise, 0f, 0f);
-                    _flask.position = _hero.Hand[free].position + t.forward * 0.05f + Vector3.up * 0.04f;
+                    _flask.position = _hero.Hand[free].position + t.right * (free == 0 ? -0.08f : 0.08f) + Vector3.up * 0.08f;
                     _flask.rotation = t.rotation * Quaternion.Euler(-60f * raise, 0f, 0f);
                     break;
                 }
