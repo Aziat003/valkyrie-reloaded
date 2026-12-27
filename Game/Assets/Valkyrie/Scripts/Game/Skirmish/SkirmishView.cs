@@ -26,8 +26,11 @@ namespace Valkyrie.Game.Skirmishes
         {
             public SkirmishFoe Foe;
             public Transform Root;
-            public Renderer Body;
-            public Renderer Eyes;
+            public readonly List<Renderer> Body = new List<Renderer>(); // у конника фигура из многих частей
+            public Renderer Eyes;      // null, если у модели нет светящихся глаз
+            public RiderFigure Horse;  // конь под всадником или null
+            public bool Through;       // камера смотрит сквозь него
+            public float Top;          // где кончается фигура: над ней полоска здоровья и числа урона
             public Transform Mark;     // красный след: враг замахнулся
             public float Phase;
             public float Flinch;       // дёргается от удара
@@ -328,8 +331,9 @@ namespace Valkyrie.Game.Skirmishes
 
         private void Hit(SkirmishEvent e, Vector3 at, bool killed)
         {
-            AddText(e.Amount.ToString(), at + Vector3.up * 3.1f, killed ? SkirmishModels.Gold : Color.white, killed);
-            foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) a.Flinch = 1f;
+            float top = 2.7f;
+            foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) { a.Flinch = 1f; top = a.Top; }
+            AddText(e.Amount.ToString(), at + Vector3.up * (top + 0.4f), killed ? SkirmishModels.Gold : Color.white, killed);
         }
 
         private void AddText(string text, Vector3 at, Color color, bool big)
@@ -350,8 +354,15 @@ namespace Valkyrie.Game.Skirmishes
         private void AddFoe(SkirmishFoe f)
         {
             var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
-            a.Body = a.Root.Find("Модель").GetComponent<Renderer>();
-            a.Eyes = a.Root.Find("Глаза").GetComponent<Renderer>();
+            a.Horse = a.Root.GetComponentInChildren<RiderFigure>();
+            float top = a.Root.position.y;
+            foreach (Renderer part in a.Root.GetComponentsInChildren<Renderer>())
+            {
+                if (part.name == "Глаза") { a.Eyes = part; continue; }
+                a.Body.Add(part);
+                top = Mathf.Max(top, part.bounds.max.y);
+            }
+            a.Top = Mathf.Max(2.7f, top - a.Root.position.y + 0.2f);
             a.Mark = SkirmishModels.Arc("Замах", _root, _mats, f.Reach - 0.25f, f.Reach + 0.25f, 100f, SkirmishModels.Danger);
             a.Mark.gameObject.SetActive(false);
             _foes.Add(a);
@@ -592,6 +603,7 @@ namespace Valkyrie.Game.Skirmishes
             }
             Quaternion facing = Quaternion.Euler(0f, f.Heading, 0f);
             a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward + Vector3.up * (bob - sink - (1f - a.Arrive) * 2.2f);
+            if (a.Horse != null && f.IsAlive) a.Horse.Animate(f.Moving, dt);
             a.Root.localRotation = facing * Quaternion.Euler(pitch - a.Flinch * 14f, 0f, Mathf.Sin(a.Phase) * 3f);
         }
 
@@ -612,9 +624,14 @@ namespace Valkyrie.Game.Skirmishes
                 float aside = (to - line * Mathf.Clamp01(along)).magnitude;
                 bool through = along < 0.9f && aside < 3f;
                 Material m = through ? _mats.Forest : _mats.Lit;
-                if (a.Body.sharedMaterial != m) a.Body.sharedMaterial = m;
-                a.Body.enabled = !(along < 0.65f && aside < 1.5f); // у самой камеры прячем целиком
-                a.Eyes.enabled = !through;
+                bool hidden = along < 0.65f && aside < 1.5f; // у самой камеры прячем целиком
+                foreach (Renderer part in a.Body)
+                {
+                    if (part.sharedMaterial != m) part.sharedMaterial = m;
+                    part.enabled = !hidden;
+                }
+                a.Through = through;
+                if (a.Eyes != null) a.Eyes.enabled = !through;
             }
         }
 
@@ -622,8 +639,8 @@ namespace Valkyrie.Game.Skirmishes
         public IEnumerable<KeyValuePair<Vector3, float>> FoeHealth()
         {
             foreach (FoeActor a in _foes)
-                if (a.Foe.IsAlive && a.Foe.Health < a.Foe.MaxHealth && a.Eyes.enabled)
-                    yield return new KeyValuePair<Vector3, float>(a.Root.position + Vector3.up * 2.7f, a.Foe.Health / a.Foe.MaxHealth);
+                if (a.Foe.IsAlive && a.Foe.Health < a.Foe.MaxHealth && !a.Through)
+                    yield return new KeyValuePair<Vector3, float>(a.Root.position + Vector3.up * a.Top, a.Foe.Health / a.Foe.MaxHealth);
         }
 
         /// <summary>Точка мира в координатах интерфейса.</summary>

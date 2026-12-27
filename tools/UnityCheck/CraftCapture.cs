@@ -68,6 +68,8 @@ public class CraftCapture : MonoBehaviour
         R.NewGame();
         for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
         GameSession s = R.Session;
+        s.SetFlag(StoryContent.FlagSpearTaken); // без отцовского копья личный бой закрыт
+        foreach (var def in s.Content.Champions) s.NodeState(def.NodeId).Cleared = true; // героев встречают по сюжету
         string msg;
         yield return Wait(1f);
         WorldPoint home = R.World.HeroPosition; // тихое место без врагов
