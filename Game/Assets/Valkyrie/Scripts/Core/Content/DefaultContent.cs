@@ -53,6 +53,7 @@ namespace Valkyrie.Core.Content
             AddMap(c);
             AddEvents(c);
             StoryContent.AddTo(c);
+            ChampionStory.AddTo(c);
 
             CampaignSettings s = c.Settings;
             s.StartingArmy.Add(new StartingSquad(Spearman, 20));
