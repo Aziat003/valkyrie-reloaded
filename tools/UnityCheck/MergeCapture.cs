@@ -131,7 +131,7 @@ public class MergeCapture : MonoBehaviour
             s.State.Hero.InjuredUntilDay = 0;
             s.SetActive(id == "champion" ? ChampionContent.Archer : "", out msg);
             idle = false;
-            R.StartSkirmish("e_ford");
+            R.StartSkirmish("e_shore");
             Skirmish k = R.CurrentSkirmish;
             string weapon = id == "noarrows" ? WeaponContent.Bow2 : id;
             if (id != "champion") R.SkirmishView.WantWeapon(R.SkirmishView.Weapons.FindIndex(w => w.Id == weapon));
