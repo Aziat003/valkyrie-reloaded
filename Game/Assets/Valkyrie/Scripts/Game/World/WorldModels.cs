@@ -624,11 +624,11 @@ namespace Valkyrie.Game.World
             fig.Body = body;
 
             var b = new LowPolyBuilder();
-            b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.46f, 0.95f), coat, 8, 6);
-            b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.40f, 0.44f, 0.45f), coat, 7, 4);
-            b.Ball(new Vector3(0, 1.36f, 0.62f), new Vector3(0.38f, 0.46f, 0.42f), coat, 9, 6); // грудь закрывает низ шеи
-            b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.62f, 0.14f, 0.8f), Red);
-            b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.90f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
+            b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.31f, 0.46f, 0.95f), coat, 8, 6);
+            b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.31f, 0.44f, 0.45f), coat, 7, 4);
+            b.Ball(new Vector3(0, 1.36f, 0.62f), new Vector3(0.29f, 0.46f, 0.42f), coat, 9, 6); // грудь закрывает низ шеи
+            b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.44f, 0.14f, 0.8f), Red);
+            b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.64f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
             Part("Конь", body, Vector3.zero, b, mats.Lit);
             fig.Saddle = new GameObject("Седло").transform;
             fig.Saddle.SetParent(body, false);
@@ -637,7 +637,7 @@ namespace Valkyrie.Game.World
             // Шея и голова коня
             var head = new LowPolyBuilder();
             head.Transform = Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(38f, 0, 0), Vector3.one);
-            head.Cone(new Vector3(0, -0.15f, 0), 0.31f, 0.19f, 1.05f, 7, coat);
+            head.Cone(new Vector3(0, -0.15f, 0), 0.25f, 0.16f, 1.05f, 7, coat);
             head.Box(new Vector3(0, 0.45f, -0.22f), new Vector3(0.09f, 1.0f, 0.2f), mane);
             head.Transform = Matrix4x4.TRS(new Vector3(0, 0.72f, 0.72f), Quaternion.Euler(112f, 0, 0), Vector3.one);
             head.Cone(new Vector3(0, -0.22f, 0), 0.21f, 0.12f, 0.75f, 6, coat);
@@ -658,7 +658,7 @@ namespace Valkyrie.Game.World
                 leg.Cone(new Vector3(0, -0.62f, 0), 0.09f, 0.16f, 0.72f, 5, coat);
                 leg.Cone(new Vector3(0, -1.12f, 0), 0.07f, 0.09f, 0.54f, 5, Vary(coat, 0f, 0.4f));
                 leg.Cone(new Vector3(0, -1.2f, 0.02f), 0.11f, 0.08f, 0.13f, 5, mane);
-                fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.24f : 0.24f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
+                fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.17f : 0.17f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
             }
             return fig;
         }
