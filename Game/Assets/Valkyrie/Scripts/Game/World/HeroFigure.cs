@@ -1,0 +1,235 @@
+using UnityEngine;
+
+namespace Valkyrie.Game.World
+{
+    /// <summary>
+    /// Героиня: скелет из отдельных частей и анимация кодом. Одежда и доспехи сюда не входят,
+    /// их надевает HeroOutfit на те же кости. Смотрит вдоль +Z, ступни на высоте 0.
+    /// Чтобы добавить движение (удар, блок), поворачивайте кости после вызова Animate.
+    /// </summary>
+    public class HeroFigure : MonoBehaviour
+    {
+        public Transform Hips;
+        public Transform Torso;
+        public Transform Head;
+        public Transform Braid;
+        // 0 — левая сторона, 1 — правая
+        public readonly Transform[] UpperArm = new Transform[2];
+        public readonly Transform[] Forearm = new Transform[2];
+        public readonly Transform[] Hand = new Transform[2];
+        public readonly Transform[] Thigh = new Transform[2];
+        public readonly Transform[] Shin = new Transform[2];
+        public Transform Cape;         // может отсутствовать
+        public Transform Weapon;       // копьё: за спиной или в правой руке
+
+        /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
+        [System.NonSerialized] public bool Seated;
+        /// <summary>0..1: наклон к земле, когда собирает траву.</summary>
+        [System.NonSerialized] public float Crouch;
+
+        private const float HipHeight = 0.93f;
+        private float _phase;
+        private float _speed;
+        private float _air;
+
+        private static readonly Color Skin = new Color(0.83f, 0.62f, 0.48f);
+        private static readonly Color Hair = new Color(0.17f, 0.12f, 0.10f);
+        private static readonly Color Linen = new Color(0.60f, 0.55f, 0.46f); // поддёвка под любой одеждой
+
+        // ------------------------------------------------------------------
+        // Тело
+        // ------------------------------------------------------------------
+
+        public static HeroFigure Create(Transform parent, WorldMaterials mats)
+        {
+            var root = new GameObject("Героиня");
+            root.transform.SetParent(parent, false);
+            var f = root.AddComponent<HeroFigure>();
+
+            f.Hips = Bone("Таз", root.transform, new Vector3(0f, HipHeight, 0f));
+            f.Torso = Bone("Торс", f.Hips, new Vector3(0f, 0.08f, 0f));
+            f.Head = Bone("Голова", f.Torso, new Vector3(0f, 0.50f, 0f));
+
+            var b = new LowPolyBuilder();
+            Flat(b, 0.72f);
+            b.Cone(new Vector3(0, -0.12f, 0), 0.155f, 0.135f, 0.24f, 9, Linen);
+            Attach(b, f.Hips, mats);
+
+            b = new LowPolyBuilder();
+            Flat(b, 0.68f);
+            b.Cone(new Vector3(0, 0f, 0), 0.135f, 0.175f, 0.27f, 9, Linen);
+            b.Cone(new Vector3(0, 0.27f, 0), 0.175f, 0.12f, 0.15f, 9, Linen);
+            b.Transform = Matrix4x4.identity;
+            b.Cone(new Vector3(0, 0.38f, 0), 0.062f, 0.052f, 0.17f, 8, Skin);
+            Attach(b, f.Torso, mats);
+
+            BuildHead(f, mats);
+
+            for (int side = 0; side < 2; side++)
+            {
+                float s = side == 0 ? -1f : 1f;
+                f.UpperArm[side] = Bone("Плечо", f.Torso, new Vector3(s * 0.195f, 0.385f, 0f));
+                f.Forearm[side] = Bone("Предплечье", f.UpperArm[side], new Vector3(0f, -0.27f, 0f));
+                f.Hand[side] = Bone("Кисть", f.Forearm[side], new Vector3(0f, -0.24f, 0f));
+                f.Thigh[side] = Bone("Бедро", f.Hips, new Vector3(s * 0.088f, -0.04f, 0f));
+                f.Shin[side] = Bone("Голень", f.Thigh[side], new Vector3(0f, -0.42f, 0f));
+
+                b = new LowPolyBuilder();
+                b.Ball(Vector3.zero, new Vector3(0.062f, 0.062f, 0.062f), Skin, 7, 4);
+                b.Cone(new Vector3(0, -0.27f, 0), 0.040f, 0.054f, 0.27f, 7, Skin);
+                Attach(b, f.UpperArm[side], mats);
+                b = new LowPolyBuilder();
+                b.Ball(Vector3.zero, new Vector3(0.043f, 0.043f, 0.043f), Skin, 6, 4);
+                b.Cone(new Vector3(0, -0.24f, 0), 0.028f, 0.042f, 0.24f, 7, Skin);
+                Attach(b, f.Forearm[side], mats);
+                b = new LowPolyBuilder();
+                b.Ball(new Vector3(0, -0.055f, 0.005f), new Vector3(0.026f, 0.065f, 0.042f), Skin, 6, 4);
+                Attach(b, f.Hand[side], mats);
+                b = new LowPolyBuilder();
+                b.Cone(new Vector3(0, -0.42f, 0), 0.056f, 0.082f, 0.44f, 8, Linen);
+                Attach(b, f.Thigh[side], mats);
+                b = new LowPolyBuilder();
+                b.Ball(Vector3.zero, new Vector3(0.058f, 0.058f, 0.058f), Linen, 6, 4);
+                b.Cone(new Vector3(0, -0.42f, 0), 0.040f, 0.056f, 0.42f, 7, Linen);
+                b.Box(new Vector3(0, -0.445f, 0.05f), new Vector3(0.075f, 0.07f, 0.22f), Linen);
+                Attach(b, f.Shin[side], mats);
+            }
+            return f;
+        }
+
+        private static void BuildHead(HeroFigure f, WorldMaterials mats)
+        {
+            var b = new LowPolyBuilder();
+            b.Ball(new Vector3(0, 0.135f, 0.012f), new Vector3(0.088f, 0.122f, 0.10f), Skin, 9, 6);
+            b.Ball(new Vector3(0, 0.055f, 0.045f), new Vector3(0.048f, 0.045f, 0.05f), Skin, 7, 4); // подбородок
+            b.Cone(new Vector3(0, 0.105f, 0.118f), 0.016f, 0.006f, 0.045f, 4, new Color(0.79f, 0.57f, 0.43f));
+            b.Box(new Vector3(0, 0.072f, 0.102f), new Vector3(0.038f, 0.009f, 0.012f), new Color(0.66f, 0.36f, 0.31f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Box(new Vector3(side * 0.036f, 0.148f, 0.101f), new Vector3(0.026f, 0.014f, 0.012f), new Color(0.12f, 0.10f, 0.10f));
+                b.Box(new Vector3(side * 0.037f, 0.172f, 0.100f), new Vector3(0.036f, 0.008f, 0.014f), Hair);
+            }
+            // Волосы: шапка сзади, пробор, пряди у лица
+            b.Ball(new Vector3(0, 0.165f, -0.018f), new Vector3(0.102f, 0.118f, 0.108f), Hair, 9, 6);
+            b.Box(new Vector3(-0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
+            b.Box(new Vector3(0.092f, 0.11f, 0.03f), new Vector3(0.022f, 0.15f, 0.045f), Hair);
+            Attach(b, f.Head, mats);
+
+            f.Braid = Bone("Коса", f.Head, new Vector3(0f, 0.10f, -0.105f));
+            b = new LowPolyBuilder();
+            for (int i = 0; i < 6; i++)
+                b.Ball(new Vector3((i % 2 == 0 ? 1 : -1) * 0.008f, -0.03f - i * 0.075f, 0f), new Vector3(0.036f - i * 0.002f, 0.048f, 0.034f - i * 0.002f), Hair, 6, 4);
+            b.Cone(new Vector3(0, -0.47f, 0), 0.028f, 0.028f, 0.03f, 6, new Color(0.72f, 0.22f, 0.17f));
+            b.Cone(new Vector3(0, -0.56f, 0), 0.006f, 0.024f, 0.09f, 6, Hair);
+            Attach(b, f.Braid, mats);
+        }
+
+        public static Transform Bone(string name, Transform parent, Vector3 pivot)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = pivot;
+            return t;
+        }
+
+        // Тело в плане — овал, а не круг
+        private static void Flat(LowPolyBuilder b, float depth)
+        {
+            b.Transform = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(1f, 1f, depth));
+        }
+
+        private static void Attach(LowPolyBuilder b, Transform bone, WorldMaterials mats) { b.ToObject("Тело", bone, mats.Lit); }
+
+        // ------------------------------------------------------------------
+        // Движение
+        // ------------------------------------------------------------------
+
+        /// <summary>speed — метры в секунду по земле, airborne — в прыжке или падении.</summary>
+        public void Animate(float speed, bool airborne, float dt)
+        {
+            _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * dt));
+            _air = Mathf.MoveTowards(_air, airborne && !Seated ? 1f : 0f, dt * 7f);
+            if (Seated) { Sit(); return; }
+
+            float run = Mathf.Clamp01(_speed / 6f);
+            float sprint = Mathf.Clamp01((_speed - 6f) / 3.2f);
+            _phase = Mathf.Repeat(_phase + dt * (_speed > 0.15f ? 3.5f + _speed * 1.25f : 0f), Mathf.PI * 2f);
+            float breath = Mathf.Sin(Time.time * 1.8f);
+
+            for (int side = 0; side < 2; side++)
+            {
+                float p = _phase + side * Mathf.PI;
+                float swing = Mathf.Sin(p);
+                float recover = Mathf.Max(0f, Mathf.Cos(p)); // нога летит вперёд согнутой
+                float thigh = -swing * Mathf.Lerp(34f, 48f, sprint) * run - 8f * run;
+                float shin = (recover * Mathf.Lerp(62f, 88f, sprint) + 12f) * run;
+                // В прыжке одна нога поджата, другая тянется вниз
+                thigh = Mathf.Lerp(thigh, side == 0 ? -52f : -8f, _air);
+                shin = Mathf.Lerp(shin, side == 0 ? 72f : 26f, _air);
+                thigh = Mathf.Lerp(thigh, side == 0 ? -96f : -28f, Crouch);
+                shin = Mathf.Lerp(shin, side == 0 ? 104f : 112f, Crouch);
+                Thigh[side].localRotation = Quaternion.Euler(thigh, 0f, 0f);
+                Shin[side].localRotation = Quaternion.Euler(shin, 0f, 0f);
+
+                float s = side == 0 ? -1f : 1f;
+                float arm = swing * Mathf.Lerp(34f, 46f, sprint) * run + 6f * run;
+                float elbow = -14f - 62f * run;
+                float spread = s * (7f + breath * 0.8f);
+                arm = Mathf.Lerp(arm, side == 0 ? -38f : 24f, _air);
+                spread = Mathf.Lerp(spread, s * 38f, _air);
+                arm = Mathf.Lerp(arm, side == 1 ? -62f : -20f, Crouch);
+                elbow = Mathf.Lerp(elbow, -12f, Crouch);
+                UpperArm[side].localRotation = Quaternion.Euler(arm, 0f, spread);
+                Forearm[side].localRotation = Quaternion.Euler(elbow, 0f, 0f);
+            }
+
+            float bob = Mathf.Abs(Mathf.Cos(_phase)) * 0.055f * run - 0.03f * run;
+            Hips.localPosition = new Vector3(0f, HipHeight + bob * (1f - _air) - 0.42f * Crouch, 0f);
+            Hips.localRotation = Quaternion.Euler(0f, Mathf.Sin(_phase) * -6f * run, 0f);
+            Torso.localRotation = Quaternion.Euler(6f * run + 8f * sprint + 48f * Crouch + breath * 0.6f, Mathf.Sin(_phase) * 11f * run, 0f);
+            Head.localRotation = Quaternion.Euler(-4f * run - 6f * sprint - 14f * Crouch, Mathf.Sin(_phase) * -5f * run, 0f);
+            Braid.localRotation = Quaternion.Euler(8f + 34f * run + 14f * sprint + Mathf.Sin(_phase * 2f) * 6f * run + breath, Mathf.Sin(_phase) * 10f * run, 0f);
+            Drape(run, sprint);
+        }
+
+        private void Sit()
+        {
+            float pace = Mathf.Clamp01(_speed / 15f);
+            float t = Time.time;
+            Hips.localPosition = new Vector3(0f, 0.12f, 0f);
+            Hips.localRotation = Quaternion.identity;
+            Torso.localRotation = Quaternion.Euler(4f + 20f * pace + Mathf.Sin(t * 1.8f), 0f, 0f);
+            Head.localRotation = Quaternion.Euler(-14f * pace, 0f, 0f);
+            Braid.localRotation = Quaternion.Euler(8f + 40f * pace + Mathf.Sin(t * 7f) * 5f * pace, 0f, 0f);
+            for (int side = 0; side < 2; side++)
+            {
+                float s = side == 0 ? -1f : 1f;
+                Thigh[side].localRotation = Quaternion.Euler(-58f, 0f, s * 34f);
+                Shin[side].localRotation = Quaternion.Euler(66f, 0f, s * -14f);
+                UpperArm[side].localRotation = Quaternion.Euler(-34f - 8f * pace, 0f, s * 8f);
+                Forearm[side].localRotation = Quaternion.Euler(-46f, s * -14f, 0f);
+            }
+            Drape(pace, pace);
+        }
+
+        private void Drape(float run, float sprint)
+        {
+            if (Cape == null) return;
+            float flutter = Mathf.Sin(Time.time * (3f + 6f * run)) * (2f + 5f * run);
+            Cape.localRotation = Quaternion.Euler(6f + 30f * run + 18f * sprint + 26f * _air + flutter, 0f, 0f);
+        }
+
+        // ------------------------------------------------------------------
+        // Оружие
+        // ------------------------------------------------------------------
+
+        /// <summary>true — копьё в правой руке, false — за спиной.</summary>
+        public void DrawWeapon(bool drawn)
+        {
+            if (Weapon == null) return;
+            Weapon.SetParent(drawn ? Hand[1] : Torso, false);
+            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : new Vector3(0.06f, 0.22f, -0.19f);
+            Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, 28f);
+        }
+    }
+}

@@ -42,6 +42,21 @@ namespace Valkyrie.Core.World
             }
         }
 
+        public WorldPoint HorsePosition
+        {
+            get
+            {
+                if (!State.HorsePlaced) HorsePosition = Map.NearestStand(new WorldPoint(HeroPosition.X + 3.5f, HeroPosition.Z + 1.5f));
+                return new WorldPoint(State.HorseX, State.HorseZ);
+            }
+            set
+            {
+                State.HorseX = value.X;
+                State.HorseZ = value.Z;
+                State.HorsePlaced = true;
+            }
+        }
+
         /// <summary>Поставить героя у точки карты региона (после перехода или отступления).</summary>
         public void PlaceHeroAt(string nodeId)
         {
@@ -50,6 +65,8 @@ namespace Valkyrie.Core.World
             foreach (FoePackDef f in Def.Foes)
                 if (f.NodeId == nodeId) p = new WorldPoint(f.Home.X - 34f, f.Home.Z + 12f); // на подходе, а не вплотную
             HeroPosition = Map.NearestStand(p);
+            WorldPoint horse = Map.NearestStand(new WorldPoint(State.HeroX + 3.5f, State.HeroZ + 1.5f));
+            HorsePosition = horse;
         }
 
         // ------------------------------------------------------------------
@@ -141,6 +158,60 @@ namespace Valkyrie.Core.World
             }
             Game.State.Provisions += l.Amount;
             return "Найдена провизия: +" + l.Amount;
+        }
+
+        // ------------------------------------------------------------------
+        // Травы
+        // ------------------------------------------------------------------
+
+        public const int HerbRegrowDays = 3;
+
+        public static string HerbName(HerbKind kind)
+        {
+            return kind == HerbKind.Skyleaf ? Names.HerbSkyleaf : kind == HerbKind.Redroot ? Names.HerbRedroot : Names.HerbHoneycup;
+        }
+
+        public static string HerbUse(HerbKind kind)
+        {
+            return kind == HerbKind.Skyleaf ? "возвращает 4 маны" : kind == HerbKind.Redroot ? "ставит на ноги одного раненого" : "даёт 1 провизии";
+        }
+
+        public bool IsGrown(int index)
+        {
+            foreach (HerbPick p in State.Herbs)
+                if (p.Index == index) return Game.State.Day - p.Day >= HerbRegrowDays;
+            return true;
+        }
+
+        /// <summary>Сорвать траву. false — сейчас она ни к чему, растение остаётся на месте.</summary>
+        public bool Gather(int index, out string message)
+        {
+            HerbKind kind = Map.Herbs[index].Kind;
+            if (!IsGrown(index)) { message = "Здесь уже всё собрано."; return false; }
+            if (kind == HerbKind.Skyleaf)
+            {
+                HeroState h = Game.State.Hero;
+                if (h.Mana >= h.MaxMana) { message = "Мана и так полна. Пусть " + Names.HerbSkyleaf + " растёт."; return false; }
+                int gain = Math.Min(4, h.MaxMana - h.Mana);
+                h.Mana += gain;
+                message = Names.HerbSkyleaf + ": мана +" + gain;
+            }
+            else if (kind == HerbKind.Redroot)
+            {
+                Squad hurt = Game.State.Army.Find(s => s.Wounded > 0);
+                if (hurt == null) { message = "Раненых нет. " + Names.HerbRedroot + " пригодится после боя."; return false; }
+                hurt.Wounded--;
+                hurt.Count++;
+                message = Names.HerbRedroot + ": " + Game.SquadName(hurt) + ", один раненый вернулся в строй";
+            }
+            else
+            {
+                Game.State.Provisions++;
+                message = Names.HerbHoneycup + ": провизия +1";
+            }
+            State.Herbs.RemoveAll(p => p.Index == index);
+            State.Herbs.Add(new HerbPick { Index = index, Day = Game.State.Day });
+            return true;
         }
 
         /// <summary>Камни силы: один раз за партию полностью возвращают ману и поднимают мораль.</summary>

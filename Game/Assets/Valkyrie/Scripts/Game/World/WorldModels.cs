@@ -224,7 +224,7 @@ namespace Valkyrie.Game.World
                     glow.Cone(new Vector3(0, 8.4f, 0), 1.68f, 1.64f, 0.22f, 5, new Color(0.40f, 0.62f, 0.95f));
                     break;
             }
-            b.ToObject("Модель", root, mats.Lit);
+            b.ToObject("Модель", root, s.Kind == StructureKind.Yurt ? mats.Forest : mats.Lit); // юрта не заслоняет героя от камеры
             if (cloth.VertexCount > 0) cloth.ToObject("Ткань", root, mats.Foliage);
             if (glow.VertexCount > 0)
             {
@@ -296,10 +296,10 @@ namespace Valkyrie.Game.World
             return t;
         }
 
-        /// <summary>Герой верхом. Смотрит вдоль +Z.</summary>
-        public static RiderFigure Rider(Transform parent, WorldMaterials mats)
+        /// <summary>Осёдланный конь. Смотрит вдоль +Z. Героиню сажают в Saddle.</summary>
+        public static RiderFigure Horse(Transform parent, WorldMaterials mats)
         {
-            var root = new GameObject("Герой").transform;
+            var root = new GameObject("Конь").transform;
             root.SetParent(parent, false);
             var fig = root.gameObject.AddComponent<RiderFigure>();
             var coat = new Color(0.52f, 0.33f, 0.20f);
@@ -313,34 +313,10 @@ namespace Valkyrie.Game.World
             b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.40f, 0.44f, 0.45f), coat, 7, 4);
             b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.62f, 0.14f, 0.8f), Red);
             b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.90f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
-            // Всадник
-            b.Cone(new Vector3(0, 1.75f, -0.05f), 0.36f, 0.27f, 0.8f, 7, Blue);
-            b.Cone(new Vector3(0, 1.98f, -0.05f), 0.36f, 0.34f, 0.12f, 7, new Color(0.85f, 0.65f, 0.25f));
-            b.Ball(new Vector3(0, 2.55f, -0.05f), new Vector3(0.36f, 0.16f, 0.26f), Vary(Blue, 0f, 0.3f), 7, 3);
-            b.Ball(new Vector3(0, 2.86f, -0.02f), new Vector3(0.18f, 0.22f, 0.19f), Skin, 7, 4);
-            b.Cone(new Vector3(0, 2.93f, -0.03f), 0.27f, 0.25f, 0.14f, 8, new Color(0.45f, 0.30f, 0.18f));
-            b.Cone(new Vector3(0, 3.06f, -0.03f), 0.21f, 0.04f, 0.3f, 7, Red);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.43f, 1.45f, 0.08f), Quaternion.Euler(-18f, 0, side * 8f), Vector3.one);
-                b.Box(Vector3.zero, new Vector3(0.18f, 0.75f, 0.24f), new Color(0.25f, 0.22f, 0.24f));
-                b.Transform = Matrix4x4.TRS(new Vector3(side * 0.36f, 2.28f, 0.17f), Quaternion.Euler(-55f, side * -14f, 0), Vector3.one);
-                b.Box(Vector3.zero, new Vector3(0.15f, 0.62f, 0.16f), Vary(Blue, 0f, 0.2f));
-            }
-            // Копьё с бунчуком
-            b.Transform = Matrix4x4.TRS(new Vector3(0.52f, 1.2f, 0.25f), Quaternion.Euler(-8f, 0, -4f), Vector3.one);
-            b.Cone(Vector3.zero, 0.035f, 0.03f, 3f, 5, Wood);
-            b.Cone(new Vector3(0, 3f, 0), 0.08f, 0f, 0.4f, 4, new Color(0.80f, 0.82f, 0.86f));
-            b.Cone(new Vector3(0, 2.62f, 0), 0.13f, 0.05f, 0.35f, 6, Red);
-            b.Transform = Matrix4x4.identity;
-            Part("Всадник", body, Vector3.zero, b, mats.Lit);
-
-            // Плащ
-            var cloak = new LowPolyBuilder();
-            var top = new Vector3(0, 0, 0);
-            cloak.Triangle(top + new Vector3(-0.28f, 0, 0), top + new Vector3(0.28f, 0, 0), new Vector3(0.48f, -0.95f, -0.45f), Red);
-            cloak.Triangle(top + new Vector3(-0.28f, 0, 0), new Vector3(0.48f, -0.95f, -0.45f), new Vector3(-0.48f, -0.95f, -0.45f), Vary(Red, 0f, 0.2f));
-            fig.Cloak = Part("Плащ", body, new Vector3(0, 2.55f, -0.24f), cloak, mats.Foliage);
+            Part("Конь", body, Vector3.zero, b, mats.Lit);
+            fig.Saddle = new GameObject("Седло").transform;
+            fig.Saddle.SetParent(body, false);
+            fig.Saddle.localPosition = new Vector3(0f, 1.80f, -0.05f);
 
             // Шея и голова коня
             var head = new LowPolyBuilder();
@@ -369,6 +345,33 @@ namespace Valkyrie.Game.World
                 fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.24f : 0.24f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
             }
             return fig;
+        }
+
+        /// <summary>Трава, которую можно собрать: кустик листьев и яркий цветок.</summary>
+        public static Transform Herb(HerbKind kind, Transform parent, WorldMaterials mats)
+        {
+            var root = new GameObject("Трава " + kind).transform;
+            root.SetParent(parent, false);
+            Color flower = kind == HerbKind.Skyleaf ? new Color(0.50f, 0.78f, 1f) : kind == HerbKind.Redroot ? new Color(1f, 0.42f, 0.34f) : new Color(1f, 0.84f, 0.38f);
+            var leaves = new LowPolyBuilder();
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 0.7f;
+                var side = new Vector3(Mathf.Cos(a + 1.57f), 0f, Mathf.Sin(a + 1.57f)) * 0.07f;
+                var tip = new Vector3(Mathf.Cos(a) * 0.42f, 0.38f + 0.1f * (i % 3), Mathf.Sin(a) * 0.42f);
+                leaves.Blade(-side, side, tip, new Color(0.22f, 0.36f, 0.20f), new Color(0.42f, 0.62f, 0.32f), 0.4f);
+            }
+            var glow = new LowPolyBuilder();
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * 2.1f;
+                var top = new Vector3(Mathf.Cos(a) * 0.15f, 0.55f + 0.13f * i, Mathf.Sin(a) * 0.15f);
+                leaves.Blade(new Vector3(-0.02f, 0, 0), new Vector3(0.02f, 0, 0), top, new Color(0.25f, 0.40f, 0.22f), new Color(0.35f, 0.52f, 0.28f), 0f);
+                glow.Cone(top - Vector3.up * 0.05f, 0.03f, 0.10f, 0.12f, 6, flower);
+            }
+            leaves.ToObject("Листья", root, mats.Foliage, false);
+            glow.ToObject("Свет", root, mats.Glow, false);
+            return root;
         }
 
         /// <summary>Человек на ногах (рыбак).</summary>

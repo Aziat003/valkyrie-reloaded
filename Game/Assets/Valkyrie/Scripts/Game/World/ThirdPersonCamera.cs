@@ -1,0 +1,63 @@
+using System;
+using UnityEngine;
+
+namespace Valkyrie.Game.World
+{
+    /// <summary>
+    /// Камера за спиной персонажа. Мышь вращает, колесо приближает, холмы не заслоняют.
+    /// Ничего не знает о мире: точку фокуса и высоту земли передаёт вызывающий.
+    /// </summary>
+    public class ThirdPersonCamera
+    {
+        public float Yaw = 200f;
+        public float Pitch = 12f;
+        /// <summary>Расстояние, которое выбрал игрок колесом (пешком).</summary>
+        public float Distance = 5.2f;
+        public float Sensitivity = 2.6f;
+
+        private const float MountedScale = 1.55f;
+        private float _shownDistance = 5.2f;
+        private float _fov = 55f;
+
+        public void ReadMouse()
+        {
+            Yaw += Input.GetAxis("Mouse X") * Sensitivity;
+            Pitch = Mathf.Clamp(Pitch - Input.GetAxis("Mouse Y") * Sensitivity * 0.7f, -12f, 60f);
+            Distance = Mathf.Clamp(Distance * (1f - Input.mouseScrollDelta.y * 0.1f), 3f, 14f);
+        }
+
+        /// <summary>Направление по земле для ввода «вправо, вперёд» относительно взгляда.</summary>
+        public Vector3 ToWorld(float right, float forward)
+        {
+            return Quaternion.Euler(0f, Yaw, 0f) * new Vector3(right, 0f, forward);
+        }
+
+        /// <summary>Сразу встать на нужное расстояние, без плавного подъезда.</summary>
+        public void Snap(bool mounted) { _shownDistance = Distance * (mounted ? MountedScale : 1f); }
+
+        /// <summary>Плавно менять расстояние верхом и угол обзора на скорости.</summary>
+        public void Follow(bool mounted, float speed, float dt)
+        {
+            float k = 1f - Mathf.Exp(-5f * dt);
+            _shownDistance = Mathf.Lerp(_shownDistance, Distance * (mounted ? MountedScale : 1f), k);
+            _fov = Mathf.Lerp(_fov, 55f + 8f * Mathf.Clamp01((speed - 6f) / 9f), k);
+        }
+
+        public void Place(Camera camera, Vector3 focus, Func<float, float, float> ground, float dt)
+        {
+            Shader.SetGlobalVector("_ValkHero", focus);
+            Quaternion rot = Quaternion.Euler(Pitch, Yaw, 0f);
+            Vector3 back = rot * Vector3.forward * -1f;
+            float dist = _shownDistance;
+            for (float t = 0.5f; t <= _shownDistance; t += 0.25f)
+            {
+                Vector3 p = focus + back * t;
+                if (p.y < ground(p.x, p.z) + 0.35f) { dist = Mathf.Max(1.2f, t - 0.25f); break; }
+            }
+            Vector3 pos = focus + back * dist;
+            pos.y = Mathf.Max(pos.y, Mathf.Max(0f, ground(pos.x, pos.z)) + 0.35f);
+            camera.fieldOfView = _fov;
+            camera.transform.SetPositionAndRotation(pos, rot);
+        }
+    }
+}

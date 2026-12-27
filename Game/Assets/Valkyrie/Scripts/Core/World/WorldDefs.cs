@@ -69,6 +69,28 @@ namespace Valkyrie.Core.World
         public WorldPoint Position;
     }
 
+    /// <summary>Травы, которые герой собирает пешком.</summary>
+    public enum HerbKind
+    {
+        Skyleaf,  // мана
+        Redroot,  // лечит раненого
+        Honeycup  // провизия
+    }
+
+    public struct HerbSpot
+    {
+        public HerbKind Kind;
+        public WorldPoint Position;
+    }
+
+    /// <summary>Когда сорвана трава на месте с номером Index. Через несколько дней вырастает снова.</summary>
+    [Serializable]
+    public class HerbPick
+    {
+        public int Index;
+        public int Day;
+    }
+
     public enum PropKind { Larch, Birch, Bush, Rock, DeadTree }
 
     /// <summary>Дерево, камень или куст. BlockRadius больше нуля — сквозь него не пройти.</summary>
@@ -110,6 +132,7 @@ namespace Valkyrie.Core.World
         public WorldPoint Bridge;        // мост идёт с запада на восток
         public WorldPoint Ford;
         public WorldPoint Island;
+        public WorldPoint Pier;          // начало настила у берега, тянется на юг
 
         public void Build(StructureKind kind, float x, float z, float rotation, float blockRadius, float scale = 1f)
         {
@@ -140,5 +163,10 @@ namespace Valkyrie.Core.World
         public List<string> Collected = new List<string>();    // подобранные находки
         public List<string> DefeatedFoes = new List<string>(); // побеждённые стаи
         public bool StonesUsed;
+        public bool Mounted;      // герой в седле
+        public bool HorsePlaced;
+        public float HorseX;
+        public float HorseZ;
+        public List<HerbPick> Herbs = new List<HerbPick>();
     }
 }

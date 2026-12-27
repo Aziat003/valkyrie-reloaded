@@ -2,13 +2,13 @@ using UnityEngine;
 
 namespace Valkyrie.Game.World
 {
-    /// <summary>Анимация всадника кодом: шаг, рысь, галоп, дыхание на месте.</summary>
+    /// <summary>Анимация коня кодом: шаг, рысь, галоп, дыхание на месте.</summary>
     public class RiderFigure : MonoBehaviour
     {
         public Transform Body;
         public Transform Head;
         public Transform Tail;
-        public Transform Cloak;
+        public Transform Saddle; // сюда садится героиня
         public readonly Transform[] Legs = new Transform[4]; // передние 0 и 1, задние 2 и 3
 
         private float _phase;
@@ -33,7 +33,6 @@ namespace Valkyrie.Game.World
             Body.localRotation = Quaternion.Euler(gallop ? Mathf.Sin(_phase + 0.6f) * 4f : 0f, 0f, 0f);
             Head.localRotation = Quaternion.Euler(Mathf.Sin(_phase + 0.9f) * 5f * gait + gait * 12f + Mathf.Sin(Time.time * 0.9f) * 2f, 0f, 0f);
             Tail.localRotation = Quaternion.Euler(gait * 45f, Mathf.Sin(Time.time * 1.7f) * 8f, 0f);
-            Cloak.localRotation = Quaternion.Euler(gait * 42f + Mathf.Sin(Time.time * 5f) * (2f + 6f * gait), 0f, 0f);
         }
     }
 }
