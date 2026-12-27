@@ -46,6 +46,7 @@ namespace Valkyrie.Game.Views
             {
                 f._body = Instantiate(prefab, go.transform, false).transform;
                 f._body.gameObject.AddComponent<ReadyModel>();
+                f._body.localScale *= SizeOf(u);
                 f._animator = f._body.GetComponentInChildren<Animator>();
                 return f;
             }

@@ -77,6 +77,11 @@ public class PolishCapture : MonoBehaviour
 
         foreach (SpellDef sp in R.Session.Content.Spells.Values)
             if (!R.Session.State.Hero.Spells.Contains(sp.Id)) R.Session.State.Hero.Spells.Add(sp.Id);
+        // Варгат в войске: проверяем готовую модель героя, если она есть
+        R.Session.NodeState("shore").Cleared = true;
+        string joined;
+        Check("champion joins", R.Session.RecruitChampion(ChampionContent.Warrior, out joined));
+        Debug.Log("CAP MODEL champion " + (Resources.Load<GameObject>("Models/" + ChampionContent.Warrior) != null) + ", yurt " + (Resources.Load<GameObject>("Models/World/Yurt") != null));
         R.StartBattle("e_hollow");
         yield return Wait(0.8f); yield return Shot("05_battle_start");
         for (float t = 0f, n = 0f; ; n++) // средняя скорость кадров на поле

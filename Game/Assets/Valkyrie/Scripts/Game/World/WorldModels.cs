@@ -179,14 +179,21 @@ namespace Valkyrie.Game.World
                 if (s.Kind == StructureKind.Campfire) // в готовом очаге огня нет: низкое пламя под котлом рисуем сами
                 {
                     var fire = new LowPolyBuilder();
-                    fire.Cone(new Vector3(0, 0.12f, 0), 0.34f, 0f, 0.62f, 7, new Color(1f, 0.48f, 0.12f));
-                    fire.Cone(new Vector3(0.1f, 0.12f, 0.08f), 0.18f, 0f, 0.42f, 7, new Color(1f, 0.82f, 0.35f));
+                    fire.Cone(new Vector3(0, 0.15f, 0), 0.30f, 0f, 0.25f, 7, new Color(1f, 0.48f, 0.12f));
+                    fire.Cone(new Vector3(0.1f, 0.15f, 0.08f), 0.16f, 0f, 0.19f, 7, new Color(1f, 0.82f, 0.35f));
                     fire.ToObject("Свет", root, mats.Glow, false).AddComponent<FlameFlicker>();
                 }
-                if (s.Kind == StructureKind.StandingStone) // светящаяся борозда на лице камня: половина глубины модели 0,46 м
+                if (s.Kind == StructureKind.StandingStone) // светящаяся борозда идёт по неровному лицу камня: высота и глубина сняты с модели
                 {
                     var rune = new LowPolyBuilder();
-                    rune.Box(new Vector3(0, 1.1f, 0.46f), new Vector3(0.07f, 0.7f, 0.06f), new Color(0.45f, 0.85f, 0.95f));
+                    float[] up = { 0.75f, 0.84f, 0.93f, 1.01f, 1.10f, 1.19f, 1.27f, 1.36f, 1.45f }, face = { 0.264f, 0.365f, 0.336f, 0.260f, 0.254f, 0.231f, 0.229f, 0.232f, 0.230f };
+                    var blue = new Color(0.45f, 0.85f, 0.95f);
+                    for (int i = 0; i + 1 < up.Length; i++)
+                    {
+                        Vector3 a = new Vector3(-0.035f, up[i], face[i] + 0.02f), c = new Vector3(-0.035f, up[i + 1], face[i + 1] + 0.02f), side = new Vector3(0.07f, 0f, 0f);
+                        rune.Triangle(a, a + side, c, blue);
+                        rune.Triangle(a + side, c + side, c, blue);
+                    }
                     rune.ToObject("Свет", root, mats.Glow, false);
                 }
                 return;
