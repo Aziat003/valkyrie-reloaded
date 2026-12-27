@@ -126,7 +126,7 @@ namespace Valkyrie.Tests
             {
                 var land = new WorldSession(_s, new WorldMap(def));
                 Assert.GreaterOrEqual(land.Deposits.Count, 8, def.Id);
-                WorldPoint start = land.Map.NearestStand(def.Places[0].Position);
+                WorldPoint start = land.Map.NearestStand(def.Start);
                 foreach (DepositSpot d in land.Deposits)
                     Assert.IsNotNull(land.Map.FindPath(start, d.Position), def.Id + " " + d.Material + " " + d.Position);
                 foreach (MaterialKind kind in new[] { MaterialKind.Wood, MaterialKind.Stone })

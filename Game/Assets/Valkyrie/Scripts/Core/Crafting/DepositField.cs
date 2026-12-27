@@ -37,6 +37,7 @@ namespace Valkyrie.Core.Crafting
         {
             // Рядом с деревьями или валунами мира: туда и так смотрят, когда ищут материал
             var random = new Random(material == MaterialKind.Wood ? 17 : 29);
+            WorldPoint start = map.NearestStand(map.Def.Start);
             int placed = 0;
             for (int attempt = 0; attempt < 3000 && placed < count && map.Props.Count > 0; attempt++)
             {
@@ -51,7 +52,7 @@ namespace Valkyrie.Core.Crafting
                 foreach (DepositSpot d in list) if (d.Position.DistanceTo(at) < Gap) crowded = true;
                 foreach (HerbSpot h in map.Herbs) if (h.Position.DistanceTo(at) < 5f) crowded = true;
                 foreach (PlaceDef place in map.Def.Places) if (place.Position.DistanceTo(at) < place.Radius + 3f) crowded = true;
-                if (crowded) continue;
+                if (crowded || map.FindPath(start, at) == null) continue; // только туда, куда можно дойти
                 list.Add(new DepositSpot { Material = material, Position = at });
                 placed++;
             }
