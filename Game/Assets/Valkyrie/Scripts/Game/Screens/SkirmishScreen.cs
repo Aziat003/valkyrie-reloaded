@@ -1,0 +1,177 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
+using Valkyrie.Game.Skirmishes;
+using Valkyrie.Game.UI;
+
+namespace Valkyrie.Game.Screens
+{
+    /// <summary>Интерфейс личного боя: здоровье, выносливость, мана, остаток врагов, подсказки и итог.</summary>
+    public class SkirmishScreen
+    {
+        private static readonly Color HealthColor = new Color(0.78f, 0.24f, 0.20f);
+        private static readonly Color StaminaColor = new Color(0.86f, 0.72f, 0.30f);
+        private static readonly Color ManaColor = new Color(0.32f, 0.60f, 0.90f);
+
+        public void Draw(GameRoot root)
+        {
+            Skirmish k = root.CurrentSkirmish;
+            SkirmishView view = root.SkirmishView;
+            if (k == null) return;
+
+            DrawNumbers(view);
+            DrawHurtEdges(view);
+            DrawHero(root, k);
+            DrawFoes(root, k);
+
+            if (k.Outcome != SkirmishOutcome.InProgress)
+            {
+                if (view.EndShown) DrawResult(root, k);
+                return;
+            }
+            if (view.Paused) { DrawPause(root, k, view); return; }
+
+            if (k.EdgeCloseness > 0.8f)
+            {
+                var warn = new Rect(Ui.Width / 2 - 330, 130, 660, 46);
+                Ui.Fill(warn, new Color(0, 0, 0, 0.7f));
+                GUI.Label(warn, Ui.Colored("За вешками вы отойдёте к своей армии", Ui.Accent), Ui.Center);
+            }
+            string help = "ЛКМ — удар · ПКМ — блок · Пробел — уклонение · Q — волна силы · Shift — бег · Esc — пауза";
+            float width = Ui.Small.CalcSize(new GUIContent(help)).x + 24f;
+            var r = new Rect(Ui.Width / 2 - width / 2, Ui.Height - 34, width, 26);
+            Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
+            GUI.Label(r, help, new GUIStyle(Ui.SmallCenter) { wordWrap = false });
+        }
+
+        private static void Bar(Rect r, float share, Color color, string text)
+        {
+            Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), new Color(0, 0, 0, 0.75f));
+            Ui.Fill(new Rect(r.x, r.y, r.width * Mathf.Clamp01(share), r.height), color);
+            if (text != null) GUI.Label(r, text, new GUIStyle(Ui.SmallCenter) { normal = { textColor = Color.white } });
+        }
+
+        private static void DrawHero(GameRoot root, Skirmish k)
+        {
+            float x = 28, y = Ui.Height - 142;
+            var panel = new Rect(x - 12, y - 42, 384, 136);
+            Ui.Fill(panel, new Color(0.05f, 0.06f, 0.08f, 0.6f));
+            GUI.Label(new Rect(x, y - 38, 360, 30), "<b>" + root.Session.State.Hero.Name + "</b>, ур. " + root.Session.State.Hero.Level, Ui.Label);
+            Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.RoundToInt(k.HeroMaxHealth));
+            Bar(new Rect(x, y + 32, 360, 12), k.HeroStamina / Skirmish.MaxStamina, StaminaColor, null);
+            int max = root.Session.State.Hero.MaxMana;
+            Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.Settings.WaveManaCost);
+        }
+
+        private static void DrawFoes(GameRoot root, Skirmish k)
+        {
+            var r = new Rect(Ui.Width / 2 - 260, 18, 520, 66);
+            Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
+            GUI.Label(new Rect(r.x, r.y + 4, r.width, 28), root.Session.Content.Encounter(k.EncounterId).Name + ": осталось " + k.FoesLeft + " из " + k.VanguardSize, Ui.Center);
+            Bar(new Rect(r.x + 20, r.y + 40, r.width - 40, 12), k.FoesLeft / (float)k.VanguardSize, Ui.EnemyColor, null);
+        }
+
+        private static void DrawNumbers(SkirmishView view)
+        {
+            foreach (SkirmishView.FloatingText t in view.Texts)
+            {
+                Vector2 g;
+                if (!view.ToGui(t.Position + Vector3.up * t.Age * 1.4f, out g)) continue;
+                Color c = t.Color;
+                c.a = Mathf.Clamp01((0.9f - t.Age) * 3f);
+                var style = new GUIStyle(Ui.Center) { fontSize = t.Big ? 30 : 22, fontStyle = FontStyle.Bold, wordWrap = false };
+                var r = new Rect(g.x - 100, g.y - 20, 200, 40);
+                style.normal.textColor = new Color(0, 0, 0, c.a * 0.8f);
+                GUI.Label(new Rect(r.x + 2, r.y + 2, r.width, r.height), t.Text, style);
+                style.normal.textColor = c;
+                GUI.Label(r, t.Text, style);
+            }
+        }
+
+        /// <summary>Красные края экрана после пропущенного удара и при малом здоровье.</summary>
+        private static void DrawHurtEdges(SkirmishView view)
+        {
+            float a = view.HurtFlash;
+            if (a <= 0.01f) return;
+            for (int i = 0; i < 6; i++)
+            {
+                float w = 18f * (6 - i);
+                var c = new Color(0.7f, 0.05f, 0.03f, a * 0.11f);
+                Ui.Fill(new Rect(0, 0, Ui.Width, w), c);
+                Ui.Fill(new Rect(0, Ui.Height - w, Ui.Width, w), c);
+                Ui.Fill(new Rect(0, w, w, Ui.Height - 2 * w), c);
+                Ui.Fill(new Rect(Ui.Width - w, w, w, Ui.Height - 2 * w), c);
+            }
+        }
+
+        private static Rect Window(float height, string title)
+        {
+            Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.35f));
+            var r = new Rect(Ui.Width / 2 - 400, Ui.Height / 2 - height / 2, 800, height);
+            Ui.PanelBox(r);
+            GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 42), title, new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
+            return r;
+        }
+
+        private static void DrawPause(GameRoot root, Skirmish k, SkirmishView view)
+        {
+            Rect r = Window(430, view.Started ? "Пауза" : "Один против передового отряда");
+            SkirmishSettings s = k.Settings;
+            string text =
+                "Навстречу выйдут " + Ui.Colored(k.VanguardSize.ToString(), Ui.Bad) + " врагов. Кого сразите, тот не выйдет на битву.\n\n" +
+                Ui.Colored("WASD", Ui.Accent) + " — двигаться, " + Ui.Colored("мышь", Ui.Accent) + " — смотреть, " + Ui.Colored("Shift", Ui.Accent) + " — бежать\n" +
+                Ui.Colored("Левая кнопка", Ui.Accent) + " — удар, третий подряд самый сильный\n" +
+                Ui.Colored("Правая кнопка", Ui.Accent) + " — блок; поднятый в последний миг отбивает удар и открывает врага\n" +
+                Ui.Colored("Пробел", Ui.Accent) + " — уклонение, " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + s.WaveManaCost + " маны\n\n" +
+                "Красный след под врагом — он замахнулся. Уйти к армии можно за край с вешками.\n" +
+                Ui.Colored("Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
+            GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 270), text, Ui.Body);
+            bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+            if (Ui.Btn(new Rect(r.x + r.width / 2 - 170, r.yMax - 76, 340, 54), view.Started ? "Продолжить" : "К бою", true, Ui.BigButton) || enter)
+            {
+                if (enter) Event.current.Use();
+                view.Resume();
+            }
+        }
+
+        private static void DrawResult(GameRoot root, Skirmish k)
+        {
+            SkirmishResult res = root.SkirmishResult;
+            string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Предводитель ранен" : "Отход к армии";
+            Rect r = Window(380, title);
+            string text = "Сражено врагов: " + Ui.Colored(res.Slain.ToString(), Ui.Accent) + " из " + res.VanguardSize + "\n" +
+                          "На битву не выйдут: " + Ui.Colored(LossesText(root, res), Ui.Good) + "\n";
+            foreach (string m in res.Messages) text += "\n" + m;
+            GUI.Label(new Rect(r.x + 36, r.y + 70, r.width - 72, 220), text, Ui.Body);
+            if (Ui.Btn(new Rect(r.x + r.width / 2 - 170, r.yMax - 76, 340, 54), "К битве армий", true, Ui.BigButton)) root.BattleAfterSkirmish();
+        }
+
+        private static string LossesText(GameRoot root, SkirmishResult res)
+        {
+            EncounterDef enc = root.Session.Content.Encounter(res.EncounterId);
+            var parts = new List<string>();
+            var byUnit = new Dictionary<string, int>();
+            for (int i = 0; i < res.LossesByStack.Length; i++)
+            {
+                if (res.LossesByStack[i] <= 0) continue;
+                int n;
+                byUnit.TryGetValue(enc.Enemies[i].UnitId, out n);
+                byUnit[enc.Enemies[i].UnitId] = n + res.LossesByStack[i];
+            }
+            foreach (KeyValuePair<string, int> p in byUnit) parts.Add(root.Session.Content.Unit(p.Key).NamePlural + " ×" + p.Value);
+            return parts.Count == 0 ? "никто не выбыл" : string.Join(", ", parts.ToArray());
+        }
+
+        /// <summary>Кнопка «Выйти самому» с подсказкой, почему нельзя или что это даст. Общая для всех экранов, откуда начинается битва.</summary>
+        public static bool AloneButton(GameRoot root, Rect r, string encounterId)
+        {
+            string reason;
+            GameSession s = root.Session;
+            bool can = s.CanSkirmish(encounterId, out reason);
+            bool pressed = Ui.Btn(r, can ? "Выйти самому" : s.HeroIsInjured ? "Ранен: " + s.HeroInjuryDaysLeft + " дн." : "Выйти самому", can, Ui.BigButton);
+            return pressed;
+        }
+    }
+}

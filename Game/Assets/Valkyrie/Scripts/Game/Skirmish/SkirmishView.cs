@@ -1,0 +1,412 @@
+using System.Collections.Generic;
+using UnityEngine;
+using Valkyrie.Core.Skirmish;
+using Valkyrie.Core.World;
+using Valkyrie.Game.World;
+
+namespace Valkyrie.Game.Skirmishes
+{
+    /// <summary>
+    /// Личный бой на экране: читает ввод, двигает время в Skirmish и показывает героя, врагов и удары.
+    /// Пейзаж берётся у открытого мира, камера и фигура героя с ним общие.
+    /// </summary>
+    public class SkirmishView : MonoBehaviour
+    {
+        public class FloatingText
+        {
+            public string Text;
+            public Vector3 Position;
+            public Color Color;
+            public bool Big;
+            public float Age;
+        }
+
+        private class FoeActor
+        {
+            public SkirmishFoe Foe;
+            public Transform Root;
+            public Transform Mark;     // красный след: враг замахнулся
+            public float Phase;
+            public float Flinch;       // дёргается от удара
+            public float Arrive;       // выходит из земли тумана
+        }
+
+        private class Flash
+        {
+            public Transform T;
+            public float Age, Life;
+            public Vector3 From, To;
+        }
+
+        public readonly List<FloatingText> Texts = new List<FloatingText>();
+        public Skirmish Skirmish { get; private set; }
+        public bool Started { get; private set; }
+        public bool Paused { get; private set; }
+        public float HurtFlash { get; private set; }
+        /// <summary>Пора показать итог (после короткой паузы на последний удар).</summary>
+        public bool EndShown { get { return _sinceEnd > 1.3f; } }
+
+        private WorldMap _map;
+        private WorldMaterials _mats;
+        private Camera _camera;
+        private readonly ThirdPersonCamera _rig = new ThirdPersonCamera();
+        private Transform _root;
+        private HeroFigure _hero;
+        private Transform _shield;
+        private readonly List<FoeActor> _foes = new List<FoeActor>();
+        private readonly List<Flash> _flashes = new List<Flash>();
+        private int _eventsRead;
+        private float _freeze;      // короткая остановка времени на сильном ударе
+        private float _shake;
+        private float _sinceEnd;
+        private bool _attack, _dodge, _wave;
+
+        // ==================================================================
+        // Начало и конец
+        // ==================================================================
+
+        public void Begin(Skirmish skirmish, WorldMap map, WorldMaterials mats, Camera cam)
+        {
+            End();
+            Skirmish = skirmish;
+            _map = map;
+            _mats = mats;
+            _camera = cam;
+            _eventsRead = 0;
+            _sinceEnd = _freeze = _shake = HurtFlash = 0f;
+            _attack = _dodge = _wave = false;
+            Started = false;
+            Paused = true;
+
+            _root = new GameObject("Личный бой").transform;
+            _root.SetParent(transform, false);
+            _hero = WorldModels.Hero(_root, _mats);
+            _shield = SkirmishModels.Arc("Блок", _root, _mats, 0.95f, 1.12f, 130f, SkirmishModels.Gold, 1.2f);
+            const int stakes = 28;
+            for (int i = 0; i < stakes; i++)
+            {
+                float a = i * 2f * Mathf.PI / stakes, r = skirmish.Settings.ArenaRadius;
+                float x = skirmish.Center.X + Mathf.Sin(a) * r, z = skirmish.Center.Z + Mathf.Cos(a) * r;
+                float ground = _map.StandHeight(x, z);
+                if (ground < -0.8f) continue; // в глубокой воде вешек нет, туда и не зайти
+                Transform s = SkirmishModels.Stake(_root, _mats);
+                s.localPosition = new Vector3(x, ground, z);
+                s.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+            }
+
+            _rig.Yaw = skirmish.HeroHeading;
+            _rig.Pitch = 20f;
+            _rig.Distance = 7.5f;
+            ReadEvents();
+            Show(0f);
+            PlaceCamera(0f);
+        }
+
+        public void End()
+        {
+            if (_root != null) Destroy(_root.gameObject);
+            _root = null;
+            Skirmish = null;
+            _foes.Clear();
+            _flashes.Clear();
+            Texts.Clear();
+            ThirdPersonCamera.CaptureCursor(false);
+        }
+
+        public void Resume()
+        {
+            Started = true;
+            Paused = false;
+            ThirdPersonCamera.CaptureCursor(true);
+        }
+
+        public void Pause()
+        {
+            Paused = true;
+            ThirdPersonCamera.CaptureCursor(false);
+        }
+
+        private void OnApplicationFocus(bool focus)
+        {
+            if (!focus && Skirmish != null && Skirmish.Outcome == SkirmishOutcome.InProgress) Pause();
+        }
+
+        // ==================================================================
+        // Каждый кадр
+        // ==================================================================
+
+        private void Update()
+        {
+            if (Skirmish == null) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            bool running = Skirmish.Outcome == SkirmishOutcome.InProgress;
+            if (running && !Paused)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) Pause();
+                else
+                {
+                    _rig.ReadInput();
+                    // Нажатия копятся, чтобы не пропасть во время остановки времени
+                    _attack |= Input.GetMouseButtonDown(0);
+                    _dodge |= Input.GetKeyDown(KeyCode.Space);
+                    _wave |= Input.GetKeyDown(KeyCode.Q);
+                    if (_freeze > 0f) _freeze -= dt;
+                    else Advance(dt, ReadInput());
+                }
+            }
+            if (!running)
+            {
+                if (_sinceEnd <= 0f) ThirdPersonCamera.CaptureCursor(false);
+                _sinceEnd += dt;
+            }
+            ReadEvents();
+            if (!Paused) Show(dt);
+        }
+
+        private void LateUpdate()
+        {
+            if (Skirmish != null) PlaceCamera(Mathf.Min(Time.deltaTime, 0.05f));
+        }
+
+        private SkirmishInput ReadInput()
+        {
+            float x = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
+            float z = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
+            Quaternion yaw = Quaternion.Euler(0f, _rig.Yaw, 0f);
+            Vector3 move = yaw * Vector3.ClampMagnitude(new Vector3(x, 0f, z), 1f);
+            Vector3 aim = yaw * Vector3.forward;
+            var input = new SkirmishInput
+            {
+                MoveX = move.x, MoveZ = move.z, AimX = aim.x, AimZ = aim.z,
+                Run = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
+                Block = Input.GetMouseButton(1),
+                Attack = _attack, Dodge = _dodge, Wave = _wave
+            };
+            _attack = _dodge = _wave = false;
+            return input;
+        }
+
+        /// <summary>Продвинуть бой. Открыт для проверочных снимков: там ввод задаёт код.</summary>
+        public void Advance(float dt, SkirmishInput input) { Skirmish.Step(dt, input); }
+
+        // ==================================================================
+        // События боя: цифры, вспышки, тряска
+        // ==================================================================
+
+        private void ReadEvents()
+        {
+            for (; _eventsRead < Skirmish.Events.Count; _eventsRead++)
+            {
+                SkirmishEvent e = Skirmish.Events[_eventsRead];
+                Vector3 at = Ground(e.Position);
+                switch (e.Type)
+                {
+                    case SkirmishEventType.FoeArrived:
+                        AddFoe(Skirmish.Foes.Find(f => f.Id == e.FoeId));
+                        break;
+                    case SkirmishEventType.HeroSwing:
+                    {
+                        bool finisher = e.Amount == 2;
+                        Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? 1.7f : 2.0f, finisher ? 2.9f : 2.5f, 120f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
+                        arc.localRotation = Quaternion.Euler(e.Amount == 1 ? -8f : 8f, Skirmish.HeroHeading, e.Amount == 1 ? 14f : -14f);
+                        AddFlash(arc, at + Vector3.up * 1.15f, finisher ? 0.34f : 0.22f, new Vector3(0.35f, 1f, 0.35f), Vector3.one);
+                        break;
+                    }
+                    case SkirmishEventType.FoeHit:
+                        Hit(e, at, false);
+                        break;
+                    case SkirmishEventType.FoeKilled:
+                        Hit(e, at, true);
+                        _freeze = 0.06f;
+                        _shake = Mathf.Max(_shake, 0.12f);
+                        break;
+                    case SkirmishEventType.HeroHit:
+                        AddText("−" + e.Amount, at + Vector3.up * 2.1f, SkirmishModels.Danger, true);
+                        HurtFlash = 1f;
+                        _shake = 0.3f;
+                        break;
+                    case SkirmishEventType.Blocked:
+                        AddText("Блок −" + e.Amount, at + Vector3.up * 2.1f, new Color(0.85f, 0.85f, 0.85f), false);
+                        _shake = Mathf.Max(_shake, 0.12f);
+                        break;
+                    case SkirmishEventType.Parried:
+                        AddText("Отбито!", at + Vector3.up * 2.2f, SkirmishModels.Gold, true);
+                        AddFlash(SkirmishModels.Arc("Отбив", _root, _mats, 1.0f, 1.35f, 360f, SkirmishModels.Gold), at + Vector3.up * 1.2f, 0.25f, Vector3.one * 0.6f, Vector3.one * 1.5f);
+                        _freeze = 0.08f;
+                        break;
+                    case SkirmishEventType.Wave:
+                    {
+                        float r = Skirmish.Settings.WaveRadius;
+                        for (int i = 0; i < 3; i++)
+                            AddFlash(SkirmishModels.Arc("Волна силы", _root, _mats, 0.90f, 1f, 360f, SkirmishModels.Water), at + Vector3.up * (0.25f + 0.35f * i), 0.45f + 0.08f * i, new Vector3(0.8f, 1f, 0.8f), new Vector3(r, 1f, r));
+                        _shake = 0.25f;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private void Hit(SkirmishEvent e, Vector3 at, bool killed)
+        {
+            AddText(e.Amount.ToString(), at + Vector3.up * 2.2f, killed ? SkirmishModels.Gold : Color.white, killed);
+            foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) a.Flinch = 1f;
+        }
+
+        private void AddText(string text, Vector3 at, Color color, bool big)
+        {
+            Texts.Add(new FloatingText { Text = text, Position = at, Color = color, Big = big });
+        }
+
+        private void AddFlash(Transform t, Vector3 at, float life, Vector3 from, Vector3 to)
+        {
+            t.localPosition = at;
+            t.localScale = from;
+            _flashes.Add(new Flash { T = t, Life = life, From = from, To = to });
+        }
+
+        private void AddFoe(SkirmishFoe f)
+        {
+            var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
+            a.Mark = SkirmishModels.Arc("Замах", _root, _mats, f.Reach - 0.25f, f.Reach + 0.25f, 100f, SkirmishModels.Danger);
+            a.Mark.gameObject.SetActive(false);
+            _foes.Add(a);
+        }
+
+        // ==================================================================
+        // Фигуры
+        // ==================================================================
+
+        private Vector3 Ground(WorldPoint p) { return new Vector3(p.X, _map.StandHeight(p.X, p.Z), p.Z); }
+
+        private void Show(float dt)
+        {
+            HurtFlash = Mathf.MoveTowards(HurtFlash, Skirmish.HeroHealth < Skirmish.HeroMaxHealth * 0.25f ? 0.45f : 0f, dt * 1.8f);
+            _shake = Mathf.MoveTowards(_shake, 0f, dt * 0.9f);
+            ShowHero(dt);
+            foreach (FoeActor a in _foes) ShowFoe(a, dt);
+            for (int i = Texts.Count - 1; i >= 0; i--)
+                if ((Texts[i].Age += dt) > 0.9f) Texts.RemoveAt(i);
+            for (int i = _flashes.Count - 1; i >= 0; i--)
+            {
+                Flash f = _flashes[i];
+                f.Age += dt;
+                float t = f.Age / f.Life;
+                if (t >= 1f) { Destroy(f.T.gameObject); _flashes.RemoveAt(i); continue; }
+                f.T.localScale = Vector3.Lerp(f.From, f.To, 1f - (1f - t) * (1f - t));
+            }
+        }
+
+        private void ShowHero(float dt)
+        {
+            Skirmish k = Skirmish;
+            Transform t = _hero.transform;
+            t.localPosition = Ground(k.HeroPosition);
+            t.localRotation = Quaternion.Euler(0f, k.HeroHeading, 0f);
+            _hero.Animate(k.Action == HeroAction.Free ? k.HeroSpeed : 0f, true, dt);
+            _shield.gameObject.SetActive(k.Blocking);
+            _shield.localPosition = t.localPosition;
+            _shield.localRotation = t.localRotation;
+
+            switch (k.Action)
+            {
+                case HeroAction.Attack:
+                {
+                    bool finisher = k.ComboStep == 2;
+                    float u = Mathf.Clamp01(k.ActionTime / (finisher ? Skirmish.FinisherTime : Skirmish.AttackTime));
+                    // Замах — первая четверть, удар — до половины, дальше возврат
+                    float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
+                    float side = k.ComboStep == 1 ? -1f : 1f;
+                    if (finisher) _hero.RightArm.localRotation = Quaternion.Euler(-70f + swing * 75f, 0f, 0f);
+                    else _hero.RightArm.localRotation = Quaternion.Euler(-80f, -swing * side * 75f, 0f);
+                    t.localRotation *= Quaternion.Euler(finisher ? swing * 12f : 0f, -swing * side * 22f, 0f);
+                    break;
+                }
+                case HeroAction.Dodge:
+                {
+                    float u = Mathf.Clamp01(k.ActionTime / Skirmish.DodgeTime);
+                    float lean = Mathf.Sin(u * Mathf.PI);
+                    t.localRotation *= Quaternion.Euler(lean * 38f, 0f, 0f);
+                    t.localPosition += Vector3.down * lean * 0.25f;
+                    break;
+                }
+                case HeroAction.Wave:
+                    _hero.RightArm.localRotation = Quaternion.Euler(-160f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.WaveTime) * Mathf.PI), 0f, 0f);
+                    break;
+                case HeroAction.Stagger:
+                    t.localRotation *= Quaternion.Euler(-14f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / 0.32f) * Mathf.PI), 0f, 0f);
+                    break;
+                case HeroAction.Down:
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, _sinceEnd / 0.7f);
+                    t.localRotation *= Quaternion.Euler(-86f * u, 0f, 0f);
+                    t.localPosition += Vector3.up * 0.25f * u;
+                    break;
+                }
+                default:
+                    if (k.Blocking) _hero.RightArm.localRotation = Quaternion.Euler(-75f, -35f, 0f);
+                    break;
+            }
+        }
+
+        private void ShowFoe(FoeActor a, float dt)
+        {
+            SkirmishFoe f = a.Foe;
+            if (!a.Root.gameObject.activeSelf) return;
+            a.Flinch = Mathf.MoveTowards(a.Flinch, 0f, dt * 5f);
+            a.Arrive = Mathf.MoveTowards(a.Arrive, 1f, dt * 1.6f);
+            a.Phase += dt * (f.Moving > 0.3f ? 4f + f.Moving * 1.6f : 1.6f);
+            bool floats = f.Flanks;
+            float bob = floats ? 0.18f + 0.12f * Mathf.Sin(a.Phase * 0.5f) : Mathf.Abs(Mathf.Sin(a.Phase)) * (f.Moving > 0.3f ? 0.16f : 0.03f);
+            float pitch = 0f, forward = 0f, sink = 0f;
+            a.Mark.gameObject.SetActive(f.Action == FoeAction.Windup);
+            switch (f.Action)
+            {
+                case FoeAction.Windup:
+                {
+                    float u = Mathf.Clamp01(f.ActionTime / f.WindupTime);
+                    pitch = -24f * u;
+                    forward = -0.35f * u;
+                    a.Mark.localPosition = Ground(f.Position) + Vector3.up * 0.12f;
+                    a.Mark.localRotation = Quaternion.Euler(0f, f.Heading, 0f);
+                    a.Mark.localScale = Vector3.one * Mathf.Lerp(0.35f, 1f, u);
+                    break;
+                }
+                case FoeAction.Recover:
+                {
+                    float u = Mathf.Clamp01(1f - f.ActionTime / 0.35f);
+                    pitch = 34f * u;
+                    forward = 0.9f * u;
+                    break;
+                }
+                case FoeAction.Stagger:
+                    pitch = -16f;
+                    break;
+                case FoeAction.Dead:
+                    pitch = -85f * Mathf.Clamp01(f.ActionTime / 0.35f);
+                    sink = Mathf.Max(0f, f.ActionTime - 0.9f) * 1.2f;
+                    bob = 0f;
+                    f.ActionTime += Skirmish.Outcome == SkirmishOutcome.InProgress ? 0f : dt;
+                    if (sink > 1.6f) a.Root.gameObject.SetActive(false);
+                    break;
+            }
+            Quaternion facing = Quaternion.Euler(0f, f.Heading, 0f);
+            a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward + Vector3.up * (bob - sink - (1f - a.Arrive) * 2.2f);
+            a.Root.localRotation = facing * Quaternion.Euler(pitch - a.Flinch * 14f, 0f, Mathf.Sin(a.Phase) * 3f);
+        }
+
+        private void PlaceCamera(float dt)
+        {
+            Vector3 focus = Ground(Skirmish.HeroPosition) + Vector3.up * 1.6f;
+            if (_shake > 0f) focus += Random.insideUnitSphere * _shake * 0.35f;
+            _rig.Place(_camera, focus, _map, dt);
+        }
+
+        /// <summary>Точка мира в координатах интерфейса.</summary>
+        public bool ToGui(Vector3 world, out Vector2 gui)
+        {
+            Vector3 s = _camera.WorldToScreenPoint(world);
+            gui = new Vector2(s.x / UI.Ui.Scale, (Screen.height - s.y) / UI.Ui.Scale);
+            return s.z > 0.5f;
+        }
+    }
+}
