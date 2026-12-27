@@ -41,6 +41,7 @@ namespace Valkyrie.Core.Content
             AddSpells(c);
             AddEncounters(c);
             UntalWorld.AddEncounters(c);
+            HollowWorld.AddEncounters(c);
             AddMap(c);
             AddEvents(c);
 

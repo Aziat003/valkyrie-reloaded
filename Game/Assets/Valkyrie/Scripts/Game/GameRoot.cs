@@ -62,7 +62,9 @@ namespace Valkyrie.Game
         private float _toastTimer;
         private float _aiTimer;
         private Camera _camera;
-        private WorldMap _worldMap;      // рельеф одинаков для всех партий, строим один раз
+        private WorldMap _worldMap;      // локация, которая сейчас на экране
+        private List<WorldDef> _worldDefs;
+        private readonly Dictionary<string, WorldMap> _maps = new Dictionary<string, WorldMap>(); // рельеф одинаков для всех партий
         private FoePackDef _worldFoe;    // стая, с которой идёт бой
         private string _lastEncounterId;
         private float _worldSaveTimer;
@@ -225,10 +227,24 @@ namespace Valkyrie.Game
         private void SetSession(GameSession session)
         {
             Session = session;
-            if (_worldMap == null) _worldMap = new WorldMap(UntalWorld.Create());
-            World = new WorldSession(session, _worldMap);
-            WorldView.Bind(World, _camera);
+            World = null;
+            EnterLand(session.State.CurrentNodeId);
             _worldFoe = null;
+        }
+
+        /// <summary>
+        /// Подключить локацию, в которой лежит точка карты. Если эта земля ещё не сделана
+        /// открытым миром, остаётся прежняя (она нужна как место для личного боя).
+        /// </summary>
+        private void EnterLand(string nodeId)
+        {
+            if (_worldDefs == null) _worldDefs = WorldCatalog.CreateAll();
+            WorldDef def = _worldDefs.Find(d => d.NodeIds.Contains(nodeId));
+            if (def == null) def = World != null ? World.Def : _worldDefs[0];
+            if (World != null && World.Def == def) return;
+            if (!_maps.TryGetValue(def.Id, out _worldMap)) _maps[def.Id] = _worldMap = new WorldMap(def);
+            World = new WorldSession(Session, _worldMap);
+            WorldView.Bind(World, _camera);
         }
 
         /// <summary>Герой вошёл в стойбище пешком: сначала просьбы жителей, потом экран поселения.</summary>
@@ -394,30 +410,30 @@ namespace Valkyrie.Game
 
         public void TravelTo(string nodeId)
         {
+            string from = Session.State.CurrentNodeId;
             TravelResult r = Session.Travel(nodeId);
             Toast(r.Message);
             if (!r.Success) return;
-            if (World.HeroIsHere) PlaceHeroInWorld(nodeId);
+            PlaceHeroInWorld(nodeId, from);
             StoryEventDef ev = Session.NextEvent(EventTrigger.EnterNode, nodeId);
             if (ev != null) ShowEvent(ev, AfterArrival);
             else AfterArrival();
         }
 
-        private void PlaceHeroInWorld(string nodeId)
+        private void PlaceHeroInWorld(string nodeId, string fromNodeId = null)
         {
-            World.PlaceHeroAt(nodeId);
+            EnterLand(nodeId);
+            if (!World.HeroIsHere) return; // эта земля пока только на карте
+            float heading = World.PlaceHeroAt(nodeId, fromNodeId);
             WorldView.SyncHero();
+            WorldView.Face(heading);
         }
 
         private void AfterArrival()
         {
-            MapNodeDef node = Session.CurrentNode;
-            if (node.Type == NodeType.Settlement)
-            {
-                ShowSettlementEventsThen(() => GoToMapOrPlace());
-                return;
-            }
-            GoToMapOrPlace();
+            // В открытом мире жители говорят с героиней, когда она войдёт в само стойбище
+            if (Session.CurrentNode.Type == NodeType.Settlement && !World.HeroIsHere) ShowSettlementEventsThen(GoToMapOrPlace);
+            else GoToMapOrPlace();
         }
 
         /// <summary>Просьбы жителей показываются по очереди при заходе в стойбище.</summary>

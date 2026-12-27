@@ -26,6 +26,7 @@ namespace Valkyrie.Core.World
     {
         Camp,       // стойбище: открывает экран поселения
         Talk,       // человек, с которым можно поговорить
+        Spring,     // целебный ключ: раз в несколько дней поднимает раненых
         Stones,     // камни силы: один раз восстанавливают ману и мораль
         Landmark,   // просто примечательное место
         Exit        // дорога в соседнюю точку карты региона
@@ -54,6 +55,7 @@ namespace Valkyrie.Core.World
         public string EncounterId;
         public string NodeId;            // если стая стоит на точке карты региона
         public WorldPoint Home;
+        public WorldPoint? Approach;     // где появляется герой, придя к стае по карте региона
         public float RoamRadius = 10f;
         public float SightRadius = 24f;  // с какого расстояния замечает героя
         public float LeashRadius = 45f;  // дальше от дома не гонится
@@ -83,10 +85,14 @@ namespace Valkyrie.Core.World
         public WorldPoint Position;
     }
 
-    /// <summary>Когда сорвана трава на месте с номером Index. Через несколько дней вырастает снова.</summary>
+    /// <summary>
+    /// Когда сорвана трава на месте с номером Index. Через несколько дней вырастает снова.
+    /// World — id локации, пустая строка в старых сохранениях означает берег Унталя.
+    /// </summary>
     [Serializable]
     public class HerbPick
     {
+        public string World = "";
         public int Index;
         public int Day;
     }
@@ -122,6 +128,12 @@ namespace Valkyrie.Core.World
         public string Name;
         public float Size = 320f;        // играбельный квадрат от 0 до Size
         public uint Seed = 7;
+        public WorldPoint Start;         // где появляется герой, если неизвестно, откуда он пришёл
+        public string BackLabel;         // кнопка возврата с карты региона
+        public string FoesGoal;          // цель «победить все стаи»
+        public bool HasLake = true;      // южнее линии берега озеро; иначе горы со всех сторон
+        /// <summary>Дно долин. Если задано, земля вокруг поднимается крутыми склонами.</summary>
+        public readonly List<WorldPoint[]> Valleys = new List<WorldPoint[]>();
         public readonly List<string> NodeIds = new List<string>(); // точки карты региона внутри локации
         public readonly List<PlaceDef> Places = new List<PlaceDef>();
         public readonly List<FoePackDef> Foes = new List<FoePackDef>();
@@ -129,6 +141,8 @@ namespace Valkyrie.Core.World
         public readonly List<StructureDef> Structures = new List<StructureDef>();
         public readonly List<WorldPoint[]> Roads = new List<WorldPoint[]>();
         public WorldPoint[] River;
+        public float RiverBed = 3.5f;    // полуширина самого глубокого места
+        public float RiverBank = 24f;    // на таком расстоянии от русла берег уже обычный
         public WorldPoint Bridge;        // мост идёт с запада на восток
         public WorldPoint Ford;
         public WorldPoint Island;
@@ -137,6 +151,15 @@ namespace Valkyrie.Core.World
         public void Build(StructureKind kind, float x, float z, float rotation, float blockRadius, float scale = 1f)
         {
             Structures.Add(new StructureDef { Kind = kind, Position = new WorldPoint(x, z), Rotation = rotation, BlockRadius = blockRadius, Scale = scale });
+        }
+
+        /// <summary>Стойбище этой локации или null.</summary>
+        public PlaceDef Camp { get { return Places.Find(p => p.Kind == PlaceKind.Camp); } }
+
+        /// <summary>Дорога из точки карты fromNode в точку toNode или null.</summary>
+        public PlaceDef Exit(string fromNode, string toNode)
+        {
+            return Places.Find(p => p.Kind == PlaceKind.Exit && p.ExitFromNodeId == fromNode && p.NodeId == toNode);
         }
 
         public PlaceDef Place(string id)
@@ -157,12 +180,14 @@ namespace Valkyrie.Core.World
     public class WorldState
     {
         public bool Placed;       // позиция героя уже задана
+        public string WorldId = ""; // в какой локации; в старых сохранениях пусто, это берег Унталя
         public float HeroX;
         public float HeroZ;
         public List<string> Found = new List<string>();        // найденные места
         public List<string> Collected = new List<string>();    // подобранные находки
         public List<string> DefeatedFoes = new List<string>(); // побеждённые стаи
         public bool StonesUsed;
+        public int SpringReadyDay; // с какого дня целебный ключ снова помогает
         public bool Mounted;      // герой в седле
         public bool HorsePlaced;
         public float HorseX;
