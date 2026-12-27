@@ -36,6 +36,18 @@ namespace Valkyrie.Tests
             Assert.AreEqual("mentor_lesson", _s.NextEvent(EventTrigger.VisitSettlement, "camp").Id);
         }
 
+        /// <summary>Пока копьё у могилы не взято, в личный бой идти не с чем.</summary>
+        [Test]
+        public void Unarmed_HeroCannotFightAlone()
+        {
+            _s.State.Flags.Add(StoryContent.FlagShoreStart);
+            string reason;
+            Assert.IsFalse(_s.CanSkirmish("e_shore", out reason));
+            StringAssert.Contains("копьё", reason);
+            _s.State.Flags.Add(StoryContent.FlagSpearTaken);
+            Assert.IsTrue(_s.CanSkirmish("e_shore", out reason), reason);
+        }
+
         /// <summary>Начало: берег, копьё у могилы, потом встреча у костров и первый бой.</summary>
         [Test]
         public void Opening_LeadsFromTheGraveToTheCampToTheShore()
