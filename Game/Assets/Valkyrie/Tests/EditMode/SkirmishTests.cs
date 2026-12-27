@@ -51,7 +51,7 @@ namespace Valkyrie.Tests
                 if (f != null)
                 {
                     input = Toward(k.HeroPosition, f.Position);
-                    if (f.Position.DistanceTo(k.HeroPosition) < (k.Style.IsRanged ? 10f : k.Style.Reach - 0.4f))
+                    if (f.Position.DistanceTo(k.HeroPosition) < (k.Style.IsRanged ? k.Style.Reach - 3f : k.Style.Reach - 0.4f))
                     {
                         input.MoveX = input.MoveZ = 0f;
                         input.Attack = i % 8 == 0;
@@ -237,7 +237,7 @@ namespace Valkyrie.Tests
         public void Balance_StarterWeaponsAreComparable()
         {
             foreach (string enc in new[] { "e_shore", "e_hollow", "e_burnt", "e_ford" })
-                foreach (string weapon in new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff0, WeaponContent.Spear2 })
+                foreach (string weapon in new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff0, WeaponContent.Bow0, WeaponContent.Axe1, WeaponContent.Spear2 })
                 {
                     int n = 0;
                     float time = 0, share = 0;

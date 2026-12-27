@@ -44,7 +44,7 @@ namespace Valkyrie.Game.Screens
             GameSession s = root.Session;
             Ui.PanelBox(area);
             GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 36), "Мастерская", Ui.Header);
-            float y = area.y + 50, step = Mathf.Min(82f, (area.height - 50 - 74) / 8f);
+            float y = area.y + 50, step = Mathf.Min(82f, (area.height - 50 - 74) / 10f);
             foreach (WeaponDef w in s.Content.Weapons.Values)
             {
                 if (w.Tier == 0) continue;
@@ -54,11 +54,11 @@ namespace Valkyrie.Game.Screens
                 bool can = s.CanCraft(w, out reason);
                 int have = s.Crafting.Store.FindAll(id => id == w.Id).Count;
                 float textW = row.width - 150;
-                GUI.Label(new Rect(row.x + 10, row.y + 3, textW, 24), "<b>" + Ui.Colored(w.Name, Ui.Accent) + "</b>" + (have > 0 ? Ui.Colored("  в запасе: " + have, Ui.Good) : ""), Ui.Label);
-                GUI.Label(new Rect(row.x + 10, row.y + 27, row.width - 20, 22), Bonus(w), OneLine);
+                GUI.Label(new Rect(row.x + 10, row.y + 1, textW, 24), "<b>" + Ui.Colored(w.Name, Ui.Accent) + "</b>" + (have > 0 ? Ui.Colored("  в запасе: " + have, Ui.Good) : ""), Ui.Label);
+                GUI.Label(new Rect(row.x + 10, row.y + 23, row.width - 20, 22), Bonus(w), OneLine);
                 string cost = Cost("дерево ", w.Wood, s.Crafting.Wood) + "   " + Cost("камень ", w.Stone, s.Crafting.Stone) + "   " + Cost("золото ", w.Gold, s.State.Gold)
                             + (s.State.BattlesWon < w.MinBattlesWon ? Ui.Colored("   побед " + s.State.BattlesWon + " из " + w.MinBattlesWon, Ui.Bad) : "");
-                GUI.Label(new Rect(row.x + 10, row.y + 48, row.width - 20, 22), cost, OneLine);
+                GUI.Label(new Rect(row.x + 10, row.y + 43, row.width - 20, 22), cost, OneLine);
                 if (Ui.Btn(new Rect(row.xMax - 128, row.y + 6, 120, 34), "Сделать", can)) { s.Craft(w.Id, out msg); Say(root, msg); }
                 y += step;
             }
@@ -136,6 +136,7 @@ namespace Valkyrie.Game.Screens
             var parts = new List<string>();
             if (s.WeaponFits(ch.Id, ch.RankId, WeaponKind.Spear)) parts.Add("копьё");
             if (s.WeaponFits(ch.Id, ch.RankId, WeaponKind.Sword)) parts.Add("меч");
+            if (s.WeaponFits(ch.Id, ch.RankId, WeaponKind.Axe)) parts.Add("топор");
             if (s.WeaponFits(ch.Id, ch.RankId, WeaponKind.Staff)) parts.Add("посох");
             if (s.WeaponFits(ch.Id, ch.RankId, WeaponKind.Bow)) parts.Add("лук");
             return string.Join(" или ", parts.ToArray());
@@ -179,7 +180,7 @@ namespace Valkyrie.Game.Screens
                 Squad sq = s.State.Army[i];
                 var b = new Rect(x + i % 2 * (half + 8), y + i / 2 * 48, half, 42);
                 if (sq == chosen) Ui.Fill(new Rect(b.x - 2, b.y - 2, b.width + 4, b.height + 4), Ui.Accent);
-                string label = s.SquadName(sq) + ": " + (sq.IsAway ? "вернутся через " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн." : sq.Count.ToString());
+                string label = s.SquadName(sq) + ": " + (sq.IsAway ? "в походе " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн." : sq.Count.ToString());
                 if (Ui.Btn(b, label, !sq.IsAway, SmallButton)) _squadUid = sq.Uid;
             }
             y += (s.State.Army.Count + 1) / 2 * 48 + 6;

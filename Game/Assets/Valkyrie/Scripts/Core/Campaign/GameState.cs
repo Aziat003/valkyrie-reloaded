@@ -67,7 +67,11 @@ namespace Valkyrie.Core.Campaign
         public int AttackBonus;   // прибавляется к атаке всех отрядов
         public int DefenseBonus;
         public List<string> Spells = new List<string>();
+        public List<string> Perks = new List<string>(); // изученные умения
+        public List<string> Gear = new List<string>();  // доспехи и обереги, что есть; оружие лежит в CraftingState.Store
         public string WeaponId;     // пусто — походное копьё
+        public string ArmorId;
+        public string CharmId = "";
         public int InjuredUntilDay; // ранен в личном бою: до этого дня один не выходит
     }
 
@@ -82,6 +86,22 @@ namespace Valkyrie.Core.Campaign
         public int Kills;
         public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
+    }
+
+    /// <summary>Строка журнала: что случилось и в какой день.</summary>
+    [Serializable]
+    public class JournalEntry
+    {
+        public int Day;
+        public string Text;
+    }
+
+    /// <summary>Враг, которого уже встречали.</summary>
+    [Serializable]
+    public class BestiaryEntry
+    {
+        public string UnitId;
+        public int Slain;
     }
 
     [Serializable]
@@ -121,6 +141,9 @@ namespace Valkyrie.Core.Campaign
         public int BattlesLost;
         public List<string> FallenVeterans = new List<string>();
         public CraftingState Crafting = new CraftingState();
+        public string ActiveChampionId = ""; // за кого играют; пусто — предводительница
+        public List<JournalEntry> Journal = new List<JournalEntry>();
+        public List<BestiaryEntry> Bestiary = new List<BestiaryEntry>();
         public WorldState World = new WorldState(); // открытый мир у озера
     }
 }

@@ -38,6 +38,7 @@ namespace Valkyrie.Core.Content
             AddUnits(c);
             ChampionContent.AddTo(c);
             WeaponContent.AddTo(c);
+            HeroContent.AddTo(c);
             AddSpells(c);
             AddEncounters(c);
             UntalWorld.AddEncounters(c);

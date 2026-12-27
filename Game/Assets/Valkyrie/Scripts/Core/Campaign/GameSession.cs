@@ -63,6 +63,7 @@ namespace Valkyrie.Core.Campaign
         {
             Content = content;
             State = state;
+            PrepareHero();
         }
 
         public CampaignSettings Settings { get { return Content.Settings; } }
@@ -264,6 +265,7 @@ namespace Valkyrie.Core.Campaign
                 h.MaxMana += Settings.ManaPerLevel;
                 h.Mana = h.MaxMana;
                 if (h.Level % 2 == 0) h.AttackBonus++; else h.DefenseBonus++;
+                Log(h.Name + ": уровень " + h.Level + ". Можно выбрать новое умение.");
             }
             return levels;
         }
@@ -331,6 +333,7 @@ namespace Valkyrie.Core.Campaign
             State.CurrentNodeId = nodeId;
             NodeState(nodeId).Visited = true;
             result.Success = true;
+            Log("Переход: " + Content.Node(nodeId).Name + ". " + result.Message);
             return result;
         }
 
@@ -375,6 +378,7 @@ namespace Valkyrie.Core.Campaign
         public void MarkEventFired(StoryEventDef e)
         {
             if (!State.FiredEvents.Contains(e.Id)) State.FiredEvents.Add(e.Id);
+            if (e.Choices.Count == 0) Log(e.Title + ".");
         }
 
         public ChoiceResult ApplyChoice(StoryEventDef e, int choiceIndex)
@@ -389,6 +393,7 @@ namespace Valkyrie.Core.Campaign
                 return result;
             }
             if (!string.IsNullOrEmpty(choice.ResultText)) result.Messages.Add(choice.ResultText);
+            Log(e.Title + ": " + choice.Text);
             result.StartEncounterId = ApplyEffects(choice.Effects, result.Messages);
             return result;
         }
@@ -489,6 +494,7 @@ namespace Valkyrie.Core.Campaign
             EncounterDef enc = Content.Encounter(encounterId);
             Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere, TakeSkirmish(encounterId));
             b.Start();
+            RecordEncounter(encounterId);
             return b;
         }
 
@@ -550,7 +556,11 @@ namespace Valkyrie.Core.Campaign
             }
             int battleExperience = 0;
             foreach (BattleUnit bu in battle.Units)
-                if (bu.Side == BattleSide.Enemy) battleExperience += bu.StartCount * bu.Def.ExperienceValue;
+            {
+                if (bu.Side != BattleSide.Enemy) continue;
+                battleExperience += bu.StartCount * bu.Def.ExperienceValue;
+                RecordFoe(bu.Def.Id, bu.StartCount - bu.Count);
+            }
             foreach (BattleUnit bu in battle.Units)
                 if (bu.ChampionId != null) FinishChampion(bu, won, battleExperience, report);
 
@@ -580,6 +590,8 @@ namespace Valkyrie.Core.Campaign
                 if (enc.IsSpiritChallenge) SetFlag(Settings.SpiritAngryFlag);
             }
 
+            Log((won ? "Победа: " : "Бой не выигран: ") + enc.Name + "." + (won ? " Опыт +" + report.Experience + ", золото +" + report.Gold + "." : ""));
+            foreach (string m in report.Messages) Log(m);
             ChangeMorale(moraleDelta);
             report.MoraleChange = moraleDelta;
             return report;
@@ -711,14 +723,17 @@ namespace Valkyrie.Core.Campaign
         {
             get
             {
-                return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag(Settings.BlessingFlag)
+                return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag(Settings.BlessingFlag) && !SpiritDefeated
                        && !HasFlag(Settings.SpiritAngryFlag) && State.Provisions >= Settings.OfferingProvisions;
             }
         }
 
+        /// <summary>Хозяин побеждён: дар уже получен, подношение ему не нужно.</summary>
+        public bool SpiritDefeated { get { return HasFlag("spirit_gift"); } }
+
         public bool CanChallengeSpirit
         {
-            get { return CurrentNode.Type == NodeType.SpiritPlace && !HasFlag("spirit_gift"); }
+            get { return CurrentNode.Type == NodeType.SpiritPlace && !SpiritDefeated; }
         }
 
         public bool MakeOffering(out string message)
@@ -730,6 +745,7 @@ namespace Valkyrie.Core.Campaign
             ChangeMorale(Settings.MoraleOffering);
             NodeState(State.CurrentNodeId).Cleared = true;
             message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите).";
+            Log(message);
             return true;
         }
 

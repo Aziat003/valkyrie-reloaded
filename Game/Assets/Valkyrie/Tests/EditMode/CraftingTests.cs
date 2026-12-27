@@ -43,7 +43,7 @@ namespace Valkyrie.Tests
         public void Hero_ChoosesAmongThreeStarters_AndReturnsCraftedToStore()
         {
             Assert.AreEqual(WeaponContent.Spear0, _s.HeroWeapon.Id);
-            Assert.AreEqual(3, _s.HeroWeaponChoices().Count);
+            Assert.AreEqual(4, _s.HeroWeaponChoices().Count);
             Assert.IsFalse(_s.EquipHero(WeaponContent.Sword1, out _msg));
             _s.Crafting.Store.Add(WeaponContent.Sword1);
             Assert.IsTrue(_s.EquipHero(WeaponContent.Sword1, out _msg));
@@ -56,7 +56,7 @@ namespace Valkyrie.Tests
         public void Hero_BestWeapons_OnePerKind()
         {
             _s.Crafting.Store.AddRange(new[] { WeaponContent.Staff1, WeaponContent.Staff2, WeaponContent.Bow2 });
-            CollectionAssert.AreEquivalent(new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff2 }, _s.HeroBestWeapons().ConvertAll(w => w.Id));
+            CollectionAssert.AreEquivalent(new[] { WeaponContent.Spear0, WeaponContent.Sword0, WeaponContent.Staff2, WeaponContent.Bow2 }, _s.HeroBestWeapons().ConvertAll(w => w.Id));
         }
 
         [Test]

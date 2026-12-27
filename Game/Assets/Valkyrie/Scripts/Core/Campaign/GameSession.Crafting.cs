@@ -136,6 +136,7 @@ namespace Valkyrie.Core.Campaign
             }
             AddMaterial(e.Material, yield);
             News.Add(text);
+            Log(text);
         }
 
         // ------------------------------------------------------------------
@@ -162,6 +163,7 @@ namespace Valkyrie.Core.Campaign
             Crafting.Stone -= w.Stone;
             State.Gold -= w.Gold;
             Crafting.Store.Add(weaponId);
+            Log("В мастерской сделали: " + w.Name + ".");
             message = "Готово: " + w.Name + ". Отдайте его героине или герою.";
             return true;
         }
@@ -185,11 +187,11 @@ namespace Valkyrie.Core.Campaign
         {
             var list = new List<WeaponDef>();
             foreach (WeaponDef w in Content.Weapons.Values)
-                if (w.Kind != WeaponKind.Bow && (w.Tier == 0 || w == HeroWeapon || Crafting.Store.Contains(w.Id))) list.Add(w);
+                if (w.Tier == 0 || w == HeroWeapon || Crafting.Store.Contains(w.Id)) list.Add(w);
             return list;
         }
 
-        /// <summary>Лучшее из доступного героине, по одному каждого вида: копьё, меч, посох.</summary>
+        /// <summary>Лучшее из доступного героине, по одному каждого вида.</summary>
         public List<WeaponDef> HeroBestWeapons()
         {
             var best = new List<WeaponDef>();
@@ -207,7 +209,6 @@ namespace Valkyrie.Core.Campaign
             WeaponDef w = Content.Weapon(weaponId);
             message = null;
             if (w == HeroWeapon) return true;
-            if (w.Kind == WeaponKind.Bow) { message = "Лук берут только стрелки."; return false; }
             if (w.Tier > 0 && !Crafting.Store.Remove(weaponId)) { message = "Такого оружия в запасе нет."; return false; }
             if (HeroWeapon.Tier > 0) Crafting.Store.Add(HeroWeapon.Id);
             State.Hero.WeaponId = weaponId;
@@ -221,10 +222,20 @@ namespace Valkyrie.Core.Campaign
             return !string.IsNullOrEmpty(ch.WeaponId) && Content.Weapons.TryGetValue(ch.WeaponId, out w) ? w : null;
         }
 
+        /// <summary>С чем герой выходит на самом деле: сделанное для него или привычное по званию.</summary>
+        public WeaponDef ChampionArms(ChampionState ch)
+        {
+            WeaponDef own = ChampionWeapon(ch);
+            if (own != null) return own;
+            WeaponKind kind = HeroContent.ChampionKind(ch.RankId);
+            foreach (WeaponDef w in Content.Weapons.Values) if (w.Tier == 0 && w.Kind == kind) return w;
+            return WeaponContent.PlainAxe;
+        }
+
         /// <summary>Подходит ли оружие герою при этом звании: на пути седла лук меняют на саблю.</summary>
         public bool WeaponFits(string championId, string rankId, WeaponKind kind)
         {
-            if (championId == ChampionContent.Warrior) return kind == WeaponKind.Sword || kind == WeaponKind.Spear;
+            if (championId == ChampionContent.Warrior) return kind == WeaponKind.Sword || kind == WeaponKind.Spear || kind == WeaponKind.Axe;
             if (championId == ChampionContent.Healer) return kind == WeaponKind.Staff;
             return kind == (Content.Unit(rankId).IsRanged ? WeaponKind.Bow : WeaponKind.Sword);
         }

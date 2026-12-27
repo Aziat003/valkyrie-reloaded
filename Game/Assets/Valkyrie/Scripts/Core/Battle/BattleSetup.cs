@@ -27,7 +27,7 @@ namespace Valkyrie.Core.Battle
                 HeroMana = state.Hero.Mana,
                 Morale = state.Morale
             };
-            battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen;
+            battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen && string.IsNullOrEmpty(skirmish.ChampionId);
             foreach (string spellId in state.Hero.Spells)
             {
                 SpellDef sp;

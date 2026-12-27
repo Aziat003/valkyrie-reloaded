@@ -63,6 +63,7 @@ namespace Valkyrie.Game.Skirmishes
         private readonly List<FoeActor> _foes = new List<FoeActor>();
         private readonly List<Flash> _flashes = new List<Flash>();
         private readonly Dictionary<SkirmishBolt, Transform> _bolts = new Dictionary<SkirmishBolt, Transform>();
+        private readonly Dictionary<SkirmishBolt, Vector3> _boltFrom = new Dictionary<SkirmishBolt, Vector3>(); // откуда вылетел, относительно своей линии
         private readonly List<SkirmishBolt> _goneBolts = new List<SkirmishBolt>();
         private int _eventsRead;
         private float _freeze;      // короткая остановка времени на сильном ударе
@@ -71,14 +72,25 @@ namespace Valkyrie.Game.Skirmishes
         private bool _trailPending;
         private int _textSpread;
         private bool _attack, _dodge, _wave;
+        private int _wantWeapon = -1;
+
+        /// <summary>Что можно взять в руки цифрами 1–9. Пусто, если дерётся герой отряда.</summary>
+        public List<WeaponDef> Weapons { get; private set; }
+        /// <summary>Что сейчас в руках.</summary>
+        public WeaponDef HeldWeapon { get; private set; }
+        /// <summary>Игрок сменил оружие перед боем или посреди него.</summary>
+        [System.NonSerialized] public System.Action<WeaponDef> WeaponTaken;
 
         // ==================================================================
         // Начало и конец
         // ==================================================================
 
-        public void Begin(Skirmish skirmish, WorldMap map, WorldMaterials mats, Camera cam, WeaponDef weapon)
+        public void Begin(Skirmish skirmish, WorldMap map, WorldMaterials mats, Camera cam, HeroLook look, List<WeaponDef> weapons)
         {
             End();
+            Weapons = weapons;
+            HeldWeapon = look.Weapon;
+            _wantWeapon = -1;
             Skirmish = skirmish;
             _map = map;
             _mats = mats;
@@ -91,9 +103,8 @@ namespace Valkyrie.Game.Skirmishes
 
             _root = new GameObject("Личный бой").transform;
             _root.SetParent(transform, false);
-            _hero = HeroFigure.Create(_root, _mats);
-            HeroOutfit.LightArmor(_hero, _mats);
-            HeroOutfit.Arm(_hero, _mats, weapon);
+            _hero = HeroFigure.Create(_root, _mats, look);
+            HeroOutfit.LightArmor(_hero, _mats, look);
             _hero.DrawWeapon(true);
             _shield = SkirmishModels.Arc("Блок", _root, _mats, 0.95f, 1.12f, 130f, SkirmishModels.Gold, 1.2f);
             const int stakes = 28;
@@ -124,7 +135,8 @@ namespace Valkyrie.Game.Skirmishes
             Skirmish = null;
             _foes.Clear();
             _flashes.Clear();
-            _bolts.Clear();
+            _bolts.Clear(); // сами снаряды удалены вместе с _root
+            _boltFrom.Clear();
             Texts.Clear();
             WorldView.LockCursor(false);
         }
@@ -166,6 +178,8 @@ namespace Valkyrie.Game.Skirmishes
                     _attack |= Input.GetMouseButtonDown(0);
                     _dodge |= Input.GetKeyDown(KeyCode.Space);
                     _wave |= Input.GetKeyDown(KeyCode.Q);
+                    for (int i = 0; i < Weapons.Count && i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) _wantWeapon = i;
+                    TakeWanted();
                     if (_freeze > 0f) _freeze -= dt;
                     else Skirmish.Step(dt, InputSource != null ? InputSource() : ReadInput());
                 }
@@ -182,6 +196,28 @@ namespace Valkyrie.Game.Skirmishes
         private void LateUpdate()
         {
             if (Skirmish != null) PlaceCamera(Mathf.Min(Time.deltaTime, 0.05f));
+        }
+
+        /// <summary>Взять оружие с этим номером, как только руки свободны. На паузе — сразу.</summary>
+        public void WantWeapon(int index)
+        {
+            _wantWeapon = index;
+            if (!Paused) return;
+            TakeWanted();
+            Show(0f);
+        }
+
+        private void TakeWanted()
+        {
+            if (_wantWeapon < 0 || _wantWeapon >= Weapons.Count) return;
+            WeaponDef w = Weapons[_wantWeapon];
+            if (HeldWeapon == w) { _wantWeapon = -1; return; }
+            if (!Skirmish.TakeWeapon(w)) return;
+            _wantWeapon = -1;
+            HeldWeapon = w;
+            HeroOutfit.Arm(_hero, _mats, w);
+            _hero.DrawWeapon(true);
+            if (WeaponTaken != null) WeaponTaken(w);
         }
 
         private SkirmishInput ReadInput()
@@ -245,7 +281,7 @@ namespace Valkyrie.Game.Skirmishes
                     case SkirmishEventType.BoltHit:
                     {
                         bool big = e.Amount > 0;
-                        float r = big ? Skirmish.Style.BoltSplash : 0.7f;
+                        float r = big ? WeaponStyle.For(WeaponKind.Staff).BoltSplash : 0.7f;
                         AddFlash(SkirmishModels.Arc("Вспышка", _root, _mats, 0.80f, 1f, 360f, SkirmishModels.Water), at + Vector3.up * (big ? 0.5f : 1.2f), big ? 0.3f : 0.18f, Vector3.one * 0.3f, new Vector3(r, 1f, r));
                         if (big) _shake = Mathf.Max(_shake, 0.12f);
                         break;
@@ -266,14 +302,15 @@ namespace Valkyrie.Game.Skirmishes
         private void ShowTrail(int step)
         {
             bool finisher = step == 2;
-            float far = Skirmish.Style.Kind == WeaponKind.Sword ? 1.75f : 2.4f; // до куда достаёт клинок на экране
-            Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? far - 0.8f : far - 0.6f, finisher ? far + 0.2f : far, finisher ? 80f : 90f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
+            float far = Skirmish.Style.Kind == WeaponKind.Sword ? 1.5f : 2.4f; // до куда достаёт клинок на экране
+            float tip = finisher && Skirmish.Style.Kind != WeaponKind.Sword ? far + 0.2f : far;
+            Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? far - 0.8f : far - 0.6f, tip, finisher ? 80f : 90f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
             float side = step == 1 ? -1f : 1f;
             Quaternion facing = Quaternion.Euler(0f, Skirmish.HeroHeading, 0f);
             // Боковой след чуть приподнят спереди, чтобы камера видела его не с ребра; след третьего удара стоит почти отвесно
             arc.localRotation = finisher ? facing * Quaternion.Euler(0f, 0f, 72f) * Quaternion.Euler(0f, 45f, 0f)
                                          : facing * Quaternion.Euler(-9f, 0f, 0f) * Quaternion.Euler(0f, side * 50f, 0f);
-            AddFlash(arc, Ground(Skirmish.HeroPosition) + Vector3.up * (finisher ? 1.1f : 0.9f), finisher ? 0.2f : 0.16f, new Vector3(0.8f, 1f, 0.8f), Vector3.one);
+            AddFlash(arc, Ground(Skirmish.HeroPosition) + Vector3.up * (finisher ? 1.1f : 0.9f), finisher ? 0.2f : 0.16f, Vector3.one * 0.8f, Vector3.one);
             Flash f = _flashes[_flashes.Count - 1];
             f.Turn = Quaternion.Euler(0f, finisher ? -65f : -side * 100f, 0f);
         }
@@ -336,16 +373,21 @@ namespace Valkyrie.Game.Skirmishes
             }
         }
 
-        /// <summary>Снаряды посоха: появляются у навершия и догоняют свою высоту в полёте.</summary>
+        /// <summary>Заряды посоха и стрелы: вылетают из оружия и за первые метры выходят на свою линию.</summary>
         private void ShowBolts()
         {
             foreach (SkirmishBolt b in Skirmish.Bolts)
             {
+                Vector3 path = Ground(b.Position) + Vector3.up * 1.2f;
                 Transform t;
-                if (!_bolts.TryGetValue(b, out t)) _bolts[b] = t = SkirmishModels.Bolt(b.Big, _root, _mats);
-                float flown = Skirmish.Style.Reach + 1f - b.Left;
-                t.gameObject.SetActive(flown > 0.8f); // у самого тела снаряд ещё не виден
-                t.localPosition = Ground(b.Position) + Vector3.up * Mathf.Lerp(1.7f, 1.2f, flown / 4f);
+                if (!_bolts.TryGetValue(b, out t))
+                {
+                    _bolts[b] = t = b.IsArrow ? SkirmishModels.Arrow(_root, _mats, b.Big) : SkirmishModels.Bolt(b.Big, _root, _mats);
+                    Vector3 muzzle = _hero.Weapon.TransformPoint(0f, b.IsArrow ? 0f : 0.85f, 0f);
+                    _boltFrom[b] = _root.InverseTransformPoint(muzzle) - path;
+                }
+                float flown = b.Style.Reach + 1f - b.Left;
+                t.localPosition = path + _boltFrom[b] * (1f - Mathf.Clamp01(flown / 4f));
                 t.localRotation = Quaternion.Euler(0f, b.Heading, 0f);
             }
             _goneBolts.Clear();
@@ -354,6 +396,7 @@ namespace Valkyrie.Game.Skirmishes
             {
                 Destroy(_bolts[b].gameObject);
                 _bolts.Remove(b);
+                _boltFrom.Remove(b);
             }
         }
 
@@ -367,8 +410,9 @@ namespace Valkyrie.Game.Skirmishes
             _hero.Animate(k.Action == HeroAction.Free || k.Style.IsRanged && k.Action == HeroAction.Attack ? k.HeroSpeed : 0f, false, dt);
             // Копьё держим остриём вперёд, что бы ни делали руки; меч и посох почти стоймя
             WeaponKind kind = k.Style.Kind;
-            float rest = kind == WeaponKind.Staff ? -78f : kind == WeaponKind.Sword ? -42f : -14f;
-            float spearPitch = rest, spearYaw = 0f;
+            float rest = kind == WeaponKind.Staff ? -78f : kind == WeaponKind.Sword || kind == WeaponKind.Axe ? -42f : -14f;
+            float spearPitch = rest, spearYaw = 0f, roll = 0f;
+            _hero.Hand[0].localRotation = _hero.Hand[1].localRotation = Quaternion.identity;
             _shield.gameObject.SetActive(k.Blocking);
             _shield.localPosition = t.localPosition;
             _shield.localRotation = t.localRotation;
@@ -378,11 +422,12 @@ namespace Valkyrie.Game.Skirmishes
                 case HeroAction.Attack:
                 {
                     bool finisher = k.ComboStep == 2;
-                    float u = Mathf.Clamp01(k.ActionTime / (finisher ? k.Style.FinisherTime : k.Style.AttackTime));
+                    float u = Mathf.Clamp01(k.ActionTime / k.SwingTime);
+                    if (kind == WeaponKind.Bow) { DrawBow(k, u); break; }
                     // Замах — первая четверть, удар — до половины, дальше возврат
                     float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
                     float side = k.ComboStep == 1 ? -1f : 1f;
-                    if (_trailPending && k.ActionTime >= (finisher ? k.Style.FinisherHitAt : k.Style.AttackHitAt) - 0.05f)
+                    if (_trailPending && k.ActionTime >= k.SwingHitAt - 0.05f)
                     {
                         _trailPending = false;
                         if (kind != WeaponKind.Staff) ShowTrail(k.ComboStep);
@@ -415,6 +460,7 @@ namespace Valkyrie.Game.Skirmishes
                         Arm(1, -62f, -18f, 0f);
                         spearPitch = 0f;
                         spearYaw = -swing * side * (kind == WeaponKind.Sword ? 105f : 80f);
+                        if (kind == WeaponKind.Axe) roll = -90f * side * Mathf.Clamp01(Mathf.Sin(u * Mathf.PI) * 3f); // лезвием по ходу удара
                         _hero.Torso.localRotation = Quaternion.Euler(8f, -swing * side * 45f, 0f);
                     }
                     break;
@@ -452,11 +498,24 @@ namespace Valkyrie.Game.Skirmishes
                         Arm(1, -58f, -40f, -6f);
                         Arm(0, -58f, -40f, 6f);
                         spearPitch = -18f;
-                        spearYaw = kind == WeaponKind.Sword ? -65f : -90f;
+                        spearYaw = kind == WeaponKind.Sword || kind == WeaponKind.Axe ? -65f : -90f;
                     }
                     break;
             }
-            _hero.Hand[1].rotation = t.rotation * Quaternion.Euler(spearPitch, spearYaw, 0f);
+            // Лук стоит стоймя в левой руке, остальное оружие смотрит остриём туда, куда повернули правую
+            if (kind == WeaponKind.Bow) _hero.Hand[0].rotation = t.rotation * Quaternion.Euler(k.Action == HeroAction.Down ? spearPitch : 0f, 0f, 0f);
+            else _hero.Hand[1].rotation = t.rotation * Quaternion.Euler(spearPitch, spearYaw, roll);
+        }
+
+        /// <summary>Выстрел: левая рука вперёд, правая тянет тетиву к плечу и отпускает.</summary>
+        private void DrawBow(Skirmish k, float u)
+        {
+            float loose = k.SwingHitAt / k.SwingTime;
+            float pull = u < loose ? Mathf.SmoothStep(0f, 1f, u / loose) : Mathf.Lerp(0.6f, 0f, (u - loose) / (1f - loose));
+            float raise = Mathf.Sin(Mathf.Clamp01(u * 1.15f) * Mathf.PI);
+            Arm(0, -86f * Mathf.Clamp01(raise * 2f), -4f, 0f);
+            Arm(1, -80f * Mathf.Clamp01(raise * 2f), -20f - 95f * pull, 4f + 22f * pull);
+            _hero.Torso.localRotation = Quaternion.Euler(4f, 14f * pull, 0f);
         }
 
         private void Arm(int side, float shoulder, float elbow, float spread)
@@ -491,8 +550,10 @@ namespace Valkyrie.Game.Skirmishes
                 case FoeAction.Recover:
                 {
                     float u = Mathf.Clamp01(1f - f.ActionTime / 0.35f);
-                    pitch = 34f * u;
-                    forward = 0.9f * u;
+                    // Вблизи бросок короче, чтобы враг не влетал в героиню
+                    float room = Mathf.Clamp01((f.Position.DistanceTo(Skirmish.HeroPosition) - 0.9f) / 1.5f);
+                    pitch = Mathf.Lerp(12f, 34f, room) * u;
+                    forward = 0.9f * room * u;
                     break;
                 }
                 case FoeAction.Stagger:

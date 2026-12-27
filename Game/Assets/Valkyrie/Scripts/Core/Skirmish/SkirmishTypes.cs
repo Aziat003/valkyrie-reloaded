@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
 
@@ -67,15 +68,18 @@ namespace Valkyrie.Core.Skirmish
         public WorldPoint Position;
     }
 
-    /// <summary>Летящий заряд посоха.</summary>
+    /// <summary>Летящий заряд посоха или стрела.</summary>
     public class SkirmishBolt
     {
-        public int TargetId = -1;  // слегка доворачивает за этим врагом
+        public WeaponStyle Style;
+        public int TargetId = -1;  // заряд посоха слегка доворачивает за этим врагом
         public WorldPoint Position;
         public float Heading;
         public float Left;   // сколько метров ещё пролетит
         public float Damage;
-        public bool Big;     // третий выстрел: взрывается
+        public bool Big;     // третий выстрел: у посоха взрывается
+
+        public bool IsArrow { get { return Style.Kind == WeaponKind.Bow; } }
     }
 
     public class SkirmishFoe
@@ -106,6 +110,7 @@ namespace Valkyrie.Core.Skirmish
     public class SkirmishResult
     {
         public string EncounterId;
+        public string ChampionId;                  // кто выходил; пусто — предводительница
         public SkirmishOutcome Outcome;
         public int Slain;                          // сколько сразил герой
         public int VanguardSize;

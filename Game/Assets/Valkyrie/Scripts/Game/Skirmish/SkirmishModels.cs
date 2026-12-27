@@ -82,6 +82,19 @@ namespace Valkyrie.Game.Skirmishes
             return new Vector3(Mathf.Sin(degrees * Mathf.Deg2Rad), 0f, Mathf.Cos(degrees * Mathf.Deg2Rad));
         }
 
+        /// <summary>Стрела летит вдоль +Z.</summary>
+        public static Transform Arrow(Transform parent, WorldMaterials mats, bool heavy)
+        {
+            var root = new GameObject("Стрела").transform;
+            root.SetParent(parent, false);
+            var b = new LowPolyBuilder { Transform = Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)) };
+            b.Cone(new Vector3(0, -0.40f, 0), 0.014f, 0.014f, 0.80f, 5, new Color(0.62f, 0.48f, 0.32f));
+            b.Cone(new Vector3(0, 0.40f, 0), 0.032f, 0f, 0.12f, 4, heavy ? Gold : new Color(0.75f, 0.78f, 0.82f));
+            b.Cone(new Vector3(0, -0.42f, 0), 0.045f, 0.014f, 0.16f, 4, new Color(0.90f, 0.88f, 0.82f));
+            b.ToObject("Модель", root, mats.Lit);
+            return root;
+        }
+
         /// <summary>Вешка с лентой: по кругу из них видно край поля.</summary>
         public static Transform Stake(Transform parent, WorldMaterials mats)
         {

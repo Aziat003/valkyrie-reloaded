@@ -30,6 +30,7 @@ namespace Valkyrie.Game.Screens
         public void Draw(GameRoot root)
         {
             GameSession s = root.Session;
+            if (_confirm == null && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) { Event.current.Use(); root.CloseChampions(); return; }
             GUI.enabled = _confirm == null;
             CommonPanels.TopBar(root);
             float top = CommonPanels.TopBarHeight + 16;
@@ -74,7 +75,22 @@ namespace Valkyrie.Game.Screens
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none)) _selected = def.Id;
                 y += 92;
             }
+            DrawPlayAs(root, new Rect(area.x + 14, area.yMax - 180, area.width - 28, 100));
             if (Ui.Btn(new Rect(area.x + 14, area.yMax - 64, area.width - 28, 50), "Назад", true, Ui.BigButton)) root.CloseChampions();
+        }
+
+        /// <summary>За кого играть в открытом мире и кто выходит в личный бой.</summary>
+        private void DrawPlayAs(GameRoot root, Rect r)
+        {
+            GameSession s = root.Session;
+            string msg = null;
+            ChampionState ch = s.FindChampion(_selected), active = s.ActiveChampion;
+            GUI.Label(new Rect(r.x, r.y - 26, r.width, 24), "Вы играете за: " + Ui.Colored(s.ActiveName, Ui.Good), Ui.Label);
+            if (Ui.Btn(new Rect(r.x, r.y, r.width, 44), "Играть за: " + s.Content.Champion(_selected).Name.For(IsFemale(s.Content.Champion(_selected), ch)), ch != null && !ch.IsDown && ch != active)) s.SetActive(_selected, out msg);
+            if (Ui.Btn(new Rect(r.x, r.y + 50, r.width, 44), "Играть за: " + s.State.Hero.Name, active != null)) s.SetActive("", out msg);
+            if (msg == null) return;
+            root.Toast(msg);
+            root.Save();
         }
 
         private static string ListStatus(GameSession s, ChampionState ch)

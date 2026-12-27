@@ -20,6 +20,9 @@ namespace Valkyrie.Core.World
         {
             Game = game;
             Map = map;
+            // Сохранения, сделанные до бестиария: записываем уже побеждённых
+            if (game.State.Bestiary.Count > 0) return;
+            foreach (FoePackDef f in map.Def.Foes) if (IsDefeated(f)) game.RecordEncounter(f.EncounterId, true);
         }
 
         /// <summary>Места добычи дерева и камня.</summary>
@@ -166,6 +169,7 @@ namespace Valkyrie.Core.World
         {
             if (IsFound(p)) return false;
             State.Found.Add(p.Id);
+            Game.Log("Найдено место: " + p.Name + ".");
             return true;
         }
 
@@ -262,6 +266,7 @@ namespace Valkyrie.Core.World
         {
             if (State.StonesUsed) return "Камни молчат. Они уже отдали тебе свою силу.";
             State.StonesUsed = true;
+            Game.Log("Камни силы отозвались: мана и мораль выросли.");
             Game.State.Hero.Mana = Game.State.Hero.MaxMana;
             Game.ChangeMorale(10);
             return "Камни отзываются гулом. Мана восстановлена, мораль +10.";

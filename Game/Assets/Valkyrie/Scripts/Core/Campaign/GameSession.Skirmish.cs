@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Valkyrie.Core.Crafting;
+using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.Util;
@@ -48,7 +49,14 @@ namespace Valkyrie.Core.Campaign
         {
             reason = null;
             if (!CanFight) { reason = "Некому сражаться: воины ранены или в походе."; return false; }
-            if (HeroIsInjured) { reason = State.Hero.Name + " ранена. Одна выйти сможет через " + HeroInjuryDaysLeft + " дн."; return false; }
+            ChampionState active = ActiveChampion;
+            if (active != null)
+            {
+                bool others = TotalUnits > 0;
+                foreach (ChampionState ch in State.Champions) if (ch != active && !ch.IsDown) others = true;
+                if (!others) { reason = "Кроме этого героя, войску некого вывести в битву."; return false; } // иначе после падения некому драться
+            }
+            else if (HeroIsInjured) { reason = State.Hero.Name + " ранена. Одна выйти сможет через " + HeroInjuryDaysLeft + " дн. Можно сыграть за другого героя."; return false; }
             int n = 0;
             foreach (int c in SkirmishVanguard(Content.Encounter(encounterId))) n += c;
             if (n == 0) { reason = "Навстречу никто не выйдет."; return false; }
@@ -79,17 +87,38 @@ namespace Valkyrie.Core.Campaign
             for (int i = 0; i < foes.Count; i++) foes[i].Id = i;
 
             var sk = new Skirmish.Skirmish(encounterId, s, rng, center, foeSide, move, enc.Enemies.Count, foes);
-            sk.HeroMaxHealth = s.HeroHealth + s.HeroHealthPerLevel * (h.Level - 1) + s.HeroHealthPerDefense * h.DefenseBonus;
+            ChampionState ch = ActiveChampion;
+            if (ch != null) SetChampion(sk, ch);
+            else
+            {
+                sk.HeroMaxHealth = HeroDuelHealth;
+                sk.HeroDamage = HeroDuelDamage;
+                sk.WaveDamage = HeroDuelWave;
+                sk.Mana = h.Mana;
+                sk.MaxMana = h.MaxMana;
+                sk.Take(HeroWeapon);
+                sk.StaminaScale = 1f + PerkSum(p => p.Stamina) + GearSum(g => g.Stamina);
+                sk.FinisherScale = 1f + PerkSum(p => p.FinisherPercent) / 100f;
+                sk.WaveDiscount = (int)PerkSum(p => p.WaveDiscount);
+            }
             sk.HeroHealth = sk.HeroMaxHealth;
-            sk.HeroDamage = (s.HeroDamage + s.HeroDamagePerLevel * (h.Level - 1) + s.HeroDamagePerAttack * h.AttackBonus)
-                            * (1f + s.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f);
-            sk.WaveDamage = (s.WaveDamage + s.WaveDamagePerLevel * (h.Level - 1)) * (1f + s.ShamanWavePercent * State.Settlement.ShamanPoints / 100f);
-            WeaponDef weapon = HeroWeapon;
-            sk.Style = WeaponStyle.For(weapon.Kind);
-            sk.HeroDamage *= sk.Style.DamageScale * (1f + weapon.DamagePercent / 100f);
-            sk.WaveDamage *= sk.Style.WaveScale * (1f + weapon.DamagePercent / 200f); // волну оружие усиливает вполовину
-            sk.Mana = h.Mana;
+            RecordEncounter(encounterId);
             return sk;
+        }
+
+        /// <summary>Герой отряда бьётся своими силами: здоровье и урон берутся из его звания, мана предводительницы не тратится.</summary>
+        private void SetChampion(Skirmish.Skirmish sk, ChampionState ch)
+        {
+            SkirmishSettings s = SkirmishSettings;
+            UnitDef def = Content.Unit(ch.RankId);
+            sk.ChampionId = ch.Id;
+            sk.Take(ChampionArms(ch));
+            sk.HeroMaxHealth = def.Health * s.ChampionHealthScale + s.HeroHealthPerDefense * State.Hero.DefenseBonus;
+            sk.HeroDamage = ((def.DamageMin + def.DamageMax) / 2f * s.ChampionDamageScale + s.HeroDamagePerAttack * State.Hero.AttackBonus)
+                            * (1f + s.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f);
+            if (sk.Style.Kind != WeaponKind.Staff) return;
+            sk.Mana = sk.MaxMana = s.ChampionMana;
+            sk.WaveDamage = s.WaveDamage + s.WaveDamagePerLevel * 2 * (def.Level - 1);
         }
 
         private SkirmishFoe MakeFoe(UnitDef def, int stack)
@@ -119,10 +148,13 @@ namespace Valkyrie.Core.Campaign
             SkirmishSettings s = SkirmishSettings;
             var r = new SkirmishResult
             {
-                EncounterId = sk.EncounterId, Outcome = sk.Outcome, Slain = sk.Slain, VanguardSize = sk.VanguardSize,
+                EncounterId = sk.EncounterId, ChampionId = sk.ChampionId, Outcome = sk.Outcome, Slain = sk.Slain, VanguardSize = sk.VanguardSize,
                 LossesByStack = sk.SlainByStack(), ManaLeft = sk.Mana
             };
-            State.Hero.Mana = Math.Min(State.Hero.MaxMana, Math.Max(0, sk.Mana));
+            ChampionState champion = string.IsNullOrEmpty(sk.ChampionId) ? null : FindChampion(sk.ChampionId);
+            string name = champion != null ? ChampionName(champion) : State.Hero.Name;
+            bool female = champion == null || champion.IsFemale;
+            if (champion == null) State.Hero.Mana = Math.Min(State.Hero.MaxMana, Math.Max(0, sk.Mana));
             switch (sk.Outcome)
             {
                 case SkirmishOutcome.Cleared:
@@ -132,6 +164,13 @@ namespace Valkyrie.Core.Campaign
                 case SkirmishOutcome.Fallen:
                     KeepPart(r.LossesByStack, s.FallenKillsPercent);
                     ChangeMorale(s.MoraleFallen);
+                    if (champion != null)
+                    {
+                        champion.IsDown = true;
+                        r.Messages.Add(name + ": свои вынесли без сознания. На поле не выйдет, пока не вылечат в стойбище.");
+                        r.Messages.Add("Мораль " + s.MoraleFallen + ".");
+                        break;
+                    }
                     State.Hero.InjuredUntilDay = State.Day + s.InjuryDays;
                     r.Messages.Add("Свои вынесли героиню без сознания. В этой битве она не колдует.");
                     r.Messages.Add("Рана заживёт через " + s.InjuryDays + " дн., до тех пор одна она не выйдет.");
@@ -139,9 +178,12 @@ namespace Valkyrie.Core.Campaign
                     break;
                 default:
                     ChangeMorale(s.MoraleWithdrawn);
-                    r.Messages.Add("Героиня отошла к своим, не закончив дела: мораль " + s.MoraleWithdrawn + ".");
+                    r.Messages.Add(name + (female ? " отошла" : " отошёл") + " к своим, не закончив дела: мораль " + s.MoraleWithdrawn + ".");
                     break;
             }
+            List<EnemyStackDef> stacks = Content.Encounter(sk.EncounterId).Enemies;
+            for (int i = 0; i < r.LossesByStack.Length; i++) if (r.LossesByStack[i] > 0) RecordFoe(stacks[i].UnitId, r.LossesByStack[i]);
+            Log(name + " в личном бою: сражено " + r.Slain + " из " + r.VanguardSize + "." + (sk.Outcome == SkirmishOutcome.Fallen ? (female ? " Ранена." : " Ранен.") : ""));
             PendingSkirmish = r;
             return r;
         }

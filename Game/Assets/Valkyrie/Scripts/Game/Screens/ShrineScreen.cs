@@ -20,8 +20,8 @@ namespace Valkyrie.Game.Screens
                           " смотрит на вашу армию.\n\n";
             if (s.HasFlag(s.Settings.BlessingFlag)) text += Ui.Colored("Дух принял ваше подношение. В его землях воины стоят крепче.", Ui.Good) + "\n";
             if (s.HasFlag(s.Settings.SpiritAngryFlag)) text += Ui.Colored("Дух помнит ваш вызов и поражение. Подношений он больше не примет.", Ui.Bad) + "\n";
-            if (s.HasFlag("spirit_gift")) text += Ui.Colored("Вы победили хозяина. Его дар с вами.", Ui.Accent) + "\n";
-            text += "\nПодношение: −" + s.Settings.OfferingProvisions + " провизии, мораль +" + s.Settings.MoraleOffering +
+            if (s.SpiritDefeated) text += Ui.Colored("Вы победили хозяина. Его дар с вами, спор решён: ни подношений, ни новых вызовов.", Ui.Accent) + "\n";
+            if (!s.SpiritDefeated) text += "\nПодношение: −" + s.Settings.OfferingProvisions + " провизии, мораль +" + s.Settings.MoraleOffering +
                     ", +" + s.Settings.BlessingDefense + " к защите во всех боях в землях духа.\n" +
                     "Вызов: тяжёлый бой с хозяином и его каменными стражами. Победа даёт редкий дар (лидерство и мана). Поражение почти всегда стоит армии.";
             GUI.Label(new Rect(r.x + 24, r.y + 64, r.width - 48, 300), text, Ui.Body);

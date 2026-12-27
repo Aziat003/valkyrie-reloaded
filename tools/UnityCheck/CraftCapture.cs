@@ -121,7 +121,7 @@ public class CraftCapture : MonoBehaviour
         {
             s.State.Hero.InjuredUntilDay = 0;
             R.StartSkirmish("e_shore");
-            R.ChangeSkirmishWeapon(id);
+            R.SkirmishView.WantWeapon(R.SkirmishView.Weapons.FindIndex(w => w.Id == id));
             yield return Wait(0.4f);
             if (id == WeaponContent.Sword0) yield return Shot("08_intro");
             R.SkirmishView.Resume();

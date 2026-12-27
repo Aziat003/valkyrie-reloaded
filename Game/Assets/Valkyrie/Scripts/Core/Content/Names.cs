@@ -95,6 +95,10 @@ namespace Valkyrie.Core.Content
         public const string WeaponStaff0 = "Берёзовый посох";
         public const string WeaponStaff1 = "Посох глубокой воды";
         public const string WeaponStaff2 = "Громовая ветвь";
+        public const string WeaponBow0 = "Охотничий лук";
+        public const string WeaponAxe0 = "Топор";
+        public const string WeaponAxe1 = "Боевой топор";
+        public const string WeaponAxe2 = "Топор каменной зимы";
         public const string WeaponBow1 = "Лиственничный лук";
         public const string WeaponBow2 = "Лук дальнего берега";
 

@@ -44,6 +44,7 @@ namespace Valkyrie.Game.Screens
             GameSession s = root.Session;
             Ui.PanelBox(area);
             GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 28, 32), "Армия", Ui.Header);
+            HeroButtons(root, new Rect(area.x + 104, area.y + 9, area.width - 114, 32));
             float y = area.y + 48;
             foreach (Squad sq in s.State.Army.ToArray())
             {
@@ -76,6 +77,16 @@ namespace Valkyrie.Game.Screens
         {
             ExpeditionDef e = s.Content.Expeditions.Find(x => x.Id == sq.AwayTo);
             return "В походе: " + (e != null ? e.Name : "") + ", ещё " + Mathf.Max(1, sq.AwayUntilDay - s.State.Day) + " дн.";
+        }
+
+        /// <summary>Короткие кнопки экранов предводительницы.</summary>
+        private static void HeroButtons(GameRoot root, Rect r)
+        {
+            string[] names = { root.Session.AnyPerkAvailable ? Ui.Colored("Умение!", Ui.Accent) : "Умения", "Вещи", "Враги", "Журнал" };
+            var style = new GUIStyle(Ui.Button) { fontSize = 15, padding = new RectOffset(2, 2, 2, 2) };
+            float w = (r.width - 12) / 4f;
+            for (int i = 0; i < names.Length; i++)
+                if (Ui.Btn(new Rect(r.x + i * (w + 4), r.y, w, r.height), names[i], true, style)) root.OpenHero((HeroTab)i);
         }
 
         /// <summary>Герои отряда под списком отрядов и вход на их экран.</summary>

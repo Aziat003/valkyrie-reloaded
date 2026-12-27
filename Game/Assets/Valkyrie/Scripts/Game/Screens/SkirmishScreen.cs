@@ -45,11 +45,35 @@ namespace Valkyrie.Game.Screens
                 Ui.Fill(warn, new Color(0, 0, 0, 0.7f));
                 GUI.Label(warn, Ui.Colored("За вешками вы отойдёте к своей армии", Ui.Accent), Ui.Center);
             }
-            string help = "ЛКМ — " + (k.Style.IsRanged ? "выстрел" : "удар") + " · ПКМ — блок · Пробел — уклонение · Q — волна силы · Shift — бег · Esc — пауза";
+            DrawHeld(k, view);
+            string help = (k.Style.IsRanged ? "ЛКМ — выстрел" : "ЛКМ — удар") + " · ПКМ — блок · Пробел — уклонение" + (HasWave(k) ? " · Q — волна силы" : "") +
+                          (view.Weapons.Count > 1 ? " · 1–" + Mathf.Min(9, view.Weapons.Count) + " — оружие" : "") + " · Shift — бег · Esc — пауза";
             float width = Ui.Small.CalcSize(new GUIContent(help)).x + 24f;
             var r = new Rect(Ui.Width / 2 - width / 2, Ui.Height - 34, width, 26);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
             GUI.Label(r, help, new GUIStyle(Ui.SmallCenter) { wordWrap = false });
+        }
+
+        private static bool HasWave(Skirmish k) { return k.MaxMana >= k.WaveCost; }
+
+        /// <summary>Оружие с номерами клавиш, взятое выделено.</summary>
+        private static void DrawHeld(Skirmish k, SkirmishView view)
+        {
+            if (view.Weapons.Count < 2) return;
+            float y = Ui.Height - 60 - view.Weapons.Count * 28;
+            for (int i = 0; i < view.Weapons.Count; i++)
+            {
+                bool held = view.HeldWeapon == view.Weapons[i];
+                var r = new Rect(Ui.Width - 236, y + i * 28, 212, 26);
+                Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, held ? 0.85f : 0.5f));
+                GUI.Label(new Rect(r.x + 10, r.y + 2, r.width - 12, 24), (i + 1) + "  " + (held ? Ui.Colored(view.Weapons[i].Name, Ui.Accent) : view.Weapons[i].Name), Ui.Small);
+            }
+        }
+
+        private static string FighterName(GameRoot root, string championId)
+        {
+            Valkyrie.Core.Campaign.ChampionState ch = string.IsNullOrEmpty(championId) ? null : root.Session.FindChampion(championId);
+            return ch != null ? root.Session.ChampionTitle(ch) : root.Session.State.Hero.Name + ", ур. " + root.Session.State.Hero.Level;
         }
 
         private static Texture2D _edges;
@@ -66,11 +90,11 @@ namespace Valkyrie.Game.Screens
             float x = 28, y = Ui.Height - 142;
             var panel = new Rect(x - 12, y - 42, 384, 136);
             Ui.Fill(panel, new Color(0.05f, 0.06f, 0.08f, 0.6f));
-            GUI.Label(new Rect(x, y - 38, 360, 30), "<b>" + root.Session.State.Hero.Name + "</b>, ур. " + root.Session.State.Hero.Level, Ui.Label);
+            GUI.Label(new Rect(x, y - 38, 360, 30), "<b>" + FighterName(root, k.ChampionId) + "</b>", Ui.Label);
             Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.RoundToInt(k.HeroMaxHealth));
             Bar(new Rect(x, y + 32, 360, 12), k.HeroStamina / Skirmish.MaxStamina, StaminaColor, null);
-            int max = root.Session.State.Hero.MaxMana;
-            Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.WaveCost);
+            int max = k.MaxMana;
+            if (HasWave(k)) Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.WaveCost);
         }
 
         private static void DrawFoes(GameRoot root, Skirmish k)
@@ -122,10 +146,10 @@ namespace Valkyrie.Game.Screens
             GUI.color = old;
         }
 
-        private static Rect Window(float height, string title)
+        private static Rect Window(float width, float height, string title)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.35f));
-            var r = new Rect(Ui.Width / 2 - 400, Ui.Height / 2 - height / 2, 800, height);
+            var r = new Rect(Ui.Width / 2 - width / 2, Ui.Height / 2 - height / 2, width, height);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 42), title, new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             return r;
@@ -133,19 +157,21 @@ namespace Valkyrie.Game.Screens
 
         private static void DrawPause(GameRoot root, Skirmish k, SkirmishView view)
         {
-            if (!view.Started && ChooseWeapon(root)) return;
-            Rect r = Window(view.Started ? 430 : 580, view.Started ? "Пауза" : "Одна против передового отряда");
+            bool choice = !view.Started && view.Weapons.Count > 1;
+            if (choice) ChooseWeapon(view);
+            Rect r = Window(choice ? 1080 : 800, choice ? 606 : 460, view.Started ? "Пауза" : FighterName(root, k.ChampionId) + " против передового отряда");
             SkirmishSettings s = k.Settings;
             string text =
                 "Навстречу выйдут " + Ui.Colored(k.VanguardSize.ToString(), Ui.Bad) + " врагов. Кого сразите, тот не выйдет на битву.\n\n" +
                 Ui.Colored("WASD", Ui.Accent) + " — двигаться, " + Ui.Colored("мышь", Ui.Accent) + " — смотреть, " + Ui.Colored("Shift", Ui.Accent) + " — бежать\n" +
-                Ui.Colored("Левая кнопка", Ui.Accent) + (k.Style.IsRanged ? " — выстрел туда, куда смотрит камера; третий подряд взрывается\n" : " — удар, третий подряд самый сильный\n") +
+                Ui.Colored("Левая кнопка", Ui.Accent) + (k.Style.IsRanged ? " — выстрел туда, куда смотрит камера; третий подряд самый сильный\n" : " — удар, третий подряд самый сильный\n") +
+                (view.Weapons.Count > 1 ? Ui.Colored("Цифры", Ui.Accent) + " — сменить оружие, хоть посреди боя\n" : "") +
                 Ui.Colored("Правая кнопка", Ui.Accent) + " — блок; поднятый в последний миг отбивает удар и открывает врага\n" +
-                Ui.Colored("Пробел", Ui.Accent) + " — уклонение, " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + k.WaveCost + " маны\n\n" +
+                Ui.Colored("Пробел", Ui.Accent) + " — уклонение" + (HasWave(k) ? ", " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + k.WaveCost + " маны" : "") + "\n\n" +
                 "Красный след под врагом — он замахнулся. Уйти к армии можно за край с вешками.\n" +
-                Ui.Colored("Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
-            GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 270), text, Ui.Body);
-            if (!view.Started && DrawWeapons(root, new Rect(r.x + 36, r.y + 336, r.width - 72, 146))) return;
+                Ui.Colored(k.ChampionId != "" ? "Если герой упадёт: лечение в стойбище, мораль " + s.MoraleFallen + "." : "Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
+            GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 300), text, Ui.Body);
+            if (choice) DrawChoice(root, view, new Rect(r.x + 36, r.y + 362, r.width - 72, 146));
             bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
             if (Ui.Btn(new Rect(r.x + r.width / 2 - 170, r.yMax - 76, 340, 54), view.Started ? "Продолжить" : "К бою", true, Ui.BigButton) || enter)
             {
@@ -154,40 +180,34 @@ namespace Valkyrie.Game.Screens
             }
         }
 
-        /// <summary>Клавиши 1, 2, 3 перед боем. true — оружие сменили, экран надо рисовать заново.</summary>
-        private static bool ChooseWeapon(GameRoot root)
+        /// <summary>Цифры перед боем берут оружие сразу.</summary>
+        private static void ChooseWeapon(SkirmishView view)
         {
             Event e = Event.current;
-            if (e.type != EventType.KeyDown) return false;
+            if (e.type != EventType.KeyDown) return;
             int i = e.keyCode >= KeyCode.Alpha1 && e.keyCode <= KeyCode.Alpha9 ? e.keyCode - KeyCode.Alpha1
                   : e.keyCode >= KeyCode.Keypad1 && e.keyCode <= KeyCode.Keypad9 ? e.keyCode - KeyCode.Keypad1 : -1;
-            List<WeaponDef> list = root.Session.HeroBestWeapons();
-            if (i < 0 || i >= list.Count) return false;
+            if (i < 0 || i >= view.Weapons.Count) return;
             e.Use();
-            if (list[i] == root.Session.HeroWeapon) return false;
-            root.ChangeSkirmishWeapon(list[i].Id);
-            return true;
+            view.WantWeapon(i);
         }
 
-        private static bool DrawWeapons(GameRoot root, Rect r)
+        private static void DrawChoice(GameRoot root, SkirmishView view, Rect r)
         {
-            List<WeaponDef> list = root.Session.HeroBestWeapons();
+            List<WeaponDef> list = view.Weapons;
             GUI.Label(new Rect(r.x, r.y, r.width, 26), "С чем выйти:", Ui.Label);
             float gap = 12f, w = (r.width - gap * (list.Count - 1)) / list.Count;
             for (int i = 0; i < list.Count; i++)
             {
                 WeaponDef d = list[i];
-                bool on = d == root.Session.HeroWeapon;
+                bool on = d == view.HeldWeapon;
                 var card = new Rect(r.x + i * (w + gap), r.y + 30, w, r.height - 30);
-                if (on) Ui.Fill(new Rect(card.x - 2, card.y - 2, card.width + 4, card.height + 4), Ui.Accent);
+                if (on) Ui.Fill(new Rect(card.x - 3, card.y - 3, card.width + 6, card.height + 6), Ui.Accent);
                 bool click = Ui.Btn(card, "");
                 GUI.Label(new Rect(card.x + 10, card.y + 6, w - 20, 26), Ui.Colored((i + 1) + ". " + d.Name, on ? Ui.Accent : Color.white), Ui.Label);
                 GUI.Label(new Rect(card.x + 10, card.y + 34, w - 20, card.height - 38), HeroWeaponText(root.Session, d), Ui.Small);
-                if (!click || on) continue;
-                root.ChangeSkirmishWeapon(d.Id);
-                return true;
+                if (click) view.WantWeapon(i);
             }
-            return false;
         }
 
         /// <summary>Как этим видом оружия дерутся и насколько оно сильнее походного.</summary>
@@ -201,8 +221,8 @@ namespace Valkyrie.Game.Screens
         private static void DrawResult(GameRoot root, Skirmish k)
         {
             SkirmishResult res = root.SkirmishResult;
-            string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Героиня ранена" : "Отход к армии";
-            Rect r = Window(380, title);
+            string title = res.Outcome == SkirmishOutcome.Cleared ? "Передовой отряд разбит" : res.Outcome == SkirmishOutcome.Fallen ? "Ранение: " + FighterName(root, res.ChampionId) : "Отход к армии";
+            Rect r = Window(800, 380, title);
             string text = "Сражено врагов: " + Ui.Colored(res.Slain.ToString(), Ui.Accent) + " из " + res.VanguardSize + (res.TotalLosses < res.Slain ? ", но враг поднял " + Ui.Colored((res.Slain - res.TotalLosses).ToString(), Ui.Bad) : "") + "\n" +
                           "На битву не выйдут: " + Ui.Colored(LossesText(root, res), Ui.Good) + "\n";
             foreach (string m in res.Messages) text += "\n" + m;
@@ -232,7 +252,7 @@ namespace Valkyrie.Game.Screens
             string reason;
             GameSession s = root.Session;
             bool can = s.CanSkirmish(encounterId, out reason);
-            return Ui.Btn(r, s.HeroIsInjured ? "Рана: ещё " + s.HeroInjuryDaysLeft + " дн." : "Выйти одной", can, Ui.BigButton);
+            return Ui.Btn(r, s.HeroIsInjured && s.ActiveChampion == null ? "Рана: ещё " + s.HeroInjuryDaysLeft + " дн." : s.ActiveChampion != null ? "Выходит " + s.ActiveName : "Выйти одной", can, Ui.BigButton);
         }
     }
 }

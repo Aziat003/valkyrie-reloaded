@@ -24,7 +24,6 @@ namespace Valkyrie.Core.Skirmish
         public const float WaveTime = 0.7f;
         public const float WaveHitAt = 0.3f;
         public const float MaxStamina = 100f;
-        private const float BoltTurn = 110f;       // градусов в секунду
         private const float MaxSubstep = 1f / 60f;
 
         private const float DodgeStamina = 24f, BlockStamina = 16f, RunStaminaPerSecond = 7f;
@@ -48,14 +47,18 @@ namespace Valkyrie.Core.Skirmish
         public float HeroStamina = MaxStamina;
         public float HeroDamage;
         public float WaveDamage;
-        public int Mana;
+        public int Mana, MaxMana;
+        public string ChampionId = "";    // за кого идёт бой; пусто — предводительница
+        public WeaponStyle Style = WeaponStyle.Spear;
+        public float WeaponPower = 1f;    // во сколько раз оружие сильнее походного
+        public float StaminaScale = 1f;
+        public float FinisherScale = 1f;
         public HeroAction Action = HeroAction.Free;
         public float ActionTime;
         public int ComboStep;             // 0, 1, 2 — третий удар самый сильный
         public bool Blocking;
         public float HeroSpeed;           // для анимации
         public float WaveReadyIn;
-        public WeaponStyle Style = WeaponStyle.Spear;
         public readonly List<SkirmishBolt> Bolts = new List<SkirmishBolt>();
 
         public SkirmishOutcome Outcome = SkirmishOutcome.InProgress;
@@ -69,10 +72,10 @@ namespace Valkyrie.Core.Skirmish
         private float _staminaDelay;
         private float _comboTimer;
         private bool _hitDone;
+        private SkirmishFoe _aimed;       // в кого целится стрелок
         private bool _queuedAttack;
         private float _dodgeX, _dodgeZ;
         private float _reinforceTimer;
-        private int _aimedAt = -1;
 
         public Skirmish(string encounterId, SkirmishSettings settings, GameRandom random, WorldPoint center, float foeSide, MoveRule move, int stackCount, List<SkirmishFoe> vanguard)
         {
@@ -103,7 +106,28 @@ namespace Valkyrie.Core.Skirmish
             }
         }
 
-        public int WaveCost { get { return Math.Max(1, Settings.WaveManaCost - Style.WaveDiscount); } }
+        /// <summary>На сколько маны волна дешевле благодаря умениям.</summary>
+        public int WaveDiscount;
+        public int WaveCost { get { return Math.Max(1, Settings.WaveManaCost - WaveDiscount - Style.WaveDiscount); } }
+
+        /// <summary>Длительность текущего удара и миг, когда он достаёт врага.</summary>
+        public float SwingTime { get { return ComboStep == 2 ? Style.FinisherTime : Style.AttackTime; } }
+        public float SwingHitAt { get { return ComboStep == 2 ? Style.FinisherHitAt : Style.AttackHitAt; } }
+
+        /// <summary>Сменить оружие. Посреди удара или уклонения нельзя.</summary>
+        public bool TakeWeapon(WeaponDef weapon)
+        {
+            if (Action != HeroAction.Free || Outcome != SkirmishOutcome.InProgress) return false;
+            Take(weapon);
+            return true;
+        }
+
+        public void Take(WeaponDef weapon)
+        {
+            Style = WeaponStyle.For(weapon.Kind);
+            WeaponPower = 1f + weapon.DamagePercent / 100f;
+            ComboStep = 0;
+        }
 
         public int FoesLeft { get { return VanguardSize - Slain; } }
 
@@ -172,7 +196,7 @@ namespace Valkyrie.Core.Skirmish
             ActionTime += dt;
             WaveReadyIn = Math.Max(0f, WaveReadyIn - dt);
             _staminaDelay = Math.Max(0f, _staminaDelay - dt);
-            if (_staminaDelay <= 0f) HeroStamina = Math.Min(MaxStamina, HeroStamina + StaminaPerSecond * (Blocking ? 0.4f : 1f) * dt);
+            if (_staminaDelay <= 0f) HeroStamina = Math.Min(MaxStamina, HeroStamina + StaminaPerSecond * StaminaScale * (Blocking ? 0.4f : 1f) * dt);
             if (Action == HeroAction.Free)
             {
                 _comboTimer += dt;
@@ -228,19 +252,23 @@ namespace Valkyrie.Core.Skirmish
                 {
                     bool finisher = ComboStep == 2;
                     // Короткий выпад вперёд, чтобы удары доставали отступающих
-                    if (!Style.IsRanged && ActionTime < (finisher ? Style.FinisherHitAt : Style.AttackHitAt))
-                        HeroPosition = Walk(HeroPosition, Sin(HeroHeading) * 4.5f * dt, Cos(HeroHeading) * 4.5f * dt);
-                    if (Style.IsRanged && moving) // с посохом можно медленно отходить, не прекращая стрелять
+                    if (Style.IsRanged)
                     {
-                        HeroSpeed = WalkSpeed * 0.5f;
-                        HeroPosition = Walk(HeroPosition, mx * HeroSpeed * dt, mz * HeroSpeed * dt);
+                        if (!_hitDone && _aimed != null && _aimed.IsAlive) TurnHero(HeadingTo(HeroPosition, _aimed.Position), dt, 14f);
+                        if (moving) // можно медленно отходить, не прекращая стрелять
+                        {
+                            HeroSpeed = WalkSpeed * 0.5f;
+                            HeroPosition = Walk(HeroPosition, mx * HeroSpeed * dt, mz * HeroSpeed * dt);
+                        }
                     }
-                    if (!_hitDone && ActionTime >= (finisher ? Style.FinisherHitAt : Style.AttackHitAt))
+                    else if (ActionTime < SwingHitAt)
+                        HeroPosition = Walk(HeroPosition, Sin(HeroHeading) * 4.5f * dt, Cos(HeroHeading) * 4.5f * dt);
+                    if (!_hitDone && ActionTime >= SwingHitAt)
                     {
                         _hitDone = true;
                         if (Style.IsRanged) Shoot(finisher); else Sweep(finisher);
                     }
-                    if (ActionTime >= (finisher ? Style.FinisherTime : Style.AttackTime))
+                    if (ActionTime >= SwingTime)
                     {
                         bool again = _queuedAttack;
                         ComboStep = (ComboStep + 1) % 3;
@@ -260,7 +288,7 @@ namespace Valkyrie.Core.Skirmish
                         _hitDone = true;
                         Emit(SkirmishEventType.Wave, -1, 0, HeroPosition);
                         foreach (SkirmishFoe f in Foes)
-                            if (f.IsAlive && f.Position.DistanceTo(HeroPosition) <= Settings.WaveRadius) HitFoe(f, WaveDamage, 1.1f, 3f);
+                            if (f.IsAlive && f.Position.DistanceTo(HeroPosition) <= Settings.WaveRadius) HitFoe(f, WaveDamage * Style.WaveScale * (1f + (WeaponPower - 1f) / 2f), 1.1f, 3f);
                     }
                     if (ActionTime >= WaveTime) Begin(HeroAction.Free);
                     break;
@@ -306,21 +334,24 @@ namespace Valkyrie.Core.Skirmish
                 float score = Style.IsRanged ? d * 0.3f + off / 6f : d + off / 40f; // издалека важнее прицел, вблизи расстояние
                 if (score < bestScore) { bestScore = score; best = f; }
             }
+            _aimed = best;
             HeroHeading = best != null ? HeadingTo(HeroPosition, best.Position) : want;
-            _aimedAt = best != null ? best.Id : -1;
             Emit(SkirmishEventType.HeroSwing, -1, ComboStep, HeroPosition);
         }
 
+        private float StrikeDamage(bool finisher) { return HeroDamage * Style.DamageScale * WeaponPower * (finisher ? 1.6f * FinisherScale : 1f); }
+
         private void Sweep(bool finisher)
         {
-            float damage = HeroDamage * (finisher ? 1.6f : 1f);
+            float damage = StrikeDamage(finisher);
+            float stagger = finisher ? 0.7f : Style.Stagger;
             foreach (SkirmishFoe f in Foes)
             {
                 if (!f.IsAlive) continue;
                 float d = f.Position.DistanceTo(HeroPosition);
                 if (d > Style.Reach + (finisher ? 0.3f : 0f)) continue;
                 if (d > 0.8f && Math.Abs(DeltaAngle(HeroHeading, HeadingTo(HeroPosition, f.Position))) > Style.Arc / 2f) continue;
-                HitFoe(f, damage * (0.9f + 0.2f * (float)Random.NextDouble()), finisher ? 0.7f : f.Steady ? 0f : 0.3f, finisher ? 1.4f : 0.5f);
+                HitFoe(f, damage * (0.9f + 0.2f * (float)Random.NextDouble()), f.Steady && stagger < 0.5f ? 0f : stagger, finisher ? 1.4f : 0.5f);
             }
         }
 
@@ -328,8 +359,8 @@ namespace Valkyrie.Core.Skirmish
         {
             Bolts.Add(new SkirmishBolt
             {
-                Position = HeroPosition, Heading = HeroHeading, TargetId = _aimedAt, Left = Style.Reach + 1f, Big = finisher,
-                Damage = HeroDamage * (finisher ? 1.6f : 1f) * (0.9f + 0.2f * (float)Random.NextDouble())
+                Position = HeroPosition, Heading = HeroHeading, TargetId = _aimed != null ? _aimed.Id : -1, Style = Style, Left = Style.Reach + 1f, Big = finisher,
+                Damage = StrikeDamage(finisher) * (0.9f + 0.2f * (float)Random.NextDouble())
             });
         }
 
@@ -338,26 +369,28 @@ namespace Valkyrie.Core.Skirmish
             for (int i = Bolts.Count - 1; i >= 0; i--)
             {
                 SkirmishBolt b = Bolts[i];
-                float step = Style.BoltSpeed * dt;
+                float step = Math.Min(b.Style.BoltSpeed * dt, b.Left);
                 SkirmishFoe target = b.TargetId >= 0 ? Foes.Find(f => f.Id == b.TargetId && f.IsAlive) : null;
                 if (target != null)
                 {
-                    float off = DeltaAngle(b.Heading, HeadingTo(b.Position, target.Position)), turn = BoltTurn * dt;
+                    float off = DeltaAngle(b.Heading, HeadingTo(b.Position, target.Position)), turn = b.Style.BoltTurn * dt;
                     if (Math.Abs(off) < 70f) b.Heading += Math.Max(-turn, Math.Min(turn, off)); // пролетевший мимо снаряд не возвращается
                 }
-                b.Position = new WorldPoint(b.Position.X + Sin(b.Heading) * step, b.Position.Z + Cos(b.Heading) * step);
+                var next = new WorldPoint(b.Position.X + Sin(b.Heading) * step, b.Position.Z + Cos(b.Heading) * step);
+                bool stuck = _move(b.Position, next.X - b.Position.X, next.Z - b.Position.Z).DistanceTo(next) > 0.1f; // дерево или камень
+                b.Position = next;
                 b.Left -= step;
                 SkirmishFoe hit = null;
                 foreach (SkirmishFoe f in Foes)
                     if (f.IsAlive && f.Position.DistanceTo(b.Position) < 0.85f) { hit = f; break; }
-                if (hit == null && b.Left > 0f) continue;
+                if (hit == null && !stuck && b.Left > 0.001f) continue;
                 Bolts.RemoveAt(i);
                 if (hit == null) continue;
-                Emit(SkirmishEventType.BoltHit, hit.Id, b.Big ? 1 : 0, b.Position);
-                HitFoe(hit, b.Damage, b.Big ? 0.7f : hit.Steady ? 0f : 0.3f, b.Big ? 1.2f : 0.3f);
-                if (!b.Big) continue;
+                if (!b.IsArrow) Emit(SkirmishEventType.BoltHit, hit.Id, b.Big ? 1 : 0, b.Position);
+                HitFoe(hit, b.Damage, b.Big ? 0.7f : hit.Steady ? 0f : b.Style.Stagger, b.Big && !b.IsArrow ? 1.2f : 0.3f);
+                if (!b.Big || b.Style.BoltSplash <= 0f) continue;
                 foreach (SkirmishFoe f in Foes)
-                    if (f != hit && f.IsAlive && f.Position.DistanceTo(b.Position) < Style.BoltSplash) HitFoe(f, b.Damage * 0.6f, 0.4f, 0.8f);
+                    if (f != hit && f.IsAlive && f.Position.DistanceTo(b.Position) < b.Style.BoltSplash) HitFoe(f, b.Damage * 0.6f, 0.4f, 0.8f);
             }
         }
 
