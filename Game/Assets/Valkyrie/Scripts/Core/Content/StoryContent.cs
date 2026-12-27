@@ -130,14 +130,14 @@ namespace Valkyrie.Core.Content
             return ev;
         }
 
-        private static StoryEventDef Camp(string id, string title, int priority, Requirement when)
+        internal static StoryEventDef Camp(string id, string title, int priority, Requirement when)
         {
             return new StoryEventDef { Id = id, Title = title, Trigger = EventTrigger.VisitSettlement, NodeId = "camp", Priority = priority, Requirement = when };
         }
 
-        private static void Say(StoryEventDef ev, string speaker, string text) { ev.Lines.Add(new EventLine(speaker, text)); }
+        internal static void Say(StoryEventDef ev, string speaker, string text) { ev.Lines.Add(new EventLine(speaker, text)); }
 
-        private static void Pick(StoryEventDef ev, string text, string result, params Effect[] effects)
+        internal static void Pick(StoryEventDef ev, string text, string result, params Effect[] effects)
         {
             var choice = new EventChoice { Text = text, ResultText = result };
             choice.Effects.AddRange(effects);

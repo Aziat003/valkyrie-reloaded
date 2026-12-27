@@ -83,6 +83,56 @@ namespace Valkyrie.Tests
             Assert.IsTrue(_s.CanRecruitChampion(ChampionContent.Archer, out reason), reason);
         }
 
+        /// <summary>Каждого героя встречают после его боя, и он вступает при любом ответе.</summary>
+        [TestCase(ChampionContent.Warrior)]
+        [TestCase(ChampionContent.Archer)]
+        [TestCase(ChampionContent.Healer)]
+        public void Champion_JoinsAfterHisBattle_WhateverTheAnswer(string id)
+        {
+            string encounter = _content.Node(_content.Champion(id).NodeId).EncounterId;
+            for (int answer = 0; answer < 2; answer++)
+            {
+                GameSession s = GameSession.NewGame(_content, 7);
+                int gold = s.State.Gold;
+                s.ApplyChoice(s.NextEvent(EventTrigger.AfterBattle, encounter), answer);
+                Assert.NotNull(s.FindChampion(id));
+                Assert.AreEqual(gold, s.State.Gold);
+                Assert.IsNull(s.NextEvent(EventTrigger.AfterBattle, encounter));
+            }
+        }
+
+        [Test]
+        public void OldSave_WithHiredHero_SkipsTheMeeting()
+        {
+            Recruit(ChampionContent.Warrior);
+            Assert.IsNull(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"));
+        }
+
+        [Test]
+        public void Champion_WaitsInCamp_WhenLeadershipIsShort()
+        {
+            _s.State.Hero.Leadership = _s.LeadershipUsed;
+            _s.NodeState("shore").Cleared = true;
+            _s.ApplyChoice(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"), 0);
+            ChampionDef def = _content.Champion(ChampionContent.Warrior);
+            Assert.IsTrue(_s.ChampionWaits(def));
+            _s.State.Hero.Leadership += def.LeadershipCost;
+            string msg;
+            Assert.IsTrue(_s.RecruitChampion(def.Id, out msg), msg);
+        }
+
+        /// <summary>Настороженный герой позже сам говорит, поверил ли он, а доверившийся сразу молчит.</summary>
+        [TestCase(0, false)]
+        [TestCase(1, true)]
+        public void WaryChampion_SpeaksAgain_AfterTheColumnIsFreed(int answer, bool speaks)
+        {
+            _s.ApplyChoice(_s.NextEvent(EventTrigger.AfterBattle, "e_shore"), answer);
+            _s.NodeState("ravine").Cleared = true;
+            StoryEventDef trust = _content.Events.Find(e => e.Id == "trust_warrior");
+            _s.State.Day = _s.State.LastEventDay + 1;
+            Assert.AreEqual(speaks, _s.Meets(trust.Requirement));
+        }
+
         [Test]
         public void Promotion_NeedsExperience_AndClosesOtherBranch()
         {
