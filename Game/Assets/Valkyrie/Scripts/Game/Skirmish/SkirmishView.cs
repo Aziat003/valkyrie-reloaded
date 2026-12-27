@@ -26,6 +26,7 @@ namespace Valkyrie.Game.Skirmishes
             public SkirmishFoe Foe;
             public Transform Root;
             public Renderer Body;
+            public Renderer Eyes;
             public Transform Mark;     // красный след: враг замахнулся
             public float Phase;
             public float Flinch;       // дёргается от удара
@@ -37,6 +38,8 @@ namespace Valkyrie.Game.Skirmishes
             public Transform T;
             public float Age, Life;
             public Vector3 From, To;
+            public Quaternion Turn = Quaternion.identity; // на сколько повернётся за свою жизнь
+            public Quaternion Start;
         }
 
         public readonly List<FloatingText> Texts = new List<FloatingText>();
@@ -62,6 +65,8 @@ namespace Valkyrie.Game.Skirmishes
         private float _freeze;      // короткая остановка времени на сильном ударе
         private float _shake;
         private float _sinceEnd;
+        private bool _trailPending;
+        private int _textSpread;
         private bool _attack, _dodge, _wave;
 
         // ==================================================================
@@ -123,7 +128,7 @@ namespace Valkyrie.Game.Skirmishes
         {
             Started = true;
             Paused = false;
-            WorldView.LockCursor(true);
+            WorldView.LockCursor(InputSource == null);
         }
 
         public void Pause()
@@ -207,10 +212,7 @@ namespace Valkyrie.Game.Skirmishes
                         break;
                     case SkirmishEventType.HeroSwing:
                     {
-                        bool finisher = e.Amount == 2;
-                        Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? 1.7f : 2.0f, finisher ? 2.9f : 2.5f, 120f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
-                        arc.localRotation = Quaternion.Euler(e.Amount == 1 ? -8f : 8f, Skirmish.HeroHeading, e.Amount == 1 ? 14f : -14f);
-                        AddFlash(arc, at + Vector3.up * 1.15f, finisher ? 0.34f : 0.22f, new Vector3(0.35f, 1f, 0.35f), Vector3.one);
+                        _trailPending = true; // след появится вместе с ударом, а не с замахом
                         break;
                     }
                     case SkirmishEventType.FoeHit:
@@ -247,6 +249,21 @@ namespace Valkyrie.Game.Skirmishes
             }
         }
 
+        /// <summary>След оружия: у обычных ударов идёт вбок вслед за копьём, у третьего — сверху вниз.</summary>
+        private void ShowTrail(int step)
+        {
+            bool finisher = step == 2;
+            Transform arc = SkirmishModels.Arc("След удара", _root, _mats, finisher ? 1.6f : 1.8f, finisher ? 2.6f : 2.4f, finisher ? 80f : 90f, finisher ? SkirmishModels.Gold : new Color(0.95f, 0.95f, 0.90f));
+            float side = step == 1 ? -1f : 1f;
+            Quaternion facing = Quaternion.Euler(0f, Skirmish.HeroHeading, 0f);
+            // Плоскость следа наклонена к камере, иначе он виден с ребра
+            arc.localRotation = finisher ? facing * Quaternion.Euler(-50f, 0f, 0f) * Quaternion.Euler(0f, 0f, 78f)
+                                         : facing * Quaternion.Euler(-24f, 0f, 0f) * Quaternion.Euler(0f, side * 50f, 0f);
+            AddFlash(arc, Ground(Skirmish.HeroPosition) + Vector3.up * 1.15f, finisher ? 0.24f : 0.16f, new Vector3(0.8f, 1f, 0.8f), Vector3.one);
+            Flash f = _flashes[_flashes.Count - 1];
+            f.Turn = Quaternion.Euler(0f, finisher ? 60f : -side * 100f, 0f);
+        }
+
         private void Hit(SkirmishEvent e, Vector3 at, bool killed)
         {
             AddText(e.Amount.ToString(), at + Vector3.up * 2.2f, killed ? SkirmishModels.Gold : Color.white, killed);
@@ -255,6 +272,9 @@ namespace Valkyrie.Game.Skirmishes
 
         private void AddText(string text, Vector3 at, Color color, bool big)
         {
+            // Соседние числа расходятся, чтобы не ложиться друг на друга
+            _textSpread = (_textSpread + 1) % 4;
+            at += _camera.transform.right * (_textSpread - 1.5f) * 0.45f + Vector3.up * (_textSpread % 2) * 0.3f;
             Texts.Add(new FloatingText { Text = text, Position = at, Color = color, Big = big });
         }
 
@@ -262,13 +282,14 @@ namespace Valkyrie.Game.Skirmishes
         {
             t.localPosition = at;
             t.localScale = from;
-            _flashes.Add(new Flash { T = t, Life = life, From = from, To = to });
+            _flashes.Add(new Flash { T = t, Life = life, From = from, To = to, Start = t.localRotation });
         }
 
         private void AddFoe(SkirmishFoe f)
         {
             var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
             a.Body = a.Root.Find("Модель").GetComponent<Renderer>();
+            a.Eyes = a.Root.Find("Глаза").GetComponent<Renderer>();
             a.Mark = SkirmishModels.Arc("Замах", _root, _mats, f.Reach - 0.25f, f.Reach + 0.25f, 100f, SkirmishModels.Danger);
             a.Mark.gameObject.SetActive(false);
             _foes.Add(a);
@@ -284,6 +305,7 @@ namespace Valkyrie.Game.Skirmishes
         {
             HurtFlash = Mathf.MoveTowards(HurtFlash, Skirmish.HeroHealth < Skirmish.HeroMaxHealth * 0.25f ? 0.45f : 0f, dt * 1.8f);
             _shake = Mathf.MoveTowards(_shake, 0f, dt * 0.9f);
+            if (Skirmish.Action != HeroAction.Attack) _trailPending = false;
             ShowHero(dt);
             foreach (FoeActor a in _foes) ShowFoe(a, dt);
             for (int i = Texts.Count - 1; i >= 0; i--)
@@ -295,6 +317,7 @@ namespace Valkyrie.Game.Skirmishes
                 float t = f.Age / f.Life;
                 if (t >= 1f) { Destroy(f.T.gameObject); _flashes.RemoveAt(i); continue; }
                 f.T.localScale = Vector3.Lerp(f.From, f.To, 1f - (1f - t) * (1f - t));
+                f.T.localRotation = f.Start * Quaternion.Slerp(Quaternion.identity, f.Turn, t);
             }
         }
 
@@ -304,6 +327,7 @@ namespace Valkyrie.Game.Skirmishes
             Transform t = _hero.transform;
             t.localPosition = Ground(k.HeroPosition);
             t.localRotation = Quaternion.Euler(0f, k.HeroHeading, 0f);
+            _hero.Crouch = k.Action == HeroAction.Dodge ? 0.65f * Mathf.Sin(Mathf.Clamp01(k.ActionTime / Skirmish.DodgeTime) * Mathf.PI) : 0f;
             _hero.Animate(k.Action == HeroAction.Free ? k.HeroSpeed : 0f, false, dt);
             float spearPitch = -14f, spearYaw = 0f; // копьё держим остриём вперёд, что бы ни делали руки
             _shield.gameObject.SetActive(k.Blocking);
@@ -319,6 +343,18 @@ namespace Valkyrie.Game.Skirmishes
                     // Замах — первая четверть, удар — до половины, дальше возврат
                     float swing = u < 0.25f ? Mathf.Lerp(0f, -1f, u / 0.25f) : u < 0.5f ? Mathf.Lerp(-1f, 1f, (u - 0.25f) / 0.25f) : Mathf.Lerp(1f, 0f, (u - 0.5f) / 0.5f);
                     float side = k.ComboStep == 1 ? -1f : 1f;
+                    if (_trailPending && k.ActionTime >= (finisher ? Skirmish.FinisherHitAt : Skirmish.AttackHitAt) - 0.05f)
+                    {
+                        _trailPending = false;
+                        ShowTrail(k.ComboStep);
+                    }
+                    // Выпад: левая нога вперёд, правая толкает
+                    float lunge = Mathf.Sin(u * Mathf.PI) * (finisher ? 1f : 0.7f);
+                    _hero.Thigh[0].localRotation = Quaternion.Euler(-48f * lunge, 0f, 0f);
+                    _hero.Shin[0].localRotation = Quaternion.Euler(42f * lunge, 0f, 0f);
+                    _hero.Thigh[1].localRotation = Quaternion.Euler(30f * lunge, 0f, 0f);
+                    _hero.Shin[1].localRotation = Quaternion.Euler(16f * lunge, 0f, 0f);
+                    _hero.Hips.localPosition += Vector3.down * 0.13f * lunge;
                     if (finisher)
                     {
                         Arm(1, -105f + swing * 55f, -20f, 0f);
@@ -338,8 +374,7 @@ namespace Valkyrie.Game.Skirmishes
                 {
                     float u = Mathf.Clamp01(k.ActionTime / Skirmish.DodgeTime);
                     float lean = Mathf.Sin(u * Mathf.PI);
-                    t.localRotation *= Quaternion.Euler(lean * 38f, 0f, 0f);
-                    t.localPosition += Vector3.down * lean * 0.25f;
+                    t.localRotation *= Quaternion.Euler(lean * 18f, 0f, 0f);
                     break;
                 }
                 case HeroAction.Wave:
@@ -357,6 +392,7 @@ namespace Valkyrie.Game.Skirmishes
                 {
                     float u = Mathf.SmoothStep(0f, 1f, _sinceEnd / 0.7f);
                     t.localRotation *= Quaternion.Euler(-86f * u, 0f, 0f);
+                    spearPitch = -90f * u; // копьё ложится вдоль тела
                     t.localPosition += Vector3.up * 0.25f * u;
                     break;
                 }
@@ -440,9 +476,21 @@ namespace Valkyrie.Game.Skirmishes
             {
                 Vector3 to = a.Root.position + Vector3.up * 1.2f - eye;
                 float along = Vector3.Dot(to, line) / Mathf.Max(0.01f, line.sqrMagnitude);
-                Material m = along < 0.8f && (to - line * Mathf.Clamp01(along)).magnitude < 3f ? _mats.Forest : _mats.Lit;
+                float aside = (to - line * Mathf.Clamp01(along)).magnitude;
+                bool through = along < 0.9f && aside < 3f;
+                Material m = through ? _mats.Forest : _mats.Lit;
                 if (a.Body.sharedMaterial != m) a.Body.sharedMaterial = m;
+                a.Body.enabled = !(along < 0.65f && aside < 1.5f); // у самой камеры прячем целиком
+                a.Eyes.enabled = !through;
             }
+        }
+
+        /// <summary>Раненые враги: над ними интерфейс рисует полоску здоровья.</summary>
+        public IEnumerable<KeyValuePair<Vector3, float>> FoeHealth()
+        {
+            foreach (FoeActor a in _foes)
+                if (a.Foe.IsAlive && a.Foe.Health < a.Foe.MaxHealth && a.Eyes.enabled)
+                    yield return new KeyValuePair<Vector3, float>(a.Root.position + Vector3.up * 2.7f, a.Foe.Health / a.Foe.MaxHealth);
         }
 
         /// <summary>Точка мира в координатах интерфейса.</summary>

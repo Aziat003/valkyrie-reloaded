@@ -75,6 +75,7 @@ namespace Valkyrie.Core.Content
         public const string Boss = "Многоглав";                     // босс MVP (раб. «мангадхай»)
         public const string BossPl = "Многоглав";
         public const string SpiritMaster = "Хозяин Седого Хребта";  // дух-хозяин горы (раб. «эжин»)
+        public const string SpiritMasterGenitive = "Хозяина Седого Хребта"; // родительный падеж: «Вызов Хозяина…»
         public const string StoneGuard = "Каменный страж";          // слуга духа-хозяина
         public const string StoneGuardPl = "Каменные стражи";
 

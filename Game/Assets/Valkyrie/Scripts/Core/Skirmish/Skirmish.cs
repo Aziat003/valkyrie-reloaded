@@ -93,6 +93,18 @@ namespace Valkyrie.Core.Skirmish
             while (Reserve.Count > 0 && Foes.Count < settings.MaxActive) Bring(6f);
         }
 
+        /// <summary>Доля здоровья, оставшаяся у всего передового отряда, 0..1.</summary>
+        public float FoesHealthLeft
+        {
+            get
+            {
+                float left = 0f, all = 0f;
+                foreach (SkirmishFoe f in Foes) { left += f.Health; all += f.MaxHealth; }
+                foreach (SkirmishFoe f in Reserve) { left += f.Health; all += f.MaxHealth; }
+                return all > 0f ? left / all : 0f;
+            }
+        }
+
         public int FoesLeft { get { return VanguardSize - Slain; } }
 
         public bool Invulnerable { get { return Action == HeroAction.Dodge && ActionTime < DodgeTime * 0.85f || Action == HeroAction.Wave; } }

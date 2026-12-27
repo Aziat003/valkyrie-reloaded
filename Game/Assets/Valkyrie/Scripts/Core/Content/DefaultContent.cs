@@ -157,7 +157,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_wolf", "Урочище нечисти", 110, 6, 5, E(Darkling, 18), E(Haunt, 8), E(Darkling, 14)));
             c.Add(Enc("e_ravine", "Передовой отряд Многоглава", 140, 8, 5, E(Darkling, 20), E(Haunt, 9), E(Haunt, 7), E(Darkling, 16)));
 
-            EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMaster, 0, 0, 3,
+            EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
             spirit.IsSpiritChallenge = true;
             spirit.OnVictory.Add(new Effect(EffectType.Leadership, 60));

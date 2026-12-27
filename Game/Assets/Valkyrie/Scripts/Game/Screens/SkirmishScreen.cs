@@ -21,6 +21,11 @@ namespace Valkyrie.Game.Screens
             SkirmishView view = root.SkirmishView;
             if (k == null) return;
 
+            foreach (KeyValuePair<Vector3, float> f in view.FoeHealth())
+            {
+                Vector2 g;
+                if (view.ToGui(f.Key, out g)) Bar(new Rect(g.x - 34, g.y - 4, 68, 7), f.Value, Ui.EnemyColor, null);
+            }
             DrawNumbers(view);
             DrawHurtEdges(view);
             DrawHero(root, k);
@@ -46,6 +51,8 @@ namespace Valkyrie.Game.Screens
             GUI.Label(r, help, new GUIStyle(Ui.SmallCenter) { wordWrap = false });
         }
 
+        private static Texture2D _edges;
+
         private static void Bar(Rect r, float share, Color color, string text)
         {
             Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), new Color(0, 0, 0, 0.75f));
@@ -70,7 +77,7 @@ namespace Valkyrie.Game.Screens
             var r = new Rect(Ui.Width / 2 - 260, 18, 520, 66);
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
             GUI.Label(new Rect(r.x, r.y + 4, r.width, 28), root.Session.Content.Encounter(k.EncounterId).Name + ": осталось " + k.FoesLeft + " из " + k.VanguardSize, Ui.Center);
-            Bar(new Rect(r.x + 20, r.y + 40, r.width - 40, 12), k.FoesLeft / (float)k.VanguardSize, Ui.EnemyColor, null);
+            Bar(new Rect(r.x + 20, r.y + 40, r.width - 40, 12), k.FoesHealthLeft, Ui.EnemyColor, null);
         }
 
         private static void DrawNumbers(SkirmishView view)
@@ -95,15 +102,23 @@ namespace Valkyrie.Game.Screens
         {
             float a = view.HurtFlash;
             if (a <= 0.01f) return;
-            for (int i = 0; i < 6; i++)
+            if (_edges == null)
             {
-                float w = 18f * (6 - i);
-                var c = new Color(0.7f, 0.05f, 0.03f, a * 0.11f);
-                Ui.Fill(new Rect(0, 0, Ui.Width, w), c);
-                Ui.Fill(new Rect(0, Ui.Height - w, Ui.Width, w), c);
-                Ui.Fill(new Rect(0, w, w, Ui.Height - 2 * w), c);
-                Ui.Fill(new Rect(Ui.Width - w, w, w, Ui.Height - 2 * w), c);
+                const int n = 64;
+                _edges = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = Mathf.Abs((x + 0.5f) / n * 2f - 1f), dy = Mathf.Abs((y + 0.5f) / n * 2f - 1f);
+                        float d = Mathf.Pow(Mathf.Pow(dx, 4f) + Mathf.Pow(dy, 4f), 0.25f);
+                        _edges.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, (d - 0.72f) / 0.4f)));
+                    }
+                _edges.Apply();
             }
+            Color old = GUI.color;
+            GUI.color = new Color(0.7f, 0.05f, 0.03f, a * 0.65f);
+            GUI.DrawTexture(new Rect(0, 0, Ui.Width, Ui.Height), _edges);
+            GUI.color = old;
         }
 
         private static Rect Window(float height, string title)

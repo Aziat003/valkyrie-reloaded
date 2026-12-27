@@ -64,6 +64,7 @@ public class SkirmishCapture : MonoBehaviour
     {
         yield return null; yield return null;
         R = FindAnyObjectByType<GameRoot>();
+        R.WorldView.MouseLook = false;
         R.NewGame();
         for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
         yield return Wait(1f);
