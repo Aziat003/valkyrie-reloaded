@@ -311,7 +311,7 @@ namespace Valkyrie.Game.World
             BuildGrass(map);
             BuildMist(map);
             foreach (StructureDef s in map.Def.Structures) WorldModels.AddStructure(s, map, _scene, _mats);
-            WorldModels.AddBridge(map, _scene, _mats);
+            if (map.Def.HasBridge) WorldModels.AddBridge(map, _scene, _mats);
             BuildMapTexture(map);
         }
 
@@ -322,7 +322,7 @@ namespace Valkyrie.Game.World
             float n = WorldNoise.Value(x * 0.25f, z * 0.25f, 5);
             var sand = new Color(0.78f, 0.69f, 0.50f);
             // В пади сыро и тенисто: трава зеленее, чем у озера
-            bool damp = !map.Def.HasLake;
+            bool damp = map.Def.Valleys.Count > 0;
             var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.62f, 0.55f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
             var forest = new Color(0.34f, 0.37f, 0.20f);
             var rock = new Color(0.50f, 0.47f, 0.45f);
@@ -330,7 +330,16 @@ namespace Valkyrie.Game.World
 
             if (h < -0.05f) return Color.Lerp(sand, new Color(0.25f, 0.33f, 0.33f), Mathf.Clamp01(-h / 2f)) * (0.95f + 0.1f * n);
             Color c = Color.Lerp(steppe, forest, map.Forest(x, z) * 0.75f);
-            float beach = Mathf.Min(inland, map.RiverDistance(x, z) - 3f);
+            float burnt = map.Burnt(x, z);
+            if (burnt > 0f)
+            {
+                // Зола светлыми пятнами по чёрной земле
+                Color ash = Color.Lerp(new Color(0.21f, 0.19f, 0.18f), new Color(0.45f, 0.42f, 0.39f), WorldNoise.Smooth(0.35f, 0.75f, WorldNoise.Fractal(x * 0.06f, z * 0.06f, 88, 2)));
+                c = Color.Lerp(c, ash, burnt);
+                sand = Color.Lerp(sand, new Color(0.36f, 0.32f, 0.29f), burnt);
+                dirt = Color.Lerp(dirt, new Color(0.40f, 0.34f, 0.29f), burnt);
+            }
+            float beach = Mathf.Min(inland, map.RiverDistance(x, z) - Mathf.Max(3f, map.Def.RiverBed));
             c = Color.Lerp(sand, c, map.Def.HasLake ? WorldNoise.Smooth(6f, 14f, beach + n * 3f) : WorldNoise.Smooth(1f, 4f, beach + n * 2f));
             c = Color.Lerp(c, rock, WorldNoise.Smooth(0.7f, 1.15f, map.Slope(x, z)));
             c = Color.Lerp(c, new Color(0.88f, 0.88f, 0.90f), WorldNoise.Smooth(damp ? 38f : 24f, damp ? 48f : 32f, h + n * 5f));
@@ -466,7 +475,7 @@ namespace Valkyrie.Game.World
                     if (!reeds)
                     {
                         if (h < 0.7f || h > 18f || patch < 0.3f || map.RoadDistance(x, z) < 2.4f) continue;
-                        if (map.Slope(x, z) > 0.8f) continue;
+                        if (map.Slope(x, z) > 0.8f || map.Burnt(x, z) > 0.5f && patch < 0.72f) continue;
                         if (map.Def.Camp != null && map.Def.Camp.Position.DistanceTo(new WorldPoint(x, z)) < 13f) continue;
                     }
                     Color foot = GroundColor(map, x, z) * 0.92f;
@@ -493,13 +502,21 @@ namespace Valkyrie.Game.World
             var tris = new List<int>();
             var rnd = new System.Random(5);
             const int count = 150;
-            for (int i = 0; i < count && !map.Def.HasLake; i++)
+            for (int i = 0; i < count && map.Def.Valleys.Count > 0; i++)
             {
                 // В пади туман сползает по склонам к дну долины
                 float x = -10f + 340f * (float)rnd.NextDouble(), z = -10f + 340f * (float)rnd.NextDouble();
                 float size = 9f + 10f * (float)rnd.NextDouble(), wall = map.ValleyDistance(x, z);
                 if (wall < 27f || wall > 62f) continue;
                 AddPuff(new Vector3(x, map.GroundHeight(x, z) + size * 0.2f, z), size, i / (float)count, verts, uv, data, tris);
+            }
+            for (int i = 0; i < count && !map.Def.HasLake && map.Def.Valleys.Count == 0; i++)
+            {
+                // На гари дым стелется между стволами, у брода туман лежит на воде
+                float x = 10f + 300f * (float)rnd.NextDouble(), z = 10f + 300f * (float)rnd.NextDouble();
+                float size = 5f + 6f * (float)rnd.NextDouble();
+                bool here = map.Def.Burnt ? map.Burnt(x, z) > 0.7f && map.RoadDistance(x, z) > 16f : map.RiverDistance(x, z) < 11f && map.Def.Ford.DistanceTo(new WorldPoint(x, z)) > 32f;
+                if (here) AddPuff(new Vector3(x, Mathf.Max(0f, map.GroundHeight(x, z)) + size * 0.2f, z), size, i / (float)count, verts, uv, data, tris);
             }
             for (int i = 0; i < count && map.Def.HasLake; i++)
             {
@@ -1061,6 +1078,7 @@ namespace Valkyrie.Game.World
             _mats.Mist.SetFloat("_Amount", _shownFog);
             // С каждой победой воздух светлее и дальше видно
             Color haze = Color.Lerp(new Color(0.80f, 0.76f, 0.74f), new Color(0.55f, 0.54f, 0.62f), _shownFog);
+            if (World.Def.Burnt) haze = Color.Lerp(haze, new Color(0.62f, 0.50f, 0.42f), 0.6f); // дым
             Shader.SetGlobalColor("_ValkFogColor", new Color(haze.r, haze.g, haze.b, 0.96f));
             Shader.SetGlobalVector("_ValkFogRange", new Vector4(55f, Mathf.Lerp(620f, 380f, _shownFog), 0f, 0f));
             _mats.Sky.SetColor("_Horizon", haze);

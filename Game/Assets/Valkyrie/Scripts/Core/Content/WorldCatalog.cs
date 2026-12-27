@@ -11,7 +11,7 @@ namespace Valkyrie.Core.Content
     {
         public static List<WorldDef> CreateAll()
         {
-            return new List<WorldDef> { UntalWorld.Create(), HollowWorld.Create() };
+            return new List<WorldDef> { UntalWorld.Create(), HollowWorld.Create(), BurntWorld.Create(), FordWorld.Create() };
         }
     }
 }

@@ -134,6 +134,7 @@ namespace Valkyrie.Core.World
 
             // Горы по краям, кроме озера и дорог в соседние земли
             float edge = Math.Min(Math.Min(x, Def.Size - x), Def.Size - z);
+            if (!Def.HasLake) edge = Math.Min(edge, z);
             float rise = 1f - WorldNoise.Smooth(-4f, 34f, edge);
             if (rise > 0f)
             {
@@ -159,7 +160,7 @@ namespace Valkyrie.Core.World
             if (Inland(x, z) > -6f)
             {
                 float r = RiverDistance(x, z);
-                float ford = Def.Ford.DistanceTo(new WorldPoint(x, z));
+                float ford = Def.FordLine != null ? DistanceToPath(Def.FordLine, x, z) : Def.Ford.DistanceTo(new WorldPoint(x, z));
                 float bed = WorldNoise.Lerp(-0.35f, -1.3f, WorldNoise.Smooth(6f, 12f, ford));
                 float carve = 1f - WorldNoise.Smooth(Def.RiverBed, Def.RiverBank, r);
                 if (h > bed) h = WorldNoise.Lerp(h, bed, carve);
@@ -190,7 +191,7 @@ namespace Valkyrie.Core.World
 
         public bool OnBridge(float x, float z)
         {
-            return Math.Abs(x - Def.Bridge.X) <= BridgeHalfLength && Math.Abs(z - Def.Bridge.Z) <= BridgeHalfWidth;
+            return Def.HasBridge && Math.Abs(x - Def.Bridge.X) <= BridgeHalfLength && Math.Abs(z - Def.Bridge.Z) <= BridgeHalfWidth;
         }
 
         /// <summary>Высота настила моста. u — от 0 (запад) до 1 (восток).</summary>
@@ -536,6 +537,15 @@ namespace Valkyrie.Core.World
             return WorldNoise.Smooth(0.42f, 0.66f, f);
         }
 
+        /// <summary>Насколько здесь выгорело, 0..1. На западном краю гари лес ещё живой.</summary>
+        public float Burnt(float x, float z)
+        {
+            if (!Def.Burnt) return 0f;
+            float b = WorldNoise.Smooth(22f, 62f, x + 24f * (WorldNoise.Value(x * 0.04f, z * 0.04f, Def.Seed + 5) - 0.5f));
+            foreach (WorldPoint p in Def.LivingTrees) b = Math.Min(b, WorldNoise.Smooth(9f, 20f, p.DistanceTo(new WorldPoint(x, z))));
+            return b;
+        }
+
         private void PlaceProps()
         {
             var rnd = new GameRandom(Def.Seed * 7919u + 1u);
@@ -562,6 +572,7 @@ namespace Valkyrie.Core.World
                     if (roll < 0.03f + 0.62f * forest)
                     {
                         p.Kind = kindRoll < 0.66f ? PropKind.Larch : kindRoll < 0.93f ? PropKind.Birch : PropKind.DeadTree;
+                        if (Burnt(x, z) > 0.5f) p.Kind = PropKind.CharredTree;
                         p.BlockRadius = 0.35f * scale;
                     }
                     else if (roll > 0.965f && slope < 0.8f)
@@ -569,7 +580,7 @@ namespace Valkyrie.Core.World
                         p.Kind = PropKind.Rock;
                         p.BlockRadius = 0.9f * scale;
                     }
-                    else if (roll > 0.92f && inland > 12f)
+                    else if (roll > 0.92f && inland > 12f && Burnt(x, z) < 0.5f)
                     {
                         p.Kind = PropKind.Bush;
                     }
