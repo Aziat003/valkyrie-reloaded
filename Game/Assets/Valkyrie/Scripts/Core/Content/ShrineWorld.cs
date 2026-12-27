@@ -115,7 +115,7 @@ namespace Valkyrie.Core.Content
                 double a = i * System.Math.PI / 6;
                 w.Build(StructureKind.StandingStone, 164f + (float)System.Math.Sin(a) * -13f, 194f - (float)System.Math.Cos(a) * 13f, i * 30f, 0.8f, i % 2 == 0 ? 1.25f : 0.9f);
             }
-            w.Build(StructureKind.Cairn, 164f, 196f, 0f, 2.6f);
+            w.Build(StructureKind.Cairn, 164f, 196f, 0f, 2.2f, 0.75f);
             w.Build(StructureKind.Banner, 159f, 199f, 20f, 0.3f);
             w.Build(StructureKind.Banner, 169f, 199f, -20f, 0.3f);
 

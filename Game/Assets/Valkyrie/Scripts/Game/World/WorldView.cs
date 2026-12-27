@@ -657,6 +657,7 @@ namespace Valkyrie.Game.World
                     Transform t = WorldModels.Foe(i == 0 ? DefaultContent.SpiritMaster : DefaultContent.StoneGuard, _spirit, _mats, 0.5f + 0.4f * i);
                     t.localPosition = new Vector3(x, map.GroundHeight(x, z), z);
                     t.localRotation = Quaternion.Euler(0f, 180f + i * 25f, 0f);
+                    if (i == 0) t.localScale = Vector3.one * 1.7f; // виден над грудой камней
                 }
                 _spirit.gameObject.SetActive(!World.Game.SpiritDefeated);
             }
