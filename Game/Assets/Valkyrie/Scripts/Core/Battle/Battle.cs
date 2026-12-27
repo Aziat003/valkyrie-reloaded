@@ -73,6 +73,8 @@ namespace Valkyrie.Core.Battle
         public int HeroMana;
         public List<SpellDef> HeroSpells = new List<SpellDef>();
         public bool HeroCastThisRound;
+        public bool HeroIsDown;            // упал в личном бою перед битвой: не колдует
+        public int SkirmishExperience;     // за врагов, сражённых героем до битвы
 
         // Мораль армии героя 0..100
         public int Morale = 50;
@@ -473,7 +475,7 @@ namespace Valkyrie.Core.Battle
 
         public bool CanCast(SpellDef spell)
         {
-            return IsPlayerTurn && !HeroCastThisRound && spell != null && HeroMana >= spell.ManaCost;
+            return IsPlayerTurn && !HeroIsDown && !HeroCastThisRound && spell != null && HeroMana >= spell.ManaCost;
         }
 
         /// <summary>Заклинание героя. Не тратит ход отряда, но только одно за раунд.</summary>

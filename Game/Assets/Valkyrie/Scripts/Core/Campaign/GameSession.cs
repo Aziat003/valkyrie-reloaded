@@ -487,7 +487,7 @@ namespace Valkyrie.Core.Campaign
         public Battle.Battle CreateBattle(string encounterId)
         {
             EncounterDef enc = Content.Encounter(encounterId);
-            Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere);
+            Battle.Battle b = BattleSetup.Create(Content, State, enc, SpiritBlessingActiveHere, TakeSkirmish(encounterId));
             b.Start();
             return b;
         }
@@ -560,8 +560,8 @@ namespace Valkyrie.Core.Campaign
             if (won)
             {
                 moraleDelta += Settings.MoraleVictory;
-                report.Experience = battleExperience;
-                report.LevelsGained = AddHeroExperience(battleExperience);
+                report.Experience = battleExperience + battle.SkirmishExperience;
+                report.LevelsGained = AddHeroExperience(report.Experience);
                 report.Gold = enc.RewardGold;
                 report.Provisions = enc.RewardProvisions;
                 State.Gold += enc.RewardGold;

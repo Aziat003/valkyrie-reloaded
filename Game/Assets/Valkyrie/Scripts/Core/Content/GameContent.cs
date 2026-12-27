@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Valkyrie.Core.Data;
+using Valkyrie.Core.Skirmish;
 
 namespace Valkyrie.Core.Content
 {
@@ -222,5 +223,8 @@ namespace Valkyrie.Core.Content
         public int LeadershipPerLevel = 30;
         public int ManaPerLevel = 4;
         public int BaseXpToLevel = 100;
+
+        // Личный бой героя перед битвой
+        public SkirmishSettings Skirmish = new SkirmishSettings();
     }
 }

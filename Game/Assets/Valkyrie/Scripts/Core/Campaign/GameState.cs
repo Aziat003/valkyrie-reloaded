@@ -61,6 +61,7 @@ namespace Valkyrie.Core.Campaign
         public int AttackBonus;   // прибавляется к атаке всех отрядов
         public int DefenseBonus;
         public List<string> Spells = new List<string>();
+        public int InjuredUntilDay; // ранен в личном бою: до этого дня один не выходит
     }
 
     /// <summary>Герой отряда в армии. Описание и дерево званий лежат в GameContent.</summary>
