@@ -517,12 +517,17 @@ namespace Valkyrie.Core.Campaign
             return b;
         }
 
+        /// <summary>Идёт бой со стаей, которая забрела на место уже разбитой: награда и опыт вдвое меньше.</summary>
+        [NonSerialized] public bool RepeatFight;
+
         /// <summary>Перенести итоги боя в армию: потери, раненые, опыт, ветераны, мораль, награда.</summary>
         public BattleReport FinishBattle(Battle.Battle battle)
         {
             EncounterDef enc = Content.Encounter(battle.EncounterId);
             var report = new BattleReport { Outcome = battle.Outcome, EncounterName = enc.Name };
             bool won = battle.Outcome == BattleOutcome.PlayerWon;
+            int share = RepeatFight ? 2 : 1;
+            RepeatFight = false;
 
             State.Hero.Mana = Math.Max(0, battle.HeroMana);
             int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints + Difficulty.WoundedPercent;
@@ -583,6 +588,7 @@ namespace Valkyrie.Core.Campaign
                 battleExperience += bu.StartCount * bu.Def.ExperienceValue;
                 RecordFoe(bu.Def.Id, bu.StartCount - bu.Count);
             }
+            battleExperience /= share;
             foreach (BattleUnit bu in battle.Units)
                 if (bu.ChampionId != null) FinishChampion(bu, won, battleExperience, report);
 
@@ -595,10 +601,10 @@ namespace Valkyrie.Core.Campaign
                 moraleDelta += Settings.MoraleVictory;
                 report.Experience = battleExperience + battle.SkirmishExperience;
                 report.LevelsGained = AddHeroExperience(report.Experience);
-                report.Gold = enc.RewardGold;
-                report.Provisions = enc.RewardProvisions;
-                State.Gold += enc.RewardGold;
-                State.Provisions += enc.RewardProvisions;
+                report.Gold = enc.RewardGold / share;
+                report.Provisions = enc.RewardProvisions / share;
+                State.Gold += report.Gold;
+                State.Provisions += report.Provisions;
                 State.BattlesWon++;
                 Crafting.WorkDaysUsed = 0; // стало спокойнее, люди снова выходят на работу
 
@@ -609,7 +615,7 @@ namespace Valkyrie.Core.Campaign
                     report.Messages.Add("Люди вернулись в отбитую землю. В стойбище можно поставить новую постройку.");
                 HealersAtWork(report.Messages);
                 UnlockRecruits(report.Messages);
-                ApplyEffects(enc.OnVictory, report.Messages);
+                if (share == 1) ApplyEffects(enc.OnVictory, report.Messages);
             }
             else
             {

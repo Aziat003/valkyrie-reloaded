@@ -227,8 +227,9 @@ namespace Valkyrie.Game.Screens
             var parts = new List<string>();
             foreach (EnemyStackDef s in enc.Enemies) parts.Add(root.Session.Content.Unit(s.UnitId).NamePlural + " ×" + s.Count);
             double threat = w.Threat(foe);
+            int share = w.IsDefeated(foe) ? 2 : 1; // новая стая на месте разбитой
             string text = Ui.Colored(string.Join(", ", parts.ToArray()), Ui.Bad) + "\nПо силе: " + ThreatText(threat) +
-                          "\nНаграда: " + enc.RewardGold + " золота" + (enc.RewardProvisions > 0 ? ", " + enc.RewardProvisions + " провизии" : "");
+                          "\nНаграда: " + enc.RewardGold / share + " золота" + (enc.RewardProvisions / share > 0 ? ", " + enc.RewardProvisions / share + " провизии" : "");
             GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110), text, Ui.Center);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 200, 54), "В бой!", root.Session.CanFight, Ui.BigButton))
             {

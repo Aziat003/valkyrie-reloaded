@@ -170,6 +170,27 @@ namespace Valkyrie.Core.World
             return State.DefeatedFoes.Contains(foe.Id);
         }
 
+        public const int FoeReturnDays = 4;
+
+        /// <summary>
+        /// Пуст ли сейчас стан стаи. В отбитую землю со временем забредают новые: через 4 дня после разгрома первая,
+        /// остальные ещё позже, чтобы земля не заполнялась разом. Земля от этого остаётся отбитой.
+        /// </summary>
+        public bool IsGone(FoePackDef foe)
+        {
+            if (!IsDefeated(foe)) return false;
+            if (!string.IsNullOrEmpty(foe.NodeId)) return true;
+            int order = 0;
+            foreach (FoePackDef f in Def.Foes)
+            {
+                if (!string.IsNullOrEmpty(f.NodeId)) { if (!IsDefeated(f)) return true; }
+                else if (f == foe) break;
+                else order++;
+            }
+            FoeRest rest = State.FoeRests.Find(r => r.Id == foe.Id); // в старых сохранениях записи нет: разбили давно
+            return Game.State.Day - (rest != null ? rest.Day : 0) < FoeReturnDays + order * 2;
+        }
+
         public int DefeatedCount
         {
             get { int n = 0; foreach (FoePackDef f in Def.Foes) if (IsDefeated(f)) n++; return n; }
@@ -187,13 +208,17 @@ namespace Valkyrie.Core.World
                 Game.State.CurrentNodeId = foe.NodeId;
                 Game.NodeState(foe.NodeId).Visited = true;
             }
+            Game.RepeatFight = string.IsNullOrEmpty(foe.NodeId) && IsDefeated(foe);
             return foe.EncounterId;
         }
 
         /// <summary>Вызвать после победы.</summary>
         public void MarkDefeated(FoePackDef foe)
         {
-            if (string.IsNullOrEmpty(foe.NodeId) && !State.DefeatedFoes.Contains(foe.Id)) State.DefeatedFoes.Add(foe.Id);
+            if (!string.IsNullOrEmpty(foe.NodeId)) return;
+            if (!State.DefeatedFoes.Contains(foe.Id)) State.DefeatedFoes.Add(foe.Id);
+            State.FoeRests.RemoveAll(r => r.Id == foe.Id);
+            State.FoeRests.Add(new FoeRest { Id = foe.Id, Day = Game.State.Day });
         }
 
         /// <summary>Сила врага относительно армии героя: 1 — равны.</summary>

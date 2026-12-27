@@ -703,6 +703,7 @@ namespace Valkyrie.Game
         public void FinishBattle()
         {
             if (CurrentBattle == null) return;
+            Session.RepeatFight = _worldFoe != null && string.IsNullOrEmpty(_worldFoe.NodeId) && World.IsDefeated(_worldFoe);
             LastReport = Session.FinishBattle(CurrentBattle);
             if (LastReport.LevelsGained > 0) GameAudio.Play(Sfx.LevelUp, 1f, 0f);
             if (LastReport.LevelsGained > 0) LastReport.Messages.Add("Новый уровень! Выберите умение: клавиша K.");

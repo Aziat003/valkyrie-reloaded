@@ -766,6 +766,7 @@ namespace Valkyrie.Game.World
                     f.Members.Add(m);
                 }
                 f.Heading = def.Home.Z * 7f;
+                f.Root.gameObject.SetActive(!World.IsGone(def));
                 _foes.Add(f);
             }
         }
@@ -1085,7 +1086,7 @@ namespace Valkyrie.Game.World
         private void MoveFoe(FoeActor f, float dt)
         {
             f.Speed = 0f;
-            if (World.IsDefeated(f.Def)) return;
+            if (World.IsGone(f.Def) || !f.Root.gameObject.activeSelf) return;
             f.Calm = Mathf.Max(0f, f.Calm - dt);
             float toHero = f.Position.DistanceTo(_heroPos);
             float heroFromHome = f.Def.Home.DistanceTo(_heroPos);
@@ -1200,7 +1201,13 @@ namespace Valkyrie.Game.World
 
             foreach (FoeActor foe in _foes)
             {
-                bool alive = !World.IsDefeated(foe.Def);
+                bool shown = foe.Root.gameObject.activeSelf, alive = !World.IsGone(foe.Def);
+                if (alive && !shown)
+                {
+                    if (foe.Def.Home.DistanceTo(_heroPos) < 60f) continue; // новая стая приходит не на глазах
+                    foe.Position = foe.Target = foe.Def.Home;
+                    foe.Chasing = false;
+                }
                 if (foe.Root.gameObject.activeSelf != alive) foe.Root.gameObject.SetActive(alive);
                 if (!alive) continue;
                 foe.Root.localPosition = new Vector3(foe.Position.X, 0f, foe.Position.Z);
@@ -1307,7 +1314,7 @@ namespace Valkyrie.Game.World
         {
             foreach (FoeActor f in _foes)
             {
-                if (World.IsDefeated(f.Def)) continue;
+                if (World.IsGone(f.Def) || !f.Root.gameObject.activeSelf) continue;
                 yield return new FoeInfo
                 {
                     Def = f.Def, Position = f.Position, Chasing = f.Chasing,

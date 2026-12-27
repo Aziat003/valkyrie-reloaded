@@ -103,6 +103,14 @@ namespace Valkyrie.Core.World
         public int Day;
     }
 
+    /// <summary>День, когда бродячую стаю разбили в последний раз.</summary>
+    [Serializable]
+    public class FoeRest
+    {
+        public string Id = "";
+        public int Day;
+    }
+
     public enum PropKind { Larch, Birch, Bush, Rock, DeadTree, CharredTree }
 
     /// <summary>Дерево, камень или куст. BlockRadius больше нуля — сквозь него не пройти.</summary>
@@ -217,6 +225,7 @@ namespace Valkyrie.Core.World
         public List<string> Found = new List<string>();        // найденные места
         public List<string> Collected = new List<string>();    // подобранные находки
         public List<string> DefeatedFoes = new List<string>(); // побеждённые стаи
+        public List<FoeRest> FoeRests = new List<FoeRest>();   // когда их разбили: со временем приходят новые
         public bool StonesUsed;
         public int SpringReadyDay; // с какого дня целебный ключ снова помогает
         public bool Mounted;      // герой в седле

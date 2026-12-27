@@ -314,6 +314,33 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void RoamingPack_ReturnsToAClearedLand_ForHalfTheReward()
+        {
+            FoePackDef shore = _map.Def.Foe("f_shore"), grove = _map.Def.Foe("f_grove"), cape = _map.Def.Foe("f_cape");
+            _game.State.Day = 10;
+            _world.MarkDefeated(grove);
+            _world.MarkDefeated(cape);
+            _game.State.Day = 20;
+            Assert.IsTrue(_world.IsGone(grove), "пока земля не отбита, новых нет");
+            _game.NodeState("shore").Cleared = true;
+            Assert.IsTrue(_world.IsGone(shore), "главная стая не возвращается");
+
+            _game.State.Day = 10 + WorldSession.FoeReturnDays - 1;
+            Assert.IsTrue(_world.IsGone(grove));
+            _game.State.Day++;
+            Assert.IsFalse(_world.IsGone(grove));
+            Assert.IsTrue(_world.IsGone(cape), "следующая приходит позже");
+            Assert.IsTrue(_world.IsDefeated(grove), "земля остаётся отбитой");
+
+            _world.BeginFight(grove);
+            Assert.IsTrue(_game.RepeatFight);
+            _world.MarkDefeated(grove);
+            Assert.IsTrue(_world.IsGone(grove));
+            _world.BeginFight(shore);
+            Assert.IsFalse(_game.RepeatFight);
+        }
+
+        [Test]
         public void LootAndStones_WorkOnce()
         {
             LootDef gold = _map.Def.Loot[0];
