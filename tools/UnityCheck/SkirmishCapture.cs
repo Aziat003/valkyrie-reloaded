@@ -49,7 +49,7 @@ public class SkirmishCapture : MonoBehaviour
         float d = Mathf.Max(0.01f, best.Position.DistanceTo(k.HeroPosition));
         input.AimX = (best.Position.X - k.HeroPosition.X) / d;
         input.AimZ = (best.Position.Z - k.HeroPosition.Z) / d;
-        if (mode == "parry") { foreach (SkirmishFoe f in k.Foes) input.Block |= k.ParryCue(f); return input; }
+        if (mode == "parry") { foreach (SkirmishFoe f in k.Foes) input.Block |= Skirmish.TimeToStrike(f) <= k.Style.ParryWindow * 0.5f; /* сигнал даётся раньше, с поправкой на реакцию человека */ return input; }
         if (mode == "back") { input.AimX = -input.AimX; input.AimZ = -input.AimZ; return input; }
         if (mode == "block") { input.Block = true; return input; }
         if (mode == "wave") { input.Wave = true; mode = "fight"; return input; }
