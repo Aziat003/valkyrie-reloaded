@@ -22,6 +22,7 @@ public class SkirmishCapture : MonoBehaviour
         if (Dir == null) return;
         Directory.CreateDirectory(Dir);
         Application.runInBackground = true;
+        AudioListener.volume = 0f; // проверка идёт на чужом компьютере: без звука
         new GameObject("Cap").AddComponent<SkirmishCapture>();
     }
 
@@ -48,6 +49,8 @@ public class SkirmishCapture : MonoBehaviour
         float d = Mathf.Max(0.01f, best.Position.DistanceTo(k.HeroPosition));
         input.AimX = (best.Position.X - k.HeroPosition.X) / d;
         input.AimZ = (best.Position.Z - k.HeroPosition.Z) / d;
+        if (mode == "parry") { foreach (SkirmishFoe f in k.Foes) input.Block |= k.ParryCue(f); return input; }
+        if (mode == "back") { input.AimX = -input.AimX; input.AimZ = -input.AimZ; return input; }
         if (mode == "block") { input.Block = true; return input; }
         if (mode == "wave") { input.Wave = true; mode = "fight"; return input; }
         if (mode == "dodge") { input.Dodge = true; input.MoveX = input.AimZ; input.MoveZ = -input.AimX; mode = "fight"; return input; }
@@ -84,6 +87,22 @@ public class SkirmishCapture : MonoBehaviour
         for (int i = 0; i < 6; i++) { yield return Shot("04_swing" + i); yield return Wait(0.03f); }
         yield return WaitFor(() => k.Action == HeroAction.Attack && k.ComboStep == 2, 10f);
         for (int i = 0; i < 5; i++) { yield return Shot("05_finisher" + i); yield return Wait(0.06f); }
+        k.HeroHealth = k.HeroMaxHealth; // дальше герой стоит под ударами
+        mode = "parry";
+        yield return WaitFor(() => k.Foes.Exists(f => f.Action == FoeAction.Windup && f.ActionTime > f.WindupTime * 0.3f && !k.ParryCue(f)), 8f);
+        yield return Shot("05b_cue_red");
+        yield return WaitFor(() => k.Foes.Exists(f => k.ParryCue(f)), 4f);
+        yield return Shot("05b_cue_gold");
+        int parried = k.Events.FindAll(e => e.Type == SkirmishEventType.Parried).Count;
+        yield return WaitFor(() => k.Events.FindAll(e => e.Type == SkirmishEventType.Parried).Count > parried, 8f);
+        Debug.Log("CAP parry " + k.Events.Exists(e => e.Type == SkirmishEventType.Parried));
+        yield return Wait(0.25f);
+        yield return Shot("05b_open");
+        mode = "back";
+        R.SkirmishView.CameraYaw = k.HeroHeading + 180f;
+        yield return WaitFor(() => k.Foes.Exists(f => f.Action == FoeAction.Windup && f.ActionTime > 0.2f), 8f);
+        yield return Shot("05c_behind");
+        R.SkirmishView.CameraYaw = k.HeroHeading;
         mode = "block";
         yield return WaitFor(() => { foreach (SkirmishFoe f in k.Foes) if (f.Action == FoeAction.Windup && f.ActionTime > 0.35f) return true; return false; }, 6f);
         yield return Shot("06_block_windup");

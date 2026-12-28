@@ -29,6 +29,10 @@ namespace Valkyrie.Core.Skirmish
         public const float BowStrikeDamage = 0.4f;
         public const float BowStrikeArc = 110f;
         public const float MaxStamina = 100f;
+        /// <summary>Враг достаёт чуть дальше своей досягаемости и в таком секторе. Те же числа рисует метка замаха.</summary>
+        public const float FoeReachSlack = 0.5f, FoeArc = 110f;
+        private const float ReactionTime = 0.2f;    // столько нужно человеку, чтобы нажать по сигналу
+        private const float GuardAfterHit = 0.06f;  // через столько после своего удара уже можно поднять блок
         private const float MaxSubstep = 1f / 60f;
 
         private const float DodgeStamina = 24f, BlockStamina = 16f, RunStaminaPerSecond = 7f;
@@ -83,6 +87,7 @@ namespace Valkyrie.Core.Skirmish
         private float _blockTime;
         private float _staminaDelay;
         private float _comboTimer;
+        private float _swingLeft;         // остаток удара, оборванного блоком: раньше него новый не начать
         private bool _hitDone;
         private SkirmishFoe _aimed;       // в кого целится стрелок
         private bool _queuedAttack;
@@ -142,6 +147,15 @@ namespace Valkyrie.Core.Skirmish
             WeaponPower = 1f + weapon.DamagePercent / 100f;
             ComboStep = 0;
         }
+
+        /// <summary>Сколько секунд до удара врага. Не замахнулся — бесконечность.</summary>
+        public static float TimeToStrike(SkirmishFoe f) { return f.Action == FoeAction.Windup ? Math.Max(0f, f.WindupTime - f.ActionTime) : float.PositiveInfinity; }
+
+        /// <summary>Пора нажимать блок: с поправкой на реакцию он поднимется в самой середине окна отбива.</summary>
+        public bool ParryCue(SkirmishFoe f) { return TimeToStrike(f) <= ReactionTime + Style.ParryWindow * 0.5f; }
+
+        /// <summary>Враг открыт надолго: отбит или сбит сильным ударом.</summary>
+        public static bool IsOpen(SkirmishFoe f) { return f.Action == FoeAction.Stagger && f.StaggerTime >= 0.7f && f.StaggerTime - f.ActionTime > 0.15f; }
 
         public int FoesLeft { get { return VanguardSize - Slain; } }
 
@@ -210,6 +224,7 @@ namespace Valkyrie.Core.Skirmish
             ActionTime += dt;
             WaveReadyIn = Math.Max(0f, WaveReadyIn - dt);
             _staminaDelay = Math.Max(0f, _staminaDelay - dt);
+            _swingLeft = Math.Max(0f, _swingLeft - dt);
             if (_staminaDelay <= 0f) HeroStamina = Math.Min(MaxStamina, HeroStamina + StaminaPerSecond * StaminaScale * (Blocking ? 0.4f : 1f) * dt);
             if (Action == HeroAction.Free)
             {
@@ -223,6 +238,7 @@ namespace Valkyrie.Core.Skirmish
 
             // Уклонение прерывает и удар, и замешательство в конце
             bool canDodge = Action == HeroAction.Free || Action == HeroAction.Attack || Action == HeroAction.Drink;
+            if (input.Dodge && canDodge && HeroStamina < DodgeStamina) Emit(SkirmishEventType.Tired, -1, 0, HeroPosition);
             if (input.Dodge && canDodge && HeroStamina >= DodgeStamina)
             {
                 Spend(DodgeStamina);
@@ -240,8 +256,20 @@ namespace Valkyrie.Core.Skirmish
             if (input.Drink && Action == HeroAction.Free && Potions > 0 && HeroHealth < HeroMaxHealth) Begin(HeroAction.Drink);
             if (input.Attack)
             {
-                if (Action == HeroAction.Free) StartAttack(input, mx, mz, moving);
+                if (Action == HeroAction.Free && _swingLeft > 0f) _queuedAttack = true;
+                else if (Action == HeroAction.Free) StartAttack(input, mx, mz, moving);
                 else if (Action == HeroAction.Attack) _queuedAttack = true;
+            }
+
+            else if (_queuedAttack && Action == HeroAction.Free && _swingLeft <= 0f) StartAttack(input, mx, mz, moving);
+
+            // Удар уже достал врага: дальше его можно оборвать и закрыться. Бить чаще это не позволяет
+            if (input.Block && !Blocking && Action == HeroAction.Attack && _hitDone && !_queuedAttack && ActionTime >= SwingHitAt + GuardAfterHit)
+            {
+                float left = SwingTime - ActionTime;
+                ComboStep = (ComboStep + 1) % 3;
+                Begin(HeroAction.Free);
+                _swingLeft = left;
             }
 
             bool block = input.Block && Action == HeroAction.Free && HeroStamina > 0f;
@@ -344,7 +372,12 @@ namespace Valkyrie.Core.Skirmish
 
         private void StartAttack(SkirmishInput input, float mx, float mz, bool moving)
         {
-            if (HeroStamina < Style.Stamina) return;
+            _queuedAttack = false;
+            if (HeroStamina < Style.Stamina)
+            {
+                Emit(SkirmishEventType.Tired, -1, 0, HeroPosition);
+                return;
+            }
             Spend(Style.Stamina);
             Begin(HeroAction.Attack);
             Shooting = HasShot;
@@ -503,7 +536,7 @@ namespace Valkyrie.Core.Skirmish
                     if (f.ActionTime < f.WindupTime * 0.5f) TurnFoe(f, HeadingTo(f.Position, HeroPosition), dt, 7f);
                     if (f.ActionTime < f.WindupTime) return;
                     SetFoe(f, FoeAction.Recover);
-                    if (toHero <= f.Reach + 0.5f && Math.Abs(DeltaAngle(f.Heading, HeadingTo(f.Position, HeroPosition))) < 55f) HitHero(f);
+                    if (toHero <= f.Reach + FoeReachSlack && Math.Abs(DeltaAngle(f.Heading, HeadingTo(f.Position, HeroPosition))) < FoeArc / 2f) HitHero(f);
                     return;
             }
 

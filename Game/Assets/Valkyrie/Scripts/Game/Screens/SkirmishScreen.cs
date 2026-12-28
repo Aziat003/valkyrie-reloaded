@@ -27,9 +27,10 @@ namespace Valkyrie.Game.Screens
                 Vector2 g;
                 if (view.ToGui(f.Key, out g)) Bar(new Rect(g.x - 34, g.y - 4, 68, 7), f.Value, Ui.EnemyColor, null);
             }
+            if (k.Outcome == SkirmishOutcome.InProgress) DrawCues(view);
             DrawNumbers(view);
             DrawHurtEdges(view);
-            DrawHero(root, k);
+            DrawHero(root, k, view.TiredFlash);
             DrawFoes(root, k);
 
             if (k.Outcome != SkirmishOutcome.InProgress)
@@ -95,7 +96,7 @@ namespace Valkyrie.Game.Screens
             if (text != null) GUI.Label(r, text, new GUIStyle(Ui.SmallCenter) { normal = { textColor = Color.white } });
         }
 
-        private static void DrawHero(GameRoot root, Skirmish k)
+        private static void DrawHero(GameRoot root, Skirmish k, float tired)
         {
             float x = 28, y = Ui.Height - 142;
             var panel = new Rect(x - 12, y - 42, 384, 136);
@@ -103,6 +104,11 @@ namespace Valkyrie.Game.Screens
             GUI.Label(new Rect(x, y - 38, 360, 30), "<b>" + FighterName(root, k.ChampionId) + "</b>", Ui.Label);
             Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.RoundToInt(k.HeroMaxHealth));
             Bar(new Rect(x, y + 32, 360, 12), k.HeroStamina / Skirmish.MaxStamina, StaminaColor, null);
+            if (tired > 0f) // нажатие не прошло из-за усталости
+            {
+                Ui.Fill(new Rect(x - 2, y + 30, 364, 16), new Color(0.9f, 0.2f, 0.12f, tired * 0.8f));
+                GUI.Label(new Rect(x, y + 25, 360, 26), "Нет сил", new GUIStyle(Ui.SmallCenter) { normal = { textColor = new Color(1f, 1f, 1f, tired) } });
+            }
             int max = k.MaxMana;
             if (HasWave(k)) Bar(new Rect(x, y + 52, 360, 20), k.Mana / (float)Mathf.Max(1, max), ManaColor, "Мана " + k.Mana + " / " + max + "   волна [Q]: " + k.WaveCost);
         }
@@ -113,6 +119,34 @@ namespace Valkyrie.Game.Screens
             Ui.Fill(r, new Color(0.05f, 0.06f, 0.08f, 0.6f));
             GUI.Label(new Rect(r.x, r.y + 4, r.width, 28), root.Session.Content.Encounter(k.EncounterId).Name + ": осталось " + k.FoesLeft + " из " + k.VanguardSize, Ui.Center);
             Bar(new Rect(r.x + 20, r.y + 40, r.width - 40, 12), k.FoesHealthLeft, Ui.EnemyColor, null);
+        }
+
+        /// <summary>Знак над замахнувшимся и над открытым врагом. Кто замахнулся вне кадра, на того показывает стрелка вокруг героя.</summary>
+        private static void DrawCues(SkirmishView view)
+        {
+            foreach (SkirmishView.Cue c in view.Cues())
+            {
+                Color color = !c.Strikes || c.Now ? SkirmishModels.Gold : SkirmishModels.Danger;
+                Vector2 g;
+                bool seen = view.ToGui(c.Head, out g) && g.x > 20f && g.x < Ui.Width - 20f && g.y > 90f && g.y < Ui.Height - 40f;
+                if (seen)
+                {
+                    string text = !c.Strikes ? "Открыт" : c.Now ? GameSettings.Tips ? "ПКМ" : "!" : "!";
+                    var style = new GUIStyle(Ui.Center) { fontSize = c.Strikes ? 32 : 22, fontStyle = FontStyle.Bold, wordWrap = false };
+                    var r = new Rect(g.x - 80f, g.y - 40f, 160f, 40f);
+                    style.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
+                    GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
+                    style.normal.textColor = color;
+                    GUI.Label(r, text, style);
+                }
+                else if (c.Strikes)
+                {
+                    Matrix4x4 old = GUI.matrix;
+                    GUI.matrix = old * Matrix4x4.TRS(new Vector3(Ui.Width / 2f, Ui.Height / 2f, 0f), Quaternion.Euler(0f, 0f, c.Turn), Vector3.one);
+                    for (int i = 0; i < 5; i++) Ui.Fill(new Rect(-55f + i * 11f, -300f - i * 7f, 110f - i * 22f, 7f), color); // остриём наружу
+                    GUI.matrix = old;
+                }
+            }
         }
 
         private static void DrawNumbers(SkirmishView view)
@@ -179,7 +213,7 @@ namespace Valkyrie.Game.Screens
                 (k.Potions > 0 ? Ui.Colored("E", Ui.Accent) + " — выпить отвар: возвращает " + k.PotionHealPercent + "% здоровья\n" : "") +
                 Ui.Colored("Правая кнопка", Ui.Accent) + " — блок; поднятый в последний миг отбивает удар и открывает врага\n" +
                 Ui.Colored("Пробел", Ui.Accent) + " — уклонение" + (HasWave(k) ? ", " + Ui.Colored("Q", Ui.Accent) + " — волна силы за " + k.WaveCost + " маны" : "") + "\n\n" +
-                "Красный след под врагом — он замахнулся. Уйти к армии можно за край с вешками.\n" +
+                "Красная дуга под врагом растёт — он замахнулся. " + Ui.Colored("Стала золотой — жмите блок.", Ui.Accent) + " Уйти к армии можно за край с вешками.\n" +
                 Ui.Colored(k.ChampionId != "" ? "Если герой упадёт: лечение в стойбище, мораль " + s.MoraleFallen + "." : "Если упадёте: рана на " + s.InjuryDays + " дн., мораль " + s.MoraleFallen + ", без заклинаний в битве, враг ободрён.", Ui.Bad);
             GUI.Label(new Rect(r.x + 36, r.y + 66, r.width - 72, 326), text, Ui.Body);
             if (choice) DrawChoice(root, view, new Rect(r.x + 36, r.y + 364, r.width - 72, 170));
