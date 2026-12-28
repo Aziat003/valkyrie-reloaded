@@ -168,7 +168,8 @@ namespace Valkyrie.Game.Views
         public void FreeMeshes()
         {
             if (_animator != null) return;
-            foreach (SkinnedMeshRenderer s in GetComponentsInChildren<SkinnedMeshRenderer>(true)) Destroy(s.sharedMesh);
+            foreach (SkinnedMeshRenderer s in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (!FigureBaker.InReadyModel(s)) Destroy(s.sharedMesh);
         }
 
         // ------------------------------------------------------------------

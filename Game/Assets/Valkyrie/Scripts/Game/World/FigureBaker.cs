@@ -10,6 +10,17 @@ namespace Valkyrie.Game.World
     /// </summary>
     public static class FigureBaker
     {
+        /// <summary>Деталь готовой модели, а не фигуры из кода, которую на неё посадили: сетки моделей общие, их не склеиваем и не удаляем.</summary>
+        public static bool InReadyModel(Component part)
+        {
+            for (Transform t = part.transform; t != null; t = t.parent)
+            {
+                if (t.GetComponent<ReadyModel>() != null) return true;
+                if (t.name == "Седло") return false;
+            }
+            return false;
+        }
+
         /// <summary>Вызывать, когда фигура собрана и включена. Выключенные части в сетку не попадают.</summary>
         public static SkinnedMeshRenderer Bake(Transform root)
         {
@@ -26,7 +37,7 @@ namespace Valkyrie.Game.World
             {
                 var renderer = part.GetComponent<MeshRenderer>();
                 Mesh mesh = part.sharedMesh;
-                if (renderer == null || mesh == null) continue;
+                if (renderer == null || mesh == null || InReadyModel(part)) continue;
                 int slot = materials.IndexOf(renderer.sharedMaterial);
                 if (slot < 0)
                 {

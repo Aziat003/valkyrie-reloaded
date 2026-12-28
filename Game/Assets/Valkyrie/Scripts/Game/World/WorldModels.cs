@@ -187,7 +187,7 @@ namespace Valkyrie.Game.World
         public static void FreeMeshes(Transform root)
         {
             foreach (MeshFilter m in root.GetComponentsInChildren<MeshFilter>(true))
-                if (m.sharedMesh != null && m.GetComponentInParent<ReadyModel>(true) == null) Object.Destroy(m.sharedMesh);
+                if (m.sharedMesh != null && !FigureBaker.InReadyModel(m)) Object.Destroy(m.sharedMesh);
         }
 
         /// <summary>Постройка. Сначала ищет готовую модель Resources/Models/World/&lt;Kind&gt;, например Yurt, иначе строит из кода.</summary>
@@ -648,6 +648,14 @@ namespace Valkyrie.Game.World
             var root = new GameObject("Конь").transform;
             root.SetParent(parent, false);
             var fig = root.gameObject.AddComponent<RiderFigure>();
+            GameObject ready = Resources.Load<GameObject>("Models/World/Horse");
+            if (ready != null)
+            {
+                Transform model = Object.Instantiate(ready, root, false).transform;
+                model.gameObject.AddComponent<ReadyModel>();
+                fig.UseModel(model);
+                return fig;
+            }
             var coat = new Color(0.52f, 0.33f, 0.20f);
             var mane = new Color(0.16f, 0.12f, 0.10f);
             var body = new GameObject("Корпус").transform;

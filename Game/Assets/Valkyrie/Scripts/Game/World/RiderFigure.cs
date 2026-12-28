@@ -11,13 +11,35 @@ namespace Valkyrie.Game.World
         public Transform Saddle; // сюда садится герой
         public readonly Transform[] Legs = new Transform[4]; // передние 0 и 1, задние 2 и 3
 
+        private Animator _animator; // у готовой модели; у коня из кода пусто
         private float _phase;
         private float _speed;
+
+        /// <summary>Готовая модель вместо коня из кода. Всадник сидит на её точке Saddle и качается вместе со спиной.</summary>
+        public void UseModel(Transform model)
+        {
+            _animator = model.GetComponentInChildren<Animator>();
+            if (_animator != null) _animator.applyRootMotion = false;
+            Body = model;
+            Saddle = new GameObject("Седло").transform;
+            Transform at = model;
+            foreach (Transform t in model.GetComponentsInChildren<Transform>()) if (t.name == "Saddle") at = t;
+            Saddle.SetPositionAndRotation(at.position, transform.rotation);
+            Saddle.SetParent(at, true); // с прежним поворотом и размером, как бы ни была повёрнута кость
+            if (at == model) Saddle.localPosition = new Vector3(0f, 1.80f, -0.05f);
+        }
 
         /// <summary>speed — метры в секунду.</summary>
         public void Animate(float speed, float dt)
         {
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-8f * dt));
+            if (Legs[0] == null)
+            {
+                if (_animator == null) return;
+                _animator.SetFloat("Speed", _speed);
+                _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime : 1f; // битву можно ускорить
+                return;
+            }
             float gait = Mathf.Clamp01(_speed / 17f);
             _phase += dt * (_speed > 0.2f ? 5f + _speed * 0.75f : 0f);
             float swing = Mathf.Clamp01(_speed / 3f) * Mathf.Lerp(22f, 42f, gait);

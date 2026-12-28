@@ -673,7 +673,7 @@ namespace Valkyrie.Game.Skirmishes
                 bool hidden = along < 0.65f && aside < 1.5f; // у самой камеры прячем целиком
                 foreach (Renderer part in a.Body)
                 {
-                    if (part.sharedMaterial != m) part.sharedMaterial = m;
+                    if (part.sharedMaterial == _mats.Lit || part.sharedMaterial == _mats.Forest) part.sharedMaterial = m; // у готовых моделей материалы свои
                     part.enabled = !hidden;
                 }
                 a.Through = through;
