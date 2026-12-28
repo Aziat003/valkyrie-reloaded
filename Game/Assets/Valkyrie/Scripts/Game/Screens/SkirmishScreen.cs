@@ -121,7 +121,7 @@ namespace Valkyrie.Game.Screens
             Bar(new Rect(r.x + 20, r.y + 40, r.width - 40, 12), k.FoesHealthLeft, Ui.EnemyColor, null);
         }
 
-        /// <summary>Знак над замахнувшимся и над открытым врагом. Кто замахнулся вне кадра, на того показывает стрелка вокруг героя.</summary>
+        /// <summary>Знак над замахнувшимся и над открытым врагом. Кто замахнулся за спиной или вне кадра, на того показывает стрелка вокруг героя.</summary>
         private static void DrawCues(SkirmishView view)
         {
             foreach (SkirmishView.Cue c in view.Cues())
@@ -129,6 +129,7 @@ namespace Valkyrie.Game.Screens
                 Color color = !c.Strikes || c.Now ? SkirmishModels.Gold : SkirmishModels.Danger;
                 Vector2 g;
                 bool seen = view.ToGui(c.Head, out g) && g.x > 20f && g.x < Ui.Width - 20f && g.y > 90f && g.y < Ui.Height - 40f;
+                if (Mathf.Abs(c.Turn) > 115f) seen = false; // враг за спиной, между камерой и героем: знак над ним висел бы над самим героем
                 if (seen)
                 {
                     string text = !c.Strikes ? "Открыт" : c.Now ? GameSettings.Tips ? "ПКМ" : "!" : "!";

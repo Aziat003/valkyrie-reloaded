@@ -61,8 +61,8 @@ namespace Valkyrie.Game.Skirmishes
         public float HurtFlash { get; private set; }
         /// <summary>Не хватило сил на удар или уклонение: полоса выносливости мигает.</summary>
         public float TiredFlash { get; private set; }
-        /// <summary>Пора показать итог (после короткой паузы на последний удар).</summary>
-        public bool EndShown { get { return _sinceEnd > 1.3f; } }
+        /// <summary>Пора показать итог (после паузы на последний удар или на падение героя).</summary>
+        public bool EndShown { get { return _sinceEnd > (Skirmish != null && Skirmish.Outcome == SkirmishOutcome.Fallen ? 2.2f : 1.3f); } }
 
         private WorldMap _map;
         private WorldMaterials _mats;
