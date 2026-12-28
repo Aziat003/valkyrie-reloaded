@@ -66,7 +66,7 @@ public class AudioCapture : MonoBehaviour
         {
             var heard = new HashSet<string>();
             string last = null;
-            bool repeated = false;
+            bool repeated = false, variants = Resources.Load<AudioClip>("Audio/" + id + "_2") != null;
             for (int i = 0; i < 12; i++)
             {
                 GameAudio.Play(id);
@@ -75,7 +75,7 @@ public class AudioCapture : MonoBehaviour
                 foreach (AudioSource s in R.GetComponents<AudioSource>())
                     if (!s.loop && s.isPlaying && s.clip != null && (s.clip.name == id.ToString() || s.clip.name.StartsWith(id + "_")) && (newest == null || s.time < newest.time)) newest = s;
                 if (newest == null) continue;
-                if (last == newest.clip.name && newest.clip.name.Contains("_")) repeated = true;
+                if (last == newest.clip.name && variants) repeated = true;
                 last = newest.clip.name;
                 heard.Add(last);
             }
