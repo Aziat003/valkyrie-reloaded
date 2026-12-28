@@ -14,6 +14,7 @@ namespace Valkyrie.Game.Screens
             float cx = Ui.Width / 2f;
             GUI.Label(new Rect(cx - 500, 120, 1000, 70), "VALKYRIE RELOADED", Ui.Title);
             GUI.Label(new Rect(cx - 500, 195, 1000, 34), Names.Region, Ui.Center);
+            GUI.Label(new Rect(24, Ui.Height - 44, 400, 30), GameVersion.Label, Ui.Small);
             if (_newGame) { DrawNewGame(root, cx); return; }
 
             float y = 290;
