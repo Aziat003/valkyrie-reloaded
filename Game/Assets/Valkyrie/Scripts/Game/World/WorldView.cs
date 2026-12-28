@@ -193,7 +193,7 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(s, leader);
             _hero = HeroFigure.Create(_actors, _mats, look);
             HeroOutfit.LightArmor(_hero, _mats, look);
-            _hero.UseModel(leaderId);
+            _hero.UseModel(leaderId, World.Map.StandHeight);
             _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
             _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
             if (_hero.ToolHand != null)
@@ -213,7 +213,7 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(World.Game, ch);
             var c = new Companion { Id = ch != null ? ch.Id : "", Name = look.Name, Figure = HeroFigure.Create(_actors, _mats, look), Horse = WorldModels.Horse(_actors, _mats), Heading = _motor.Heading };
             HeroOutfit.LightArmor(c.Figure, _mats, look);
-            c.Figure.UseModel(c.Id);
+            c.Figure.UseModel(c.Id, World.Map.StandHeight);
             WorldPoint p;
             c.Position = old.TryGetValue(c.Id, out p) ? p : World.Map.NearestStand(PartySlot(_party.Count));
             _party.Add(c);
