@@ -537,7 +537,11 @@ namespace Valkyrie.Game.World
         {
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             foreach (Prop p in map.Props)
-                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z), map.Def.Gloomy, Snow(map, p.Position.X, p.Position.Z));
+            {
+                float y = map.GroundHeight(p.Position.X, p.Position.Z), snow = Snow(map, p.Position.X, p.Position.Z);
+                if (!WorldModels.AddReadyProp(p, y, _scene, map.Def.Gloomy, snow))
+                    WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, y, map.Def.Gloomy, snow);
+            }
             foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Forest);
         }
 

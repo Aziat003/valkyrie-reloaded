@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
@@ -78,6 +79,36 @@ namespace Valkyrie.Game.World
 
         private static readonly Color Snow = new Color(0.72f, 0.76f, 0.82f);
         private static readonly Color GloomLeaf = new Color(0.22f, 0.27f, 0.24f);
+
+        private static readonly Dictionary<PropKind, GameObject[]> ReadyProps = new Dictionary<PropKind, GameObject[]>();
+
+        /// <summary>Готовые модели Resources/Models/World/&lt;Kind&gt;_1, _2 и дальше. Пустой список: рисуем из кода.</summary>
+        private static GameObject[] Variants(PropKind kind)
+        {
+            GameObject[] found;
+            if (ReadyProps.TryGetValue(kind, out found) && (found.Length == 0 || found[0] != null)) return found;
+            var list = new List<GameObject>();
+            for (GameObject g; (g = Resources.Load<GameObject>("Models/World/" + kind + "_" + (list.Count + 1))) != null;) list.Add(g);
+            return ReadyProps[kind] = list.ToArray();
+        }
+
+        /// <summary>Поставить готовое дерево или валун. false, если такой модели нет.</summary>
+        public static bool AddReadyProp(Prop p, float y, Transform parent, bool gloomy, float snow)
+        {
+            GameObject[] variants = Variants(p.Kind);
+            if (variants.Length == 0) return false;
+            float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
+            GameObject prefab = variants[Mathf.Min((int)(rnd * variants.Length), variants.Length - 1)];
+            var go = Object.Instantiate(prefab, new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), parent);
+            go.transform.localScale = prefab.transform.localScale * p.Scale;
+            go.AddComponent<ReadyModel>();
+            Color tint = Vary(gloomy ? new Color(0.62f, 0.68f, 0.68f) : Color.white, Mathf.Repeat(rnd * 7f, 1f), 0.25f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_Color", tint);
+            block.SetFloat("_Snow", snow);
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(block);
+            return true;
+        }
 
         public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false, float snow = 0f)
         {
