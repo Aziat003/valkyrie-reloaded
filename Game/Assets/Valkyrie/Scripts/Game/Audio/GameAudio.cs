@@ -10,16 +10,24 @@ namespace Valkyrie.Game.Audio
     /// <summary>
     /// Звук игры. Звуки собираются из кода в фоне при запуске, поэтому первые доли секунды игра может молчать.
     /// Записанный файл Resources/Audio/&lt;имя из Sfx или Tune&gt; заменяет собранный без правок кода.
+    /// Варианты одного звука: Step_1, Step_2 и так далее подряд, играются вперемешку. Фон: &lt;имя из Ambient&gt;, только записанный.
     /// </summary>
     public class GameAudio : MonoBehaviour
     {
         private const int Voices = 10;
         private const float FadeSeconds = 1.6f;
+        private const float AmbientFadeSeconds = 2.5f;
+        private const float AmbientVolume = 0.5f; // фон не спорит с ударами и музыкой
+        private const int MaxVariants = 12;
 
         private static GameAudio _instance;
 
         private readonly ConcurrentQueue<KeyValuePair<string, SoundData>> _ready = new ConcurrentQueue<KeyValuePair<string, SoundData>>();
         private readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
+        private readonly Dictionary<Sfx, List<AudioClip>> _variants = new Dictionary<Sfx, List<AudioClip>>();
+        private readonly Dictionary<Sfx, int> _lastVariant = new Dictionary<Sfx, int>();
+        private readonly AudioSource[] _ambient = new AudioSource[Enum.GetValues(typeof(Ambient)).Length];
+        private readonly float[] _ambientWanted = new float[Enum.GetValues(typeof(Ambient)).Length];
         private readonly Dictionary<Sfx, float> _lastPlayed = new Dictionary<Sfx, float>();
         private readonly List<AudioSource> _voices = new List<AudioSource>();
         private readonly AudioSource[] _music = new AudioSource[2];
@@ -41,12 +49,30 @@ namespace Valkyrie.Game.Audio
             if (_instance != null) _instance._tune = tune;
         }
 
+        /// <summary>Как громко должен звучать фон, 0..1. Можно звать каждый кадр.</summary>
+        public static void Surround(Ambient id, float level)
+        {
+            if (_instance != null) _instance._ambientWanted[(int)id] = Mathf.Clamp01(level);
+        }
+
         private void Awake()
         {
             _instance = this;
             for (int i = 0; i < Voices; i++) _voices.Add(Source(false));
             for (int i = 0; i < 2; i++) _music[i] = Source(true);
-            foreach (Sfx id in Enum.GetValues(typeof(Sfx))) Recorded(id.ToString());
+            foreach (Sfx id in Enum.GetValues(typeof(Sfx)))
+            {
+                Recorded(id.ToString());
+                RecordedVariants(id);
+            }
+            foreach (Ambient id in Enum.GetValues(typeof(Ambient)))
+            {
+                var clip = Resources.Load<AudioClip>("Audio/" + id);
+                if (clip == null) continue;
+                _ambient[(int)id] = Source(true);
+                _ambient[(int)id].clip = clip;
+                _ambient[(int)id].volume = 0f;
+            }
             foreach (Tune id in Enum.GetValues(typeof(Tune))) Recorded(id.ToString());
             var known = new HashSet<string>(_clips.Keys);
             Task.Run(() => Build(known));
@@ -65,6 +91,34 @@ namespace Valkyrie.Game.Audio
         {
             var clip = Resources.Load<AudioClip>("Audio/" + name);
             if (clip != null) _clips[name] = clip;
+        }
+
+        private void RecordedVariants(Sfx id)
+        {
+            var list = new List<AudioClip>();
+            for (int i = 1; i <= MaxVariants; i++)
+            {
+                var clip = Resources.Load<AudioClip>("Audio/" + id + "_" + i);
+                if (clip == null) break;
+                list.Add(clip);
+            }
+            if (list.Count == 0) return;
+            _variants[id] = list;
+            _clips[id.ToString()] = list[0]; // собирать такой звук из кода уже не нужно
+        }
+
+        /// <summary>Случайный вариант, но не тот же, что в прошлый раз.</summary>
+        private AudioClip Pick(Sfx id)
+        {
+            List<AudioClip> list;
+            AudioClip clip;
+            if (!_variants.TryGetValue(id, out list)) return _clips.TryGetValue(id.ToString(), out clip) ? clip : null;
+            int last;
+            if (!_lastVariant.TryGetValue(id, out last)) last = -1;
+            int i = UnityEngine.Random.Range(0, last < 0 || list.Count == 1 ? list.Count : list.Count - 1);
+            if (last >= 0 && list.Count > 1 && i >= last) i++;
+            _lastVariant[id] = i;
+            return list[i];
         }
 
         /// <summary>Идёт в фоне: к Unity отсюда обращаться нельзя, готовое забирает Update.</summary>
@@ -93,7 +147,22 @@ namespace Valkyrie.Game.Audio
                 clip.SetData(d.Samples, 0);
                 _clips[made.Key] = clip;
             }
-            UpdateMusic(Mathf.Min(Time.unscaledDeltaTime, 0.05f));
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            UpdateMusic(dt);
+            UpdateAmbient(dt);
+        }
+
+        private void UpdateAmbient(float dt)
+        {
+            for (int i = 0; i < _ambient.Length; i++)
+            {
+                AudioSource s = _ambient[i];
+                if (s == null) continue;
+                float level = _ambientWanted[i] * AmbientVolume * GameSettings.Master * GameSettings.Effects;
+                s.volume = Mathf.MoveTowards(s.volume, level, dt / AmbientFadeSeconds);
+                if (s.volume > 0f && !s.isPlaying) s.Play();
+                else if (s.volume <= 0f && level <= 0f && s.isPlaying) s.Pause();
+            }
         }
 
         private void UpdateMusic(float dt)
@@ -122,10 +191,10 @@ namespace Valkyrie.Game.Audio
 
         private void PlayNow(Sfx id, float volume, float pitchSpread)
         {
-            AudioClip clip;
-            if (!_clips.TryGetValue(id.ToString(), out clip)) return;
             float last;
             if (_lastPlayed.TryGetValue(id, out last) && Time.unscaledTime - last < 0.04f) return;
+            AudioClip clip = Pick(id);
+            if (clip == null) return;
             _lastPlayed[id] = Time.unscaledTime;
             AudioSource s = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Count;

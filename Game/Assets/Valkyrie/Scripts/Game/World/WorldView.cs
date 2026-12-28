@@ -1050,7 +1050,8 @@ namespace Valkyrie.Game.World
             // Топор опускается на 0,73 каждого из трёх взмахов (см. ShowChop), у готовых моделей чуть позже
             float was = Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.22f);
             _chop -= dt;
-            if (Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.22f) > was && _chop > 0f) GameAudio.Play(Sfx.Chop);
+            if (Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.22f) > was && _chop > 0f)
+                GameAudio.Play(World.Deposits[_chopping].Material == MaterialKind.Stone ? Sfx.Mine : Sfx.Chop);
             if (_chop > 0f) return;
             _minedText = World.Mine(_chopping);
             _chopping = -1;

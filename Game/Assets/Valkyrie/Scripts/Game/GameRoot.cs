@@ -143,9 +143,21 @@ namespace Valkyrie.Game
             }
         }
 
+        /// <summary>Фон там, где стоит герой. В бою тише, в меню и на экране конца его нет.</summary>
+        private void UpdateAmbience()
+        {
+            bool fight = Screen == ScreenId.Battle || Screen == ScreenId.Skirmish;
+            bool here = World != null && World.HeroIsHere && (WorldIsShown || fight);
+            foreach (Ambient id in Ambients)
+                GameAudio.Surround(id, here ? Ambience.Level(id, World.Map, WorldView.HeroPoint) * (fight ? 0.5f : 1f) : 0f);
+        }
+
+        private static readonly Ambient[] Ambients = (Ambient[])Enum.GetValues(typeof(Ambient));
+
         private void Update()
         {
             GameAudio.Want(TuneNow());
+            UpdateAmbience();
             if (_toasts.Count > 0)
             {
                 _toastTimer -= Time.deltaTime;

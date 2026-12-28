@@ -5,7 +5,7 @@ namespace Valkyrie.Core.Audio
     public enum Sfx
     {
         Click, Hit, HeavyHit, Shot, Swing, Block, Parry, Hurt, Fall, Step, HorseStep,
-        Move, Thunder, Bless, Heal, Hex, Wave, Gather, Chop, Coins, YourTurn, Victory, Defeat, LevelUp, Horn
+        Move, Thunder, Bless, Heal, Hex, Wave, Gather, Chop, Coins, YourTurn, Victory, Defeat, LevelUp, Horn, Mine
     }
 
     public enum Tune { World, Camp, Battle }
@@ -127,6 +127,12 @@ namespace Valkyrie.Core.Audio
                     s.Drum(0f, 185f, 1f, 0.14f, 2.2f);
                     s.Hiss(0f, 0.8f, 0.001f, 0.01f, 0.06f, 1800f, 1100f, 0.9f);
                     return s.Finish(0.55f, 1);
+                case Sfx.Mine:
+                    s = New(0.45f, seed);
+                    s.Tone(0f, 1710f, 0.35f, 0.001f, 0.01f, 0.25f, Bell);
+                    s.Drum(0f, 240f, 0.7f, 0.08f, 1.8f);
+                    s.Hiss(0f, 0.9f, 0.001f, 0.01f, 0.12f, 3600f, 1800f, 0.8f);
+                    return s.Finish(0.5f, 1);
                 case Sfx.Coins:
                     s = New(0.6f, seed);
                     s.Tone(0f, 2350f, 0.4f, 0.001f, 0.01f, 0.22f, Bell);
