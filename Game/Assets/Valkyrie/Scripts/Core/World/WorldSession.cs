@@ -50,6 +50,21 @@ namespace Valkyrie.Core.World
                 yield return new StructureDef { Kind = s.Kind, Position = new WorldPoint(at.X + s.Position.X, at.Z + s.Position.Z), Rotation = s.Rotation, BlockRadius = s.BlockRadius, Scale = s.Scale };
         }
 
+        /// <summary>Всё, из чего состоят уже поставленные постройки стойбища. Список пересобирается, только когда построек стало больше.</summary>
+        public List<StructureDef> RaisedStructures
+        {
+            get
+            {
+                if (_raisedStructures != null && _raisedCount == Map.Raised.Count) return _raisedStructures;
+                _raisedStructures = new List<StructureDef>();
+                foreach (string id in Map.Raised) _raisedStructures.AddRange(CampStructures(CampBuildings.Find(id)));
+                _raisedCount = Map.Raised.Count;
+                return _raisedStructures;
+            }
+        }
+        private List<StructureDef> _raisedStructures;
+        private int _raisedCount;
+
         /// <summary>Места добычи дерева и камня.</summary>
         public List<DepositSpot> Deposits { get { return _deposits ?? (_deposits = DepositField.Place(Map)); } }
         private List<DepositSpot> _deposits;

@@ -149,7 +149,7 @@ namespace Valkyrie.Game
             bool fight = Screen == ScreenId.Battle || Screen == ScreenId.Skirmish;
             bool here = World != null && World.HeroIsHere && (WorldIsShown || fight);
             foreach (Ambient id in Ambients)
-                GameAudio.Surround(id, here ? Ambience.Level(id, World.Map, WorldView.HeroPoint) * (fight ? 0.5f : 1f) : 0f);
+                GameAudio.Surround(id, here ? Ambience.Level(id, World.Map, WorldView.HeroPoint, World.RaisedStructures) * (fight ? 0.5f : 1f) : 0f);
         }
 
         private static readonly Ambient[] Ambients = (Ambient[])Enum.GetValues(typeof(Ambient));

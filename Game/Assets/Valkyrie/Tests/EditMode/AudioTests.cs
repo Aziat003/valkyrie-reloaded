@@ -69,6 +69,16 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Ambience_HearsCampBuildingFires()
+        {
+            var map = new WorldMap(WorldCatalog.CreateAll()[0]);
+            WorldPoint at = new WorldPoint(-500f, -500f);
+            var camp = new[] { new StructureDef { Kind = StructureKind.Campfire, Position = at } };
+            Assert.AreEqual(0f, Ambience.Level(Ambient.Fire, map, at));
+            Assert.AreEqual(1f, Ambience.Level(Ambient.Fire, map, at, camp), 0.001f);
+        }
+
+        [Test]
         public void Ambience_FadesWithDistance()
         {
             Assert.AreEqual(1f, Ambience.Near(0f, 10f), 0.001f);
