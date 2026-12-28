@@ -404,7 +404,12 @@ namespace Valkyrie.Game.World
             _shownAction = k.Action;
             _shownTime = k.ActionTime;
             _animator.speed = 1f;
-            if (_knows.Contains("Block")) _animator.SetBool("Block", k.Blocking);
+            if (_knows.Contains("Block"))
+            {
+                // Защита включается сразу, и поза не должна ждать, пока доиграет пропущенный удар
+                if (k.Blocking && !_animator.GetBool("Block") && _animator.HasState(0, BlockState)) _animator.CrossFadeInFixedTime(BlockState, 0.06f, 0);
+                _animator.SetBool("Block", k.Blocking);
+            }
             if (k.Action == HeroAction.Attack && !full) // свой клип длиннее: до попадания и после играем с разной скоростью
                 _animator.speed = k.ActionTime < k.SwingHitAt ? modelHit / k.SwingHitAt : modelHit / Mathf.Max(0.05f, k.SwingTime - k.SwingHitAt);
             if (!began) return;
@@ -427,7 +432,7 @@ namespace Valkyrie.Game.World
             }
         }
 
-        private static readonly int AttackState = Animator.StringToHash("Attack");
+        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block");
 
         private void Trigger(string name) { if (_knows.Contains(name)) _animator.SetTrigger(name); }
 

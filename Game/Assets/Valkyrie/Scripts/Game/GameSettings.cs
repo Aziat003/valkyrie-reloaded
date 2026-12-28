@@ -20,7 +20,7 @@ namespace Valkyrie.Game
 
         private static ShadowQuality _shadows;
         private static int _smoothing;
-        private static float _distance;
+        private static float _distance, _detail;
 
         public static float BattleSpeed { get { return BattleSpeeds[Mathf.Clamp(BattleSpeedIndex, 0, BattleSpeeds.Length - 1)]; } }
 
@@ -38,6 +38,7 @@ namespace Valkyrie.Game
             _shadows = QualitySettings.shadows;
             _smoothing = QualitySettings.antiAliasing;
             _distance = QualitySettings.shadowDistance;
+            _detail = QualitySettings.lodBias;
             Application.quitting -= Restore;
             Application.quitting += Restore; // в редакторе эти настройки пережили бы выход из Play
             Apply();
@@ -63,6 +64,7 @@ namespace Valkyrie.Game
             QualitySettings.shadows = Graphics == 0 ? _shadows : ShadowQuality.HardOnly;
             QualitySettings.antiAliasing = Graphics == 0 ? Mathf.Max(_smoothing, 4) : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
             QualitySettings.shadowDistance = ShadowDistance;
+            QualitySettings.lodBias = Graphics == 0 ? _detail : Graphics == 1 ? Mathf.Min(_detail, 1.2f) : Mathf.Min(_detail, 0.7f); // чем меньше, тем раньше упрощаются дальние модели
         }
 
         private static void Restore()
@@ -70,6 +72,7 @@ namespace Valkyrie.Game
             QualitySettings.shadows = _shadows;
             QualitySettings.antiAliasing = _smoothing;
             QualitySettings.shadowDistance = _distance;
+            QualitySettings.lodBias = _detail;
         }
     }
 }

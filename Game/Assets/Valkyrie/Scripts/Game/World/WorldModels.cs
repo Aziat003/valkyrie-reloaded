@@ -89,7 +89,61 @@ namespace Valkyrie.Game.World
             if (ReadyProps.TryGetValue(kind, out found) && (found.Length == 0 || found[0] != null)) return found;
             var list = new List<GameObject>();
             for (GameObject g; (g = Resources.Load<GameObject>("Models/World/" + kind + "_" + (list.Count + 1))) != null;) list.Add(g);
+            for (int i = 0; i < list.Count; i++) list[i] = Thrifty(list[i]);
             return ReadyProps[kind] = list.ToArray();
+        }
+
+        /// <summary>
+        /// Заготовка дерева для леса из сотен штук. Тень бросает не сама подробная сетка, а следующая, более простая:
+        /// в карте теней разницы не видно, а рисовать приходится в разы меньше.
+        /// </summary>
+        private static GameObject Thrifty(GameObject prefab)
+        {
+            var store = new GameObject("Заготовка " + prefab.name);
+            store.SetActive(false); // внутри выключенного объекта заготовка не рисуется
+            Object.DontDestroyOnLoad(store);
+            GameObject go = Object.Instantiate(prefab, store.transform, false);
+            go.name = prefab.name;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+            var group = go.GetComponentInChildren<LODGroup>(true);
+            if (group == null) return go;
+            LOD[] lods = group.GetLODs();
+            var next = new Renderer[lods.Length][];
+            for (int i = 0; i < lods.Length; i++) next[i] = lods[i].renderers;
+            for (int i = 0; i + 1 < lods.Length; i++)
+            {
+                var all = new List<Renderer>();
+                foreach (Renderer r in next[i])
+                {
+                    if (r == null) continue;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    all.Add(r);
+                }
+                foreach (Renderer r in next[i + 1])
+                {
+                    var mesh = r != null ? r.GetComponent<MeshFilter>() : null;
+                    if (mesh == null) continue;
+                    var shadow = new GameObject("Тень", typeof(MeshFilter), typeof(MeshRenderer));
+                    shadow.transform.SetParent(r.transform.parent, false);
+                    shadow.transform.localPosition = r.transform.localPosition;
+                    shadow.transform.localRotation = r.transform.localRotation;
+                    shadow.transform.localScale = r.transform.localScale;
+                    shadow.GetComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                    var caster = shadow.GetComponent<MeshRenderer>();
+                    caster.sharedMaterials = r.sharedMaterials;
+                    caster.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                    caster.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                    caster.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                    all.Add(caster);
+                }
+                lods[i].renderers = all.ToArray();
+            }
+            group.SetLODs(lods);
+            return go;
         }
 
         /// <summary>Поставить готовое дерево или валун. false, если такой модели нет.</summary>
@@ -102,7 +156,10 @@ namespace Valkyrie.Game.World
             var go = Object.Instantiate(prefab, new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), parent);
             go.transform.localScale = prefab.transform.localScale * p.Scale;
             go.AddComponent<ReadyModel>();
-            Color tint = Vary(gloomy ? new Color(0.62f, 0.68f, 0.68f) : Color.white, Mathf.Repeat(rnd * 7f, 1f), 0.25f);
+            // Осень ещё не дошла до всех: одни деревья зеленее, другие золотые
+            bool leafy = p.Kind == PropKind.Larch || p.Kind == PropKind.Birch;
+            Color tint = leafy ? Color.Lerp(new Color(0.86f, 1.26f, 0.92f), new Color(1.18f, 1.14f, 1.02f), Mathf.Repeat(rnd * 11f, 1f)) : Color.white;
+            tint = Vary(gloomy ? tint * new Color(0.62f, 0.68f, 0.68f) : tint, Mathf.Repeat(rnd * 7f, 1f), 0.25f);
             var block = new MaterialPropertyBlock();
             block.SetColor("_Color", tint);
             block.SetFloat("_Snow", snow);
