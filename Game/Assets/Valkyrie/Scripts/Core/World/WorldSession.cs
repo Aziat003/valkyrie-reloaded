@@ -237,21 +237,30 @@ namespace Valkyrie.Core.World
         }
 
         /// <summary>Сила врага относительно армии героя: 1 — равны.</summary>
-        public double Threat(FoePackDef foe)
+        public double Threat(FoePackDef foe) { return Threat(foe.EncounterId); }
+
+        private double Threat(string encounterId)
         {
             double enemy = 0, mine = 0;
-            foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count, Game.Difficulty.EnemyAttack + Game.Difficulty.EnemyDefense);
+            foreach (EnemyStackDef e in Game.Content.Encounter(encounterId).Enemies) enemy += Power(e.UnitId, e.Count, Game.Difficulty.EnemyAttack + Game.Difficulty.EnemyDefense);
             foreach (Squad s in Game.State.Army) if (s.IsReady) mine += Power(s.UnitId, s.Count);
             foreach (ChampionState ch in Game.State.MarchingChampions()) if (!ch.IsDown) mine += Power(ch.RankId, 1);
             return mine <= 0 ? 99 : enemy / mine;
         }
 
+        /// <summary>
+        /// Границы подписей силы. Проверены на прогонах PlaythroughTests: до 1,1 бот не проигрывал битву у стаи,
+        /// а от 1,6 проигрывает их всё чаще.
+        /// </summary>
+        public const double EvenThreat = 1.1, DeadlyThreat = 1.6;
+
         public static string ThreatLabel(double threat)
         {
             if (threat < 0.35) return "слабее вас";
             if (threat < 0.7) return "дадут отпор";
-            if (threat < 1.1) return "равны вам";
-            return "сильнее вас";
+            if (threat < EvenThreat) return "равны вам";
+            if (threat < DeadlyThreat) return "сильнее вас";
+            return "намного сильнее вас";
         }
 
         private double Power(string unitId, int count, int extra = 0)
@@ -415,6 +424,51 @@ namespace Valkyrie.Core.World
         // ------------------------------------------------------------------
         // Подсказка, чем заняться
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Главная цель с меткой в этой земле. Если сюжетный враг сильнее войска, сначала ведёт к стае полегче,
+        /// а когда таких не осталось — в стойбище за людьми. null — сюжет пройден.
+        /// </summary>
+        public StoryGoal MainGoal()
+        {
+            StoryGoal goal = StoryGoal.Current(Game);
+            if (goal == null) return null;
+            goal.Locate(Game, Def);
+            if (!Game.CanFight) return ToCamp(goal.Text + ". Сражаться некому: дайте войску отдых в стойбище");
+            string encounter = goal.PlaceId == null ? Game.Content.Node(goal.NodeId).EncounterId : null;
+            if (string.IsNullOrEmpty(encounter) || Threat(encounter) < EvenThreat) return goal;
+
+            // Стаи считаем только в земле самого врага: иначе метка водила бы по всем землям
+            FoePackDef easiest = null;
+            if (Def.NodeIds.Contains(goal.NodeId)) foreach (FoePackDef f in Def.Foes)
+                if (string.IsNullOrEmpty(f.NodeId) && !IsDefeated(f) && (easiest == null || Threat(f) < Threat(easiest))) easiest = f;
+            if (easiest != null && Threat(easiest) < DeadlyThreat)
+                return new StoryGoal { Text = goal.Text + ". Враг пока сильнее вас: сначала разбейте стаи вокруг", NodeId = goal.NodeId, Target = easiest.Home };
+            if (CanReinforce) return ToCamp(goal.Text + ". Враг пока сильнее вас: наберите людей в стойбище");
+            if (easiest != null && Threat(easiest) < Threat(encounter))
+                return new StoryGoal { Text = goal.Text + ". Враг пока сильнее вас: сначала разбейте стаи вокруг", NodeId = goal.NodeId, Target = easiest.Home };
+            return goal;
+        }
+
+        private StoryGoal ToCamp(string text) { return new StoryGoal { Text = text, NodeId = Game.Settings.SettlementNodeId }.Locate(Game, Def); }
+
+        private const int WorthTheTrip = 5; // ради одного-двух человек через земли не ходят
+
+        /// <summary>В стойбище есть кого вылечить или нанять, и на это хватает золота, лидерства и мест.</summary>
+        private bool CanReinforce
+        {
+            get
+            {
+                // Почти выбитому войску помогут и без золота: за день отдыха приходят добровольцы
+                CampaignSettings set = Game.Settings;
+                if (Game.TotalUnits < set.VolunteersBelow && Game.LeadershipFree >= Game.Content.Unit(DefaultContent.Spearman).LeadershipCost * set.VolunteersPerRest) return true;
+                bool room = Game.State.Army.Count < Game.Settings.MaxSquads;
+                foreach (Squad q in Game.State.Army) if (!q.IsAway && q.Wounded >= WorthTheTrip && Game.State.Gold >= Game.HealCost(q)) return true;
+                foreach (RecruitSlot r in Game.State.Settlement.Recruits)
+                    if (Game.MaxRecruitable(r.UnitId) >= WorthTheTrip && (room || Game.State.Army.Exists(q => q.UnitId == r.UnitId && !q.IsVeteran && !q.IsAway))) return true;
+                return false;
+            }
+        }
 
         public List<string> Goals()
         {
