@@ -1,5 +1,6 @@
 // Готовые деревья и валуны: цвет из текстуры, хвоя и листья вырезаны по альфе.
-// Красный канал вершины — насколько сильно её качает ветер, 0 у ствола.
+// Красный канал вершины — насколько сильно её качает ветер, 0 у ствола. Зелёный — затенение в глубине кроны.
+// Нормали листвы смотрят наружу от кроны с обеих сторон, поэтому изнанку не переворачиваем.
 // В материале должен быть включён GPU Instancing, иначе сборка вырежет нужный вариант.
 Shader "Valkyrie/ReadyTree"
 {
@@ -39,7 +40,7 @@ Shader "Valkyrie/ReadyTree"
             float3 worldPos;
             float4 screenPos;
             float3 worldNormal;
-            fixed facing : VFACE;
+            float4 color : COLOR;
             INTERNAL_DATA
         };
 
@@ -77,9 +78,8 @@ Shader "Valkyrie/ReadyTree"
             }
             #endif
             o.Normal = UnpackNormal(tex2D(_BumpMap, IN.uv_MainTex));
-            o.Normal.z *= IN.facing < 0 ? -1 : 1; // изнанка веток освещается со своей стороны
             float up = saturate(WorldNormalVector(IN, o.Normal).y * 1.6);
-            o.Albedo = lerp(t.rgb * UNITY_ACCESS_INSTANCED_PROP(Props, _Color).rgb, fixed3(0.72, 0.76, 0.82), up * UNITY_ACCESS_INSTANCED_PROP(Props, _Snow));
+            o.Albedo = lerp(t.rgb * IN.color.g * UNITY_ACCESS_INSTANCED_PROP(Props, _Color).rgb, fixed3(0.72, 0.76, 0.82), up * UNITY_ACCESS_INSTANCED_PROP(Props, _Snow));
             o.Alpha = 1;
         }
 
