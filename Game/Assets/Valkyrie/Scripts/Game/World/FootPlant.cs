@@ -59,7 +59,7 @@ namespace Valkyrie.Game.World
                 _slope[i] = Vector3.Slerp(_slope[i], Vector3.RotateTowards(Vector3.up, normal, 0.45f, 0f), k);
             }
             // Таз идёт за ногами медленнее: иначе на бегу под гору он прыгает с одной ноги на другую
-            _drop = Mathf.Lerp(_drop, Mathf.Min(0f, Mathf.Min(_shift[0], _shift[1])), 1f - Mathf.Exp(-5f * Time.deltaTime));
+            _drop = Mathf.Lerp(_drop, Mathf.Min(0f, Mathf.Min(_shift[0], _shift[1])), 1f - Mathf.Exp(-9f * Time.deltaTime));
 
             var goal = new Vector3[2];
             for (int i = 0; i < 2; i++) goal[i] = _foot[i].position + Vector3.up * _shift[i];
