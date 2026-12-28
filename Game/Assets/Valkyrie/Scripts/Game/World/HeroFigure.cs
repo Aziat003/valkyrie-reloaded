@@ -421,7 +421,10 @@ namespace Valkyrie.Game.World
                     if (!full && _animator.HasState(0, AttackState)) _animator.Play(AttackState, 0, 0f); // серия: каждый удар с начала
                     else Trigger("Attack");
                     break;
-                case HeroAction.Dodge: Trigger("Dodge"); break;
+                case HeroAction.Dodge:
+                    if (_animator.HasState(0, DodgeState)) _animator.CrossFadeInFixedTime(DodgeState, 0.05f, 0); // сразу, даже посреди пропущенного удара
+                    else Trigger("Dodge");
+                    break;
                 case HeroAction.Wave: Trigger("Wave"); break;
                 case HeroAction.Drink: Trigger("Drink"); break;
                 case HeroAction.Stagger: Trigger("Hit"); break;
@@ -432,7 +435,7 @@ namespace Valkyrie.Game.World
             }
         }
 
-        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block");
+        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block"), DodgeState = Animator.StringToHash("Dodge");
 
         private void Trigger(string name) { if (_knows.Contains(name)) _animator.SetTrigger(name); }
 

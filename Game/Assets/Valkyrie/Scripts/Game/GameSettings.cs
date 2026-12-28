@@ -18,6 +18,9 @@ namespace Valkyrie.Game
         public static float ShadowDistance { get { return Graphics == 0 ? 110f : Graphics == 1 ? 65f : 40f; } }
         public static bool Grass { get { return Graphics < 2; } }
 
+        /// <summary>Множитель дальности подробных моделей из настроек проекта.</summary>
+        public static float ProjectDetail { get { return Mathf.Max(1f, _detail); } }
+
         private static ShadowQuality _shadows;
         private static int _smoothing;
         private static float _distance, _detail;

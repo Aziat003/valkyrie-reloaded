@@ -141,6 +141,8 @@ namespace Valkyrie.Game.World
                     all.Add(caster);
                 }
                 lods[i].renderers = all.ToArray();
+                // Пороги рассчитаны на множитель 1, а в проекте он больше, и подробные сетки рисовались бы вдвое дальше
+                lods[i].screenRelativeTransitionHeight = Mathf.Min(lods[i].screenRelativeTransitionHeight * GameSettings.ProjectDetail, 0.95f - 0.01f * i);
             }
             group.SetLODs(lods);
             return go;
