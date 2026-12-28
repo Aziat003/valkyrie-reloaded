@@ -285,6 +285,7 @@ namespace Valkyrie.Game.World
             if (_canRide && _animator.GetBool("Riding") != Seated)
             {
                 _animator.SetBool("Riding", Seated);
+                _animator.Update(0f); // начать переход, а потом промотать его
                 _animator.Update(0.4f); // переход не показываем: иначе герой миг стоит на седле
             }
             if (ToolHand != null && _chopping != Working)
