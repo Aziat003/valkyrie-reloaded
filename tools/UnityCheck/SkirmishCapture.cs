@@ -140,6 +140,30 @@ public class SkirmishCapture : MonoBehaviour
         }
         R.BattleAfterSkirmish();
         yield return Wait(0.8f); yield return Shot("21_battle_injured");
+
+        // Герои отряда с готовыми моделями
+        foreach (string id in new[] { "champion_warrior", "champion_archer", "champion_healer" })
+        {
+            R.GoToMainMenu(); R.NewGame();
+            for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
+            string msg;
+            if (R.Session.FindChampion(id) == null) R.Session.State.Champions.Add(new Valkyrie.Core.Campaign.ChampionState { Id = id, RankId = R.Session.Content.Champion(id).RootRankId });
+            Debug.Log("CAP " + id + " active " + R.Session.SetActive(id, out msg) + " " + msg);
+            mode = "fight";
+            R.StartSkirmish("e_shore"); yield return Wait(0.4f);
+            yield return Shot("30_" + id + "_intro");
+            R.SkirmishView.Resume();
+            k = R.CurrentSkirmish;
+            k.HeroHealth = k.HeroMaxHealth;
+            yield return WaitFor(() => k.Action == HeroAction.Attack, 12f);
+            for (int i = 0; i < 4; i++) { yield return Shot("30_" + id + "_hit" + i); yield return Wait(0.05f); }
+            mode = "block"; yield return Wait(0.6f); yield return Shot("30_" + id + "_block");
+            mode = "dodge"; yield return WaitFor(() => k.Action == HeroAction.Dodge && k.ActionTime > 0.12f, 3f); yield return Shot("30_" + id + "_dodge");
+            mode = "idle";
+            yield return WaitFor(() => k.Outcome != SkirmishOutcome.InProgress, 120f);
+            yield return Wait(1f); yield return Shot("30_" + id + "_down");
+            Debug.Log("CAP " + id + " " + k.Outcome);
+        }
         float t0 = Time.realtimeSinceStartup; int n0 = Time.frameCount;
         Debug.Log("CAP avg fps " + (Time.frameCount / Time.realtimeSinceStartup));
         yield return Wait(0.5f);

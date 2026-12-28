@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Crafting;
+using Valkyrie.Core.Skirmish;
 
 namespace Valkyrie.Game.World
 {
@@ -171,6 +173,7 @@ namespace Valkyrie.Game.World
         {
             if (_model != null) MoveModel(speed);
             if (_feet != null) _feet.Planted = !Seated && !airborne;
+            if (_knows.Contains("Airborne")) _animator.SetBool("Airborne", airborne && !Seated);
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * dt));
             _air = Mathf.MoveTowards(_air, airborne && !Seated ? 1f : 0f, dt * 7f);
             if (Seated) { Sit(); return; }
@@ -246,7 +249,7 @@ namespace Valkyrie.Game.World
         {
             GameObject prefab = string.IsNullOrEmpty(id) ? null : Resources.Load<GameObject>("Models/" + id);
             if (prefab == null) return;
-            _plain = GetComponentsInChildren<Renderer>(true);
+            _plain = PlainParts();
             _model = Instantiate(prefab, transform, false).transform;
             _model.gameObject.AddComponent<ReadyModel>();
             _animator = _model.GetComponentInChildren<Animator>();
@@ -255,6 +258,7 @@ namespace Valkyrie.Game.World
                 _animator.applyRootMotion = false;
                 foreach (AnimatorControllerParameter p in _animator.parameters)
                 {
+                    _knows.Add(p.name);
                     if (p.name == "Riding") _canRide = true;
                     if (p.name == "Chop") _canChop = true;
                     if (p.name == "Gather") _canGather = true;
@@ -265,7 +269,7 @@ namespace Valkyrie.Game.World
                 {
                     if (t.name == "RightHand") ToolHand = t;
                     if (t.name == "Sword") _sword = t;
-                    if (t.name == "Axe") _ownAxe = t;
+                    if (t.name == "ToolAxe" || t.name == "Axe" && _ownAxe == null) _ownAxe = t;
                 }
             if (_ownAxe != null)
             {
@@ -274,6 +278,16 @@ namespace Valkyrie.Game.World
                     ToolTurn = Quaternion.Euler(0f, 180f, 0f);
                 _ownAxe.gameObject.SetActive(false);
             }
+            foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "ArmorPlate") _plate = t;
+                if (t.name == "ArmorLeather") _leather = t;
+                if (t.name == "Muzzle") _muzzle = t;
+                foreach (WeaponKind kind in System.Enum.GetValues(typeof(WeaponKind)))
+                    if (_knows.Contains("Weapon") && (t.name == kind.ToString() || t.name == kind + "Back")) _arms[t.name] = t;
+            }
+            if (_arms.Count > 0) _sword = null; // оружие показывает ShowArms
+            ShowArms();
             if (_animator != null && ground != null)
             {
                 // На самом объекте героя: его высота и есть высота земли под ним
@@ -315,8 +329,120 @@ namespace Valkyrie.Game.World
             if (_canGather && gather && !_gathering) _animator.SetTrigger("Gather");
             _gathering = gather;
             bool free = !Working && !(_canGather && gather);
+            if (_handsFree != free) { _handsFree = free; ShowArms(); }
             if (_sword != null && _sword.gameObject.activeSelf != free) _sword.gameObject.SetActive(free);
             _model.localRotation = Quaternion.Euler(_canGather ? 0f : 28f * Crouch, 0f, 0f); // не умеет приседать, тогда просто клонится
+        }
+
+        /// <summary>Готовая модель на экране вместо фигуры из кода.</summary>
+        public bool HasModel { get { return _model != null; } }
+        /// <summary>Есть ли у модели такое движение.</summary>
+        public bool Knows(string parameter) { return _knows.Contains(parameter); }
+
+        /// <summary>Откуда вылетает снаряд: своя точка модели, иначе рука с луком или посохом. У фигуры из кода — конец оружия.</summary>
+        public Vector3 ShotFrom(bool bow)
+        {
+            if (_muzzle != null) return _muzzle.position;
+            if (_model != null)
+                foreach (Transform t in _model.GetComponentsInChildren<Transform>())
+                    if (t.name == (bow ? "LeftHand" : "RightHand")) return t.position;
+            return Weapon != null ? Weapon.TransformPoint(0f, bow ? 0f : 0.85f, 0f) : transform.position + Vector3.up * 1.2f;
+        }
+
+        /// <summary>Пауза в личном бою: модель замирает вместе со временем.</summary>
+        public void Hold(bool on) { if (_animator != null) _animator.enabled = !on; }
+
+        private readonly HashSet<string> _knows = new HashSet<string>(); // параметры аниматора модели
+        private readonly Dictionary<string, Transform> _arms = new Dictionary<string, Transform>();
+        private Transform _plate, _leather, _muzzle;
+        private int _tier;
+        private bool _drawn, _isPlate, _armed, _handsFree = true;
+
+        /// <summary>Что надето и взято. Модель покажет это, если такие части у неё есть.</summary>
+        public void Dress(WeaponDef weapon, bool plate)
+        {
+            _armed = weapon != null;
+            if (_armed) { _tier = weapon.Tier; WeaponKind = weapon.Kind; }
+            _isPlate = plate;
+            ShowArms();
+        }
+
+        private void ShowArms()
+        {
+            if (_model == null) return;
+            if (_plate != null) _plate.gameObject.SetActive(_isPlate);
+            if (_leather != null) _leather.gameObject.SetActive(!_isPlate);
+            foreach (KeyValuePair<string, Transform> arm in _arms)
+            {
+                bool on = _armed && arm.Key == WeaponKind + (_drawn && _handsFree ? "" : "Back"); // за работой оружие за спиной
+                arm.Value.gameObject.SetActive(on);
+                if (on) foreach (Transform t in arm.Value) if (t.name.StartsWith("Tier")) t.gameObject.SetActive(t.name == "Tier" + _tier);
+            }
+            if (_knows.Contains("Weapon")) _animator.SetInteger("Weapon", _armed ? (int)WeaponKind : -1);
+            if (_knows.Contains("Combat")) _animator.SetBool("Combat", _drawn);
+        }
+
+        // --- Личный бой ---
+
+        private HeroAction _shownAction = HeroAction.Free;
+        private float _shownTime;
+
+        /// <summary>
+        /// Показать действие личного боя готовой моделью. Чего её аниматор не умеет, то пропускается.
+        /// modelHit — на какой секунде достаёт удар в собственном клипе простых моделей.
+        /// </summary>
+        public void Fight(Skirmish k, float modelHit)
+        {
+            if (_model == null || _animator == null) return;
+            bool full = _knows.Contains("Combo"); // боевые клипы по длине ударов
+            bool began = k.Action != _shownAction || k.ActionTime < _shownTime;
+            _shownAction = k.Action;
+            _shownTime = k.ActionTime;
+            _animator.speed = 1f;
+            if (_knows.Contains("Block")) _animator.SetBool("Block", k.Blocking);
+            if (k.Action == HeroAction.Attack && !full) // свой клип длиннее: до попадания и после играем с разной скоростью
+                _animator.speed = k.ActionTime < k.SwingHitAt ? modelHit / k.SwingHitAt : modelHit / Mathf.Max(0.05f, k.SwingTime - k.SwingHitAt);
+            if (!began) return;
+            switch (k.Action)
+            {
+                case HeroAction.Attack:
+                    if (full) _animator.SetInteger("Combo", k.ComboStep);
+                    if (_knows.Contains("AttackSpeed")) _animator.SetFloat("AttackSpeed", 1f);
+                    if (!full && _animator.HasState(0, AttackState)) _animator.Play(AttackState, 0, 0f); // серия: каждый удар с начала
+                    else Trigger("Attack");
+                    break;
+                case HeroAction.Dodge: Trigger("Dodge"); break;
+                case HeroAction.Wave: Trigger("Wave"); break;
+                case HeroAction.Drink: Trigger("Drink"); break;
+                case HeroAction.Stagger: Trigger("Hit"); break;
+                case HeroAction.Down:
+                    if (_knows.Contains("Down")) _animator.SetBool("Down", true);
+                    else Trigger("Die");
+                    break;
+            }
+        }
+
+        private static readonly int AttackState = Animator.StringToHash("Attack");
+
+        private void Trigger(string name) { if (_knows.Contains(name)) _animator.SetTrigger(name); }
+
+        /// <summary>Скорость в осях героя: вправо и вперёд, м/с.</summary>
+        public void Drift(float right, float forward)
+        {
+            if (_knows.Contains("MoveX")) _animator.SetFloat("MoveX", right);
+            if (_knows.Contains("MoveZ")) _animator.SetFloat("MoveZ", forward);
+        }
+
+        private Renderer[] PlainParts() { return GetComponentsInChildren<Renderer>(true); }
+
+        /// <summary>Детали фигуры из кода сменились (новое оружие): под готовой моделью их тоже не видно.</summary>
+        public void HidePlain()
+        {
+            if (_model == null) return;
+            var parts = new List<Renderer>();
+            foreach (Renderer r in PlainParts()) if (!r.transform.IsChildOf(_model)) parts.Add(r);
+            _plain = parts.ToArray();
+            foreach (Renderer r in _plain) r.enabled = _plainShown;
         }
 
         public bool Veiled { get { return _veiled; } }
@@ -366,6 +492,8 @@ namespace Valkyrie.Game.World
         /// <summary>true — оружие в руке, false — за спиной.</summary>
         public void DrawWeapon(bool drawn)
         {
+            _drawn = drawn;
+            ShowArms();
             if (Weapon == null) return;
             if (WeaponKind == WeaponKind.Bow)
             {
