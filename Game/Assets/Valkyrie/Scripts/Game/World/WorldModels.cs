@@ -114,6 +114,9 @@ namespace Valkyrie.Game.World
             LOD[] lods = group.GetLODs();
             var next = new Renderer[lods.Length][];
             for (int i = 0; i < lods.Length; i++) next[i] = lods[i].renderers;
+            Vector3 k = group.transform.lossyScale;
+            float size = group.size * Mathf.Max(k.x, Mathf.Max(k.y, k.z));
+            float[] far = size > 3f ? new[] { 25f, 70f } : new[] { 15f, 45f }; // до скольки метров видна подробная модель и до скольки средняя
             for (int i = 0; i + 1 < lods.Length; i++)
             {
                 var all = new List<Renderer>();
@@ -141,8 +144,9 @@ namespace Valkyrie.Game.World
                     all.Add(caster);
                 }
                 lods[i].renderers = all.ToArray();
-                // Пороги рассчитаны на множитель 1, а в проекте он больше, и подробные сетки рисовались бы вдвое дальше
-                lods[i].screenRelativeTransitionHeight = Mathf.Min(lods[i].screenRelativeTransitionHeight * GameSettings.ProjectDetail, 0.95f - 0.01f * i);
+                // Порог считаем от метров: доля экрана зависит от роста модели, угла камеры и множителя из настроек проекта
+                float share = size * 0.5f / (Mathf.Tan(55f * 0.5f * Mathf.Deg2Rad) * far[Mathf.Min(i, far.Length - 1)]) * GameSettings.ProjectDetail;
+                lods[i].screenRelativeTransitionHeight = Mathf.Clamp(share, lods[lods.Length - 1].screenRelativeTransitionHeight + 0.001f * (lods.Length - i), 0.95f - 0.01f * i);
             }
             group.SetLODs(lods);
             return go;
