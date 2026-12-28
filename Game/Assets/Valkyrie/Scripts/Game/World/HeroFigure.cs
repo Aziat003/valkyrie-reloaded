@@ -282,7 +282,6 @@ namespace Valkyrie.Game.World
             {
                 if (t.name == "ArmorPlate") _plate = t;
                 if (t.name == "ArmorLeather") _leather = t;
-                if (t.name == "Muzzle") _muzzle = t;
                 foreach (WeaponKind kind in System.Enum.GetValues(typeof(WeaponKind)))
                     if (_knows.Contains("Weapon") && (t.name == kind.ToString() || t.name == kind + "Back")) _arms[t.name] = t;
             }
@@ -342,10 +341,16 @@ namespace Valkyrie.Game.World
         /// <summary>Откуда вылетает снаряд: своя точка модели, иначе рука с луком или посохом. У фигуры из кода — конец оружия.</summary>
         public Vector3 ShotFrom(bool bow)
         {
-            if (_muzzle != null) return _muzzle.position;
             if (_model != null)
-                foreach (Transform t in _model.GetComponentsInChildren<Transform>())
-                    if (t.name == (bow ? "LeftHand" : "RightHand")) return t.position;
+            {
+                Transform hand = null;
+                foreach (Transform t in _model.GetComponentsInChildren<Transform>()) // только видимые части: точка есть у каждого лука и посоха
+                {
+                    if (t.name == "Muzzle") return t.position;
+                    if (t.name == (bow ? "LeftHand" : "RightHand")) hand = t;
+                }
+                if (hand != null) return hand.position;
+            }
             return Weapon != null ? Weapon.TransformPoint(0f, bow ? 0f : 0.85f, 0f) : transform.position + Vector3.up * 1.2f;
         }
 
@@ -354,7 +359,7 @@ namespace Valkyrie.Game.World
 
         private readonly HashSet<string> _knows = new HashSet<string>(); // параметры аниматора модели
         private readonly Dictionary<string, Transform> _arms = new Dictionary<string, Transform>();
-        private Transform _plate, _leather, _muzzle;
+        private Transform _plate, _leather;
         private int _tier;
         private bool _drawn, _isPlate, _armed, _handsFree = true;
 
