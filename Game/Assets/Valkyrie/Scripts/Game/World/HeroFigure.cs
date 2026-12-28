@@ -282,7 +282,11 @@ namespace Valkyrie.Game.World
                 _animator.SetFloat("Speed", speed);
                 _animator.speed = Seated || Working ? 1f : Mathf.Clamp(speed / ModelTopSpeed, 1f, 1.5f);
             }
-            if (_canRide) _animator.SetBool("Riding", Seated);
+            if (_canRide && _animator.GetBool("Riding") != Seated)
+            {
+                _animator.SetBool("Riding", Seated);
+                _animator.Update(0.4f); // переход не показываем: иначе герой миг стоит на седле
+            }
             if (ToolHand != null && _chopping != Working)
             {
                 _chopping = Working;
