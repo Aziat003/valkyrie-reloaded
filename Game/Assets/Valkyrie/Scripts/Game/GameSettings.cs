@@ -57,11 +57,11 @@ namespace Valkyrie.Game
             Apply();
         }
 
-        /// <summary>Включить выбранное качество. Высокое оставляет настройки проекта как есть.</summary>
+        /// <summary>Включить выбранное качество. Высокое берёт настройки проекта, но края сглаживает не меньше чем 4x.</summary>
         private static void Apply()
         {
             QualitySettings.shadows = Graphics == 0 ? _shadows : ShadowQuality.HardOnly;
-            QualitySettings.antiAliasing = Graphics == 0 ? _smoothing : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
+            QualitySettings.antiAliasing = Graphics == 0 ? Mathf.Max(_smoothing, 4) : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
             QualitySettings.shadowDistance = ShadowDistance;
         }
 
