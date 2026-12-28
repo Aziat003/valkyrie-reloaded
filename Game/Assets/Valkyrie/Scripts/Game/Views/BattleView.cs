@@ -157,7 +157,7 @@ namespace Valkyrie.Game.Views
             Shader.SetGlobalColor("_ValkFogColor", new Color(haze.r, haze.g, haze.b, 1f));
             _haze = haze;
             _oldShadowDistance = QualitySettings.shadowDistance;
-            QualitySettings.shadowDistance = 110f;
+            QualitySettings.shadowDistance = GameSettings.ShadowDistance;
             _camera.orthographic = false;
             _camera.fieldOfView = CameraFov;
             _camera.nearClipPlane = 1f;

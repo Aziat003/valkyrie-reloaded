@@ -6,7 +6,7 @@ using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
 {
-    /// <summary>Настройки: звук, мышь, скорость битвы, подсказки, сложность. Открываются из главного меню и с паузы.</summary>
+    /// <summary>Настройки: звук, мышь, скорость битвы, подсказки, графика, сложность. Открываются из главного меню и с паузы.</summary>
     public class SettingsScreen
     {
         private const float LabelWidth = 300f;
@@ -14,7 +14,7 @@ namespace Valkyrie.Game.Screens
         public void Draw(GameRoot root)
         {
             bool inGame = root.Session != null;
-            var r = new Rect(Ui.Width / 2 - 430, Ui.Height / 2 - (inGame ? 380 : 270), 860, inGame ? 760 : 540);
+            var r = new Rect(Ui.Width / 2 - 430, Ui.Height / 2 - (inGame ? 405 : 295), 860, inGame ? 810 : 590);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 30, r.y + 16, r.width - 60, 40), "Настройки", Ui.Header);
             float y = r.y + 76;
@@ -28,6 +28,7 @@ namespace Valkyrie.Game.Screens
             GameSettings.InvertY = Choice(r, ref y, "Камера вверх-вниз", new[] { "Обычная", "Наоборот" }, GameSettings.InvertY ? 1 : 0) == 1;
             GameSettings.BattleSpeedIndex = Choice(r, ref y, "Скорость битвы", new[] { "Обычная", "Быстрая", "Очень быстрая" }, GameSettings.BattleSpeedIndex);
             GameSettings.Tips = Choice(r, ref y, "Подсказки в битве", new[] { "Выключены", "Включены" }, GameSettings.Tips ? 1 : 0) == 1;
+            GameSettings.Graphics = Choice(r, ref y, "Графика", new[] { "Высокая", "Средняя", "Низкая" }, GameSettings.Graphics);
             if (inGame)
             {
                 y += 14;

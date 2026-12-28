@@ -154,6 +154,20 @@ public class PolishCapture : MonoBehaviour
             Debug.Log("CAP FPS world " + node + " " + (n / t).ToString("0"));
             yield return Shot("11_" + node);
         }
+        // Качество графики: скорость и вид одного места
+        R.Session.State.CurrentNodeId = "ford";
+        place.Invoke(R, new object[] { "ford", null });
+        R.GoToMapOrPlace();
+        for (int q = 0; q < 3; q++)
+        {
+            GameSettings.Graphics = q; GameSettings.Save();
+            yield return Wait(0.6f);
+            float t = 0f; int n = 0;
+            while (t < 1.5f) { t += Time.unscaledDeltaTime; n++; yield return null; }
+            Debug.Log("CAP FPS graphics " + q + " " + (n / t).ToString("0"));
+            yield return Shot("11_graphics_" + q);
+        }
+        GameSettings.Graphics = 0; GameSettings.Save();
         // Новые постройки вблизи: загон и сруб, коновязь, вышка у брода
         foreach (var v in new[] { ("camp", 56f, 156f, 0f), ("camp", 100f, 157f, 50f), ("camp", 101f, 146f, 25f), ("camp", 102f, 163f, 233f), ("camp", 101f, 160.7f, 233f), ("ford", 211f, 178f, 320f) })
         {

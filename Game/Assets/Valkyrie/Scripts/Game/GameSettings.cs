@@ -12,6 +12,15 @@ namespace Valkyrie.Game
         public static bool InvertY;
         public static int BattleSpeedIndex;
         public static bool Tips;
+        /// <summary>0 — высокая, 1 — средняя, 2 — низкая: для слабых компьютеров.</summary>
+        public static int Graphics;
+
+        public static float ShadowDistance { get { return Graphics == 0 ? 110f : Graphics == 1 ? 65f : 40f; } }
+        public static bool Grass { get { return Graphics < 2; } }
+
+        private static ShadowQuality _shadows;
+        private static int _smoothing;
+        private static float _distance;
 
         public static float BattleSpeed { get { return BattleSpeeds[Mathf.Clamp(BattleSpeedIndex, 0, BattleSpeeds.Length - 1)]; } }
 
@@ -25,6 +34,13 @@ namespace Valkyrie.Game
             InvertY = PlayerPrefs.GetInt("valk_invert", 0) == 1;
             BattleSpeedIndex = PlayerPrefs.GetInt("valk_battle_speed", 0);
             Tips = PlayerPrefs.GetInt("valk_tips", 1) == 1;
+            Graphics = Mathf.Clamp(PlayerPrefs.GetInt("valk_graphics", 0), 0, 2);
+            _shadows = QualitySettings.shadows;
+            _smoothing = QualitySettings.antiAliasing;
+            _distance = QualitySettings.shadowDistance;
+            Application.quitting -= Restore;
+            Application.quitting += Restore; // в редакторе эти настройки пережили бы выход из Play
+            Apply();
         }
 
         public static void Save()
@@ -36,7 +52,24 @@ namespace Valkyrie.Game
             PlayerPrefs.SetInt("valk_invert", InvertY ? 1 : 0);
             PlayerPrefs.SetInt("valk_battle_speed", BattleSpeedIndex);
             PlayerPrefs.SetInt("valk_tips", Tips ? 1 : 0);
+            PlayerPrefs.SetInt("valk_graphics", Graphics);
             PlayerPrefs.Save();
+            Apply();
+        }
+
+        /// <summary>Включить выбранное качество. Высокое оставляет настройки проекта как есть.</summary>
+        private static void Apply()
+        {
+            QualitySettings.shadows = Graphics == 0 ? _shadows : ShadowQuality.HardOnly;
+            QualitySettings.antiAliasing = Graphics == 0 ? _smoothing : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
+            QualitySettings.shadowDistance = ShadowDistance;
+        }
+
+        private static void Restore()
+        {
+            QualitySettings.shadows = _shadows;
+            QualitySettings.antiAliasing = _smoothing;
+            QualitySettings.shadowDistance = _distance;
         }
     }
 }
