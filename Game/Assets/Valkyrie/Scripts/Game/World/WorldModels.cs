@@ -164,7 +164,7 @@ namespace Valkyrie.Game.World
             go.AddComponent<ReadyModel>();
             // Осень ещё не дошла до всех: одни деревья зеленее, другие золотые
             bool leafy = p.Kind == PropKind.Larch || p.Kind == PropKind.Birch;
-            Color tint = leafy ? Color.Lerp(new Color(0.86f, 1.26f, 0.92f), new Color(1.18f, 1.14f, 1.02f), Mathf.Repeat(rnd * 11f, 1f)) : Color.white;
+            Color tint = leafy ? Color.Lerp(new Color(0.94f, 1.07f, 0.96f), new Color(1.05f, 1.02f, 0.98f), Mathf.Repeat(rnd * 11f, 1f)) : Color.white;
             tint = Vary(gloomy ? tint * new Color(0.62f, 0.68f, 0.68f) : tint, Mathf.Repeat(rnd * 7f, 1f), 0.25f);
             var block = new MaterialPropertyBlock();
             block.SetColor("_Color", tint);
