@@ -22,6 +22,7 @@ namespace Valkyrie.Game.Screens
         private const float ThreatReadTime = 1.2f; // столько игрок смотрит на жёлтые клетки, чтобы подсказка о них погасла
         private const float OrderHeight = 60f;
 
+        private bool _finish;             // нажали «До конца»: битву заканчиваем после отрисовки кадра
         private string _selectedSpell;
         private GUIStyle _spellButton;
         private List<BattleUnit> _order = new List<BattleUnit>(); // очередь на экране: меняется, когда показ догнал правила
@@ -61,6 +62,7 @@ namespace Valkyrie.Game.Screens
             DrawHoverInfo(b, view, SelectedSpell(b));
 
             if (b.Outcome != BattleOutcome.InProgress && !view.Busy) DrawEnd(root, b, field.center);
+            if (_finish) { _finish = false; root.FinishQuickly(); }
         }
 
         // ------------------------------------------------------------------
@@ -260,6 +262,8 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(x, y, 160, 44), root.AutoBattle ? "Автобой: вкл" : "Автобой", b.Outcome == BattleOutcome.InProgress)) root.AutoBattle = !root.AutoBattle;
             x += 170;
             if (Ui.Btn(new Rect(x, y, 160, 44), "Отступить", my && b.AllowRetreat)) b.Retreat();
+            x += 170;
+            if (Ui.Btn(new Rect(x, y, 130, 44), "До конца", b.Outcome == BattleOutcome.InProgress)) _finish = true;
             if (Ui.Btn(new Rect(r.xMax - 174, y, 160, 44), "Скорость ×" + GameSettings.BattleSpeed.ToString("0.#")))
             {
                 GameSettings.BattleSpeedIndex = (GameSettings.BattleSpeedIndex + 1) % GameSettings.BattleSpeeds.Length;

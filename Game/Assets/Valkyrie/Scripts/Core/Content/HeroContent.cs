@@ -10,6 +10,8 @@ namespace Valkyrie.Core.Content
         public const string PlateArmor = "gear_plate_armor";
         public const string WindCharm = "gear_wind_charm";
         public const string WaterCharm = "gear_water_charm";
+        public const string WatchArmor = "gear_watch_armor"; // эти две вещи только находят
+        public const string FangCharm = "gear_fang_charm";
 
         public const string BranchBlade = "branch_blade";
         public const string BranchBanner = "branch_banner";
@@ -25,6 +27,8 @@ namespace Valkyrie.Core.Content
             c.Add(new GearDef { Id = PlateArmor, Slot = GearSlot.Armor, Name = "Пластинчатый доспех", Description = "Крепче походного, но в нём быстрее устаёшь.", Price = 130, MinBattlesWon = 2, Health = 40, Stamina = -0.1f });
             c.Add(new GearDef { Id = WindCharm, Slot = GearSlot.Charm, Name = "Оберег ветра", Description = "Дышится легче, усталость проходит быстрее.", Price = 70, MinBattlesWon = 1, Stamina = 0.25f });
             c.Add(new GearDef { Id = WaterCharm, Slot = GearSlot.Charm, Name = "Оберег воды", Description = "Капля озёрной воды в стекле. Хранит запас маны.", Price = 90, MinBattlesWon = 2, Mana = 8 });
+            c.Add(new GearDef { Id = WatchArmor, Slot = GearSlot.Armor, Name = "Панцирь старого дозора", Description = "Подогнан по чужому плечу, но сидит как свой: крепок и не тянет вниз.", FoundOnly = true, Health = 30, Stamina = 0.1f });
+            c.Add(new GearDef { Id = FangCharm, Slot = GearSlot.Charm, Name = "Каменный клык", Description = "Тёплый на ощупь. Рука с ним бьёт злее.", FoundOnly = true, DamagePercent = 12 });
 
             // Ветки развития
             c.Add(new PerkBranchDef { Id = BranchBlade, Name = "Путь клинка", Description = "Сам решает исход: личный бой." });

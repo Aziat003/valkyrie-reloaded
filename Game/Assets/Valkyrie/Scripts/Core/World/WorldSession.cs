@@ -287,16 +287,15 @@ namespace Valkyrie.Core.World
 
         public bool IsCollected(LootDef l) { return State.Collected.Contains(l.Id); }
 
-        /// <summary>Подобрать находку. Возвращает сообщение или null, если она уже взята.</summary>
-        public string Collect(LootDef l)
+        /// <summary>
+        /// Подобрать находку. В сундуке с золотом можно раздать его войску (share).
+        /// Возвращает сообщение или null, если она уже взята.
+        /// </summary>
+        public string Collect(LootDef l, bool share = false)
         {
             if (IsCollected(l)) return null;
             State.Collected.Add(l.Id);
-            if (l.Kind == LootKind.Gold)
-            {
-                Game.State.Gold += l.Amount;
-                return "Найдено золото: +" + l.Amount;
-            }
+            if (l.Kind == LootKind.Gold) return Game.OpenChest(l.Amount, share);
             Game.State.Provisions += l.Amount;
             return "Найдена провизия: +" + l.Amount;
         }

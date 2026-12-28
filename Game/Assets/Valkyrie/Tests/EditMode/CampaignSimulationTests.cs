@@ -235,21 +235,6 @@ namespace Valkyrie.Tests
             if (ev.Choices.Count == 0) s.MarkEventFired(ev); else s.ApplyChoice(ev, ev.Choices.Count - 1);
         }
 
-        public static void AutoPlay(Battle b)
-        {
-            int guard = 0;
-            while (b.Outcome == BattleOutcome.InProgress && guard++ < 3000)
-            {
-                if (b.IsPlayerTurn && !b.HeroCastThisRound)
-                {
-                    SpellDef wrath = b.HeroSpells.Find(sp => sp.Effect == SpellEffect.Damage);
-                    BattleUnit target = null;
-                    foreach (BattleUnit u in b.Alive(BattleSide.Enemy)) if (target == null || u.TotalHealth > target.TotalHealth) target = u;
-                    if (wrath != null && target != null && b.CanCast(wrath)) b.CastSpell(wrath.Id, target.Id);
-                    if (b.Outcome != BattleOutcome.InProgress) break;
-                }
-                BattleAI.TakeTurn(b);
-            }
-        }
+        public static void AutoPlay(Battle b) { BattleAI.PlayOut(b); }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
 
 namespace Valkyrie.Core.Battle
@@ -13,6 +14,30 @@ namespace Valkyrie.Core.Battle
     /// </summary>
     public static class BattleAI
     {
+        private const int PlayOutTurns = 3000;
+
+        /// <summary>
+        /// Быстрый бой: довести битву до конца без показа. За свои отряды ходит тот же ИИ,
+        /// предводитель раз в раунд бьёт молнией самый крепкий отряд врага, пока хватает маны.
+        /// </summary>
+        public static void PlayOut(Battle battle)
+        {
+            for (int i = 0; i < PlayOutTurns && battle.Outcome == BattleOutcome.InProgress; i++)
+            {
+                if (battle.IsPlayerTurn && !battle.HeroCastThisRound) CastDamage(battle);
+                TakeTurn(battle);
+            }
+        }
+
+        private static void CastDamage(Battle battle)
+        {
+            SpellDef spell = battle.HeroSpells.Find(s => s.Effect == SpellEffect.Damage);
+            if (spell == null || !battle.CanCast(spell)) return;
+            BattleUnit target = null;
+            foreach (BattleUnit u in battle.Alive(BattleSide.Enemy)) if (target == null || u.TotalHealth > target.TotalHealth) target = u;
+            if (target != null) battle.CastSpell(spell.Id, target.Id);
+        }
+
         public static void TakeTurn(Battle battle)
         {
             BattleUnit u = battle.Active;

@@ -319,17 +319,18 @@ namespace Valkyrie.Game
             Screen = ScreenId.Shrine;
         }
 
-        /// <summary>Принять бой со стаей. alone — сначала герой выходит один.</summary>
-        public void FightFoe(FoePackDef foe, bool alone = false)
+        /// <summary>Принять бой со стаей. alone — сначала герой выходит один, quick — сразу к итогу.</summary>
+        public void FightFoe(FoePackDef foe, bool alone = false, bool quick = false)
         {
             string encounter = World.BeginFight(foe);
             // Разговор перед боем за точку карты: в открытом мире он случается у самой стаи, а не на въезде
             StoryEventDef before = string.IsNullOrEmpty(foe.NodeId) ? null : Session.NextEvent(EventTrigger.EnterNode, foe.NodeId);
-            if (before != null) { ShowEvent(before, () => FightFoe(foe, alone)); return; }
+            if (before != null) { ShowEvent(before, () => FightFoe(foe, alone, quick)); return; }
             _worldFoe = foe;
             if (alone) StartSkirmish(encounter);
             else StartBattle(encounter);
             if (Screen != ScreenId.Battle && Screen != ScreenId.Skirmish) _worldFoe = null;
+            else if (quick && Screen == ScreenId.Battle) FinishQuickly();
         }
 
         /// <summary>Уйти из локации по дороге. Дальше работает обычный переход по карте региона.</summary>
@@ -710,6 +711,14 @@ namespace Valkyrie.Game
                 if (Tip != null) BattleTips.Observe(Session, CurrentBattle, _tip, CurrentBattle.Events[_tipEvents]);
             if (_tip != null && (BattleTips.IsSeen(Session, _tip.Id) || CurrentBattle.Outcome != BattleOutcome.InProgress)) _tip = null;
             if (CurrentBattle.IsPlayerTurn && !BattleView.Busy) _tip = BattleTips.Current(Session, CurrentBattle);
+        }
+
+        /// <summary>Довести битву до конца без показа и открыть итоги.</summary>
+        public void FinishQuickly()
+        {
+            if (CurrentBattle == null) return;
+            BattleAI.PlayOut(CurrentBattle);
+            if (CurrentBattle.Outcome != BattleOutcome.InProgress) FinishBattle();
         }
 
         public void FinishBattle()

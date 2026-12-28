@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
+using Valkyrie.Game.Audio;
 using Valkyrie.Game.UI;
 using Valkyrie.Game.World;
 
@@ -25,6 +27,7 @@ namespace Valkyrie.Game.Screens
 
         private StoryGoal _goal;         // главная цель с меткой в этой земле, null — сюжет пройден
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
+        private LootDef _chest;          // открыт сундук: ждём, кому достанется золото
         private bool _help = true;
         private bool _menu;              // пауза по Esc
 
@@ -41,12 +44,12 @@ namespace Valkyrie.Game.Screens
             DrawGoalLabel(view, w);
             CommonPanels.TopBar(root);
             Event key = Event.current;
-            if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null)
+            if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null && _chest == null)
             {
                 key.Use();
                 _menu = !_menu;
             }
-            bool modal = view.Contact != null || _exit != null || _menu;
+            bool modal = view.Contact != null || _exit != null || _chest != null || _menu;
             HeroTab? tab;
             bool openArmy;
             bool openChampions = DrawGoals(root, w, out tab, out openArmy) && !modal;
@@ -101,9 +104,10 @@ namespace Valkyrie.Game.Screens
             }
             else if (view.Contact != null) DrawFightQuestion(root, view, w);
             else if (_exit != null) DrawExitQuestion(root, w);
+            else if (_chest != null) DrawChestQuestion(root, w);
             else DrawMenu(root);
 
-            view.Paused = view.Contact != null || _exit != null || _menu;
+            view.Paused = view.Contact != null || _exit != null || _chest != null || _menu;
             view.CursorFree = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
         }
 
@@ -111,11 +115,15 @@ namespace Valkyrie.Game.Screens
         // Действия
         // ------------------------------------------------------------------
 
-        private static void Collect(GameRoot root, WorldView view, WorldSession w)
+        private void Collect(GameRoot root, WorldView view, WorldSession w)
         {
             if (Event.current.type != EventType.Repaint) return;
             foreach (LootDef l in w.Def.Loot)
-                if (!w.IsCollected(l) && l.Position.DistanceTo(view.HeroPoint) < 2.4f) root.Toast(w.Collect(l));
+                if (!w.IsCollected(l) && l.Position.DistanceTo(view.HeroPoint) < 2.4f)
+                {
+                    if (l.Kind == LootKind.Gold) { _chest = l; return; }
+                    root.Toast(w.Collect(l));
+                }
         }
 
         private static PlaceDef NearestPlace(WorldView view, WorldSession w)
@@ -246,7 +254,28 @@ namespace Valkyrie.Game.Screens
                 return;
             }
             if (Ui.Btn(new Rect(r.xMax - 224, r.yMax - 76, 200, 54), "Отойти", true, Ui.BigButton)) view.AvoidContact();
-            if (Ui.Btn(new Rect(r.x + 190, r.yMax + 10, 300, 44), "Расставить войско")) root.OpenArmy();
+            if (Ui.Btn(new Rect(r.x + 24, r.yMax + 10, 306, 44), "Быстрый бой: сразу к итогу", root.Session.CanFight))
+            {
+                view.Contact = null;
+                root.FightFoe(foe, false, true);
+                return;
+            }
+            if (Ui.Btn(new Rect(r.xMax - 330, r.yMax + 10, 306, 44), "Расставить войско")) root.OpenArmy();
+        }
+
+        private void DrawChestQuestion(GameRoot root, WorldSession w)
+        {
+            if (!w.Def.Loot.Contains(_chest)) { _chest = null; return; } // загрузили другую игру или землю
+            Rect r = Question("Сундук");
+            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110),
+                "Внутри " + Ui.Colored(_chest.Amount + " золота", Ui.Accent) + ". Воины смотрят на тебя.\nМораль войска сейчас: " + root.Session.State.Morale + " из 100.", Ui.Center);
+            bool keep = Ui.Btn(new Rect(r.x + 40, r.yMax - 76, 290, 54), "Оставить себе", true, Ui.BigButton);
+            bool share = Ui.Btn(new Rect(r.xMax - 330, r.yMax - 76, 290, 54), "Войску: мораль +" + GameSession.ShareMorale(_chest.Amount), true, Ui.BigButton);
+            if (!keep && !share) return;
+            root.Toast(w.Collect(_chest, share));
+            _chest = null;
+            GameAudio.Play(Sfx.Coins, 1f, 0f);
+            root.Save();
         }
 
         private void DrawExitQuestion(GameRoot root, WorldSession w)

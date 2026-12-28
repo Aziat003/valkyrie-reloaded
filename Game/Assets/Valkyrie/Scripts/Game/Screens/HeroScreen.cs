@@ -230,7 +230,7 @@ namespace Valkyrie.Game.Screens
             }
             else
             {
-                GUI.Label(bottom, Ui.Colored(g.Price + " зол. ", Ui.Accent) + Ui.Colored(reason, Ui.Muted), Ui.LabelMiddle);
+                GUI.Label(bottom, (g.FoundOnly ? "" : Ui.Colored(g.Price + " зол. ", Ui.Accent)) + Ui.Colored(reason, Ui.Muted), Ui.LabelMiddle);
                 return;
             }
             root.Toast(msg);
@@ -241,6 +241,7 @@ namespace Valkyrie.Game.Screens
         {
             var lines = new List<string>();
             if (g.Health != 0) lines.Add("Здоровье в личном бою +" + g.Health);
+            if (g.DamagePercent != 0) lines.Add("Урон в личном бою +" + g.DamagePercent + "%");
             if (g.Mana != 0) lines.Add("Запас маны +" + g.Mana);
             if (g.Stamina != 0) lines.Add("Выносливость возвращается " + (g.Stamina > 0 ? "быстрее на " : "медленнее на ") + Mathf.RoundToInt(Mathf.Abs(g.Stamina) * 100) + "%");
             if (lines.Count == 0) lines.Add("Без прибавок");

@@ -17,6 +17,8 @@ namespace Valkyrie.Core.Data
         public int Health;                // прибавка к здоровью в личном бою
         public int Mana;                  // прибавка к запасу маны
         public float Stamina;             // насколько быстрее возвращается выносливость: 0.2 — на 20%
+        public int DamagePercent;         // прибавка к урону в личном бою
+        public bool FoundOnly;            // не продаётся: только из сундуков
     }
 
     /// <summary>Умение предводителя: ступень одной из веток развития.</summary>

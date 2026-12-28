@@ -141,7 +141,7 @@ namespace Valkyrie.Core.Campaign
             {
                 HeroState h = State.Hero;
                 return (SkirmishSettings.HeroDamage + SkirmishSettings.HeroDamagePerLevel * (h.Level - 1) + SkirmishSettings.HeroDamagePerAttack * h.AttackBonus)
-                       * (1f + SkirmishSettings.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f) * (1f + PerkSum(p => p.DamagePercent) / 100f);
+                       * (1f + SkirmishSettings.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f) * (1f + (PerkSum(p => p.DamagePercent) + GearSum(g => g.DamagePercent)) / 100f);
             }
         }
 
@@ -200,6 +200,7 @@ namespace Valkyrie.Core.Campaign
         {
             reason = null;
             if (State.Hero.Gear.Contains(g.Id)) reason = "Уже есть";
+            else if (g.FoundOnly) reason = "Находят в сундуках";
             else if (State.BattlesWon < g.MinBattlesWon) reason = "Нужно побед: " + g.MinBattlesWon + ", сейчас " + State.BattlesWon;
             else if (!AtCamp) reason = "Продают в стойбище";
             else if (State.Gold < g.Price) reason = "Не хватает золота";
