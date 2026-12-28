@@ -182,7 +182,7 @@ namespace Valkyrie.Game.Views
             {
                 GameAudio.Play(_magic ? Sfx.Wave : Sfx.Shot);
                 BattleFigure hand = _shooter != null && _shooter.Def.IsSingle ? _stands[_shooter.Id].Figures.Find(f => f.IsModel) : null;
-                if (hand != null) _arrowFrom = _scene.InverseTransformPoint(hand.Muzzle(_magic)) - Vector3.up * 1.3f; // высоту груди добавит полёт
+                if (hand != null) _arrowFrom = _scene.InverseTransformPoint(hand.Muzzle()) - Vector3.up * 1.3f; // высоту груди добавит полёт
             }
             bool flies = _arrowTime > 0f && _arrowTime <= 1f;
             float t = 1f - _arrowTime;

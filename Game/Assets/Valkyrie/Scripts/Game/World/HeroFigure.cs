@@ -338,7 +338,7 @@ namespace Valkyrie.Game.World
         /// <summary>Есть ли у модели такое движение.</summary>
         public bool Knows(string parameter) { return _knows.Contains(parameter); }
 
-        /// <summary>Откуда вылетает снаряд: своя точка модели, иначе рука с луком или посохом. У фигуры из кода — конец оружия.</summary>
+        /// <summary>Откуда вылетает снаряд: своя точка модели, иначе левая рука: в ней и лук, и волшебство. У фигуры из кода — конец оружия.</summary>
         public Vector3 ShotFrom(bool bow)
         {
             if (_model != null)
@@ -347,7 +347,7 @@ namespace Valkyrie.Game.World
                 foreach (Transform t in _model.GetComponentsInChildren<Transform>()) // только видимые части: точка есть у каждого лука и посоха
                 {
                     if (t.name == "Muzzle") return t.position;
-                    if (t.name == (bow ? "LeftHand" : "RightHand")) hand = t;
+                    if (t.name == "LeftHand") hand = t;
                 }
                 if (hand != null) return hand.position;
             }

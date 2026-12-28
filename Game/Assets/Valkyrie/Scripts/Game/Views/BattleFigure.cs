@@ -176,12 +176,12 @@ namespace Valkyrie.Game.Views
         // Движения
         // ------------------------------------------------------------------
 
-        /// <summary>Откуда уходит снаряд: у готовой модели из руки с луком или из ладони, у фигуры из кода с высоты груди.</summary>
-        public Vector3 Muzzle(bool magic)
+        /// <summary>Откуда уходит снаряд: у готовой модели из левой руки, в ней и лук, и волшебство, у фигуры из кода с высоты груди.</summary>
+        public Vector3 Muzzle()
         {
             if (_animator != null)
                 foreach (Transform t in _body.GetComponentsInChildren<Transform>())
-                    if (t.name == (magic ? "RightHand" : "LeftHand")) return t.position;
+                    if (t.name == "LeftHand") return t.position;
             return transform.position + Vector3.up * 1.3f;
         }
 

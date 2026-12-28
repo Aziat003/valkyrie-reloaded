@@ -68,7 +68,7 @@ public class SkirmishCapture : MonoBehaviour
         yield return null; yield return null;
         R = FindAnyObjectByType<GameRoot>();
         R.WorldView.MouseLook = false;
-        R.NewGame();
+        R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
         for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
         yield return Wait(1f);
         R.WorldView.Contact = R.World.Def.Foes[0];
@@ -123,7 +123,7 @@ public class SkirmishCapture : MonoBehaviour
 
         foreach (string enc in new[] { "e_burnt", "e_spirit", "e_ravine" })
         {
-            R.GoToMainMenu(); R.NewGame();
+            R.GoToMainMenu(); R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
             for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
             mode = "fight";
             R.StartSkirmish(enc); yield return Wait(0.4f);
@@ -144,7 +144,7 @@ public class SkirmishCapture : MonoBehaviour
         // Герои отряда с готовыми моделями
         foreach (string id in new[] { "champion_warrior", "champion_archer", "champion_healer" })
         {
-            R.GoToMainMenu(); R.NewGame();
+            R.GoToMainMenu(); R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
             for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
             string msg;
             if (R.Session.FindChampion(id) == null) R.Session.State.Champions.Add(new Valkyrie.Core.Campaign.ChampionState { Id = id, RankId = R.Session.Content.Champion(id).RootRankId });
