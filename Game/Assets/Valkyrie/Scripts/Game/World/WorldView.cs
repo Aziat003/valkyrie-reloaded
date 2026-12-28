@@ -202,6 +202,7 @@ namespace Valkyrie.Game.World
                     tool.SetParent(_hero.ToolHand, false);
                     float unit = 1f / _hero.ToolHand.lossyScale.x;
                     tool.localScale = Vector3.one * unit;
+                    tool.localRotation = _hero.ToolTurn;
                     tool.localPosition = new Vector3(0f, 0.06f * unit, 0f); // хват в начале координат кисти
                 }
             if (leader != null) AddCompanion(null, old);

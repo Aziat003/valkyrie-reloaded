@@ -18,7 +18,7 @@ namespace Valkyrie.Game.Views
         /// <summary>Через сколько клинок достаёт врага у готовой модели; у фигур из кода удар короче.</summary>
         public const float ModelHitTime = 0.47f;
         /// <summary>Через сколько готовая модель спускает тетиву.</summary>
-        public const float ModelShotTime = 0.55f;
+        public const float ModelShotTime = 0.57f;
         public bool IsModel { get { return _animator != null; } }
         private const float FallTime = 0.45f;
         private const float LieTime = 1.6f;    // сколько павший лежит, прежде чем уйти в землю
@@ -174,6 +174,15 @@ namespace Valkyrie.Game.Views
         // ------------------------------------------------------------------
         // Движения
         // ------------------------------------------------------------------
+
+        /// <summary>Откуда уходит снаряд: у готовой модели из руки с луком или из ладони, у фигуры из кода с высоты груди.</summary>
+        public Vector3 Muzzle(bool magic)
+        {
+            if (_animator != null)
+                foreach (Transform t in _body.GetComponentsInChildren<Transform>())
+                    if (t.name == (magic ? "RightHand" : "LeftHand")) return t.position;
+            return transform.position + Vector3.up * 1.3f;
+        }
 
         public void Attack(float delay)
         {

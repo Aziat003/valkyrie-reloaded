@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Audio;
 using Valkyrie.Core.Battle;
+using Valkyrie.Core.Content;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Hex;
 using Valkyrie.Game.Audio;
@@ -41,6 +42,9 @@ namespace Valkyrie.Game.Views
         private float _pause;
         private Shown _walker;
         private readonly List<Transform> _arrows = new List<Transform>();
+        private Transform _bolt;              // снаряд волшебника, летит вместо стрел
+        private bool _magic;
+        private BattleUnit _shooter;
         private Vector3 _arrowFrom, _arrowTo;
         private float _arrowTime;             // 1..0, больше единицы — стрелки ещё натягивают луки
         private WorldMaterials _mats;
@@ -155,12 +159,16 @@ namespace Valkyrie.Game.Views
                 t.gameObject.SetActive(false);
                 _arrows.Add(t);
             }
+            _bolt = SkirmishModels.Bolt(false, _scene, mats);
+            _bolt.gameObject.SetActive(false);
         }
 
         /// <summary>Сами объекты уходят вместе с полем.</summary>
         private void ClearEffects()
         {
             _arrows.Clear();
+            _bolt = null;
+            _shooter = null;
             _effects.Clear();
             _shake = 0f;
         }
@@ -170,7 +178,12 @@ namespace Valkyrie.Game.Views
             if (_arrowTime <= 0f) return;
             bool drawn = _arrowTime > 1f;
             _arrowTime = Mathf.Max(0f, _arrowTime - dt / FlyTime);
-            if (drawn && _arrowTime <= 1f) GameAudio.Play(Sfx.Shot);
+            if (drawn && _arrowTime <= 1f)
+            {
+                GameAudio.Play(_magic ? Sfx.Wave : Sfx.Shot);
+                BattleFigure hand = _shooter != null && _shooter.Def.IsSingle ? _stands[_shooter.Id].Figures.Find(f => f.IsModel) : null;
+                if (hand != null) _arrowFrom = _scene.InverseTransformPoint(hand.Muzzle(_magic)) - Vector3.up * 1.3f; // высоту груди добавит полёт
+            }
             bool flies = _arrowTime > 0f && _arrowTime <= 1f;
             float t = 1f - _arrowTime;
             Vector3 along = _arrowTo - _arrowFrom;
@@ -178,12 +191,25 @@ namespace Valkyrie.Game.Views
             float arc = along.magnitude * 0.16f;
             for (int i = 0; i < _arrows.Count; i++)
             {
-                _arrows[i].gameObject.SetActive(flies);
-                if (!flies) continue;
+                bool shown = flies && !_magic && (i == 1 || _shooter == null || !_shooter.Def.IsSingle); // один стрелок пускает одну стрелу
+                _arrows[i].gameObject.SetActive(shown);
+                if (!shown) continue;
                 Vector3 spread = side * (i - 1) * 0.5f;
                 _arrows[i].localPosition = Vector3.Lerp(_arrowFrom, _arrowTo, t) + spread + Vector3.up * (1.3f + Mathf.Sin(t * Mathf.PI) * arc);
                 _arrows[i].localRotation = Quaternion.LookRotation(along + Vector3.up * Mathf.Cos(t * Mathf.PI) * Mathf.PI * arc);
             }
+            _bolt.gameObject.SetActive(flies && _magic);
+            if (flies && _magic) // волшебство летит прямо, без дуги
+            {
+                _bolt.localPosition = Vector3.Lerp(_arrowFrom, _arrowTo, t) + Vector3.up * 1.3f;
+                _bolt.localRotation = Quaternion.LookRotation(along);
+            }
+        }
+
+        /// <summary>Бьют волшебством, а не стрелами: лекари, заклинатели и духи. У лекаря регулов самострел.</summary>
+        private static bool Magic(BattleUnit u)
+        {
+            return u.Def.Mending > 0 && u.Def.Id != DefaultContent.RegulMedic || u.Def.Has(UnitTags.Splash) || u.Def.Has(UnitTags.Spirit) || u.Def.Id == ChampionContent.Healer || u.Def.Id == DefaultContent.Herbalist;
         }
 
         private void PlayEffects(float dt)
@@ -269,6 +295,8 @@ namespace Valkyrie.Game.Views
                 case BattleEventType.Shoot:
                     _arrowFrom = a.At;
                     _arrowTo = t.At;
+                    _shooter = actor;
+                    _magic = Magic(actor);
                     // Стрела уходит, когда лук натянут: у готовой модели замах длиннее
                     float draw = _stands[actor.Id].Figures.Exists(f => f.IsModel) ? BattleFigure.ModelShotTime : FlyTime * 0.8f;
                     _arrowTime = 1f + draw / FlyTime;

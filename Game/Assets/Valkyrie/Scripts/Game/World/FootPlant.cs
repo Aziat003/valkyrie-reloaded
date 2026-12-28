@@ -22,7 +22,7 @@ namespace Valkyrie.Game.World
         private readonly Transform[] _upper = new Transform[2], _lower = new Transform[2], _foot = new Transform[2];
         private readonly float[] _shift = new float[2];
         private readonly Vector3[] _slope = { Vector3.up, Vector3.up }; // куда смотрит земля под ступнёй
-        private float _drop;
+        private float _drop, _planted;
 
         /// <summary>Найти кости. false — скелет незнакомый, подгонки не будет.</summary>
         public bool Bind(Animator animator)
@@ -50,11 +50,12 @@ namespace Valkyrie.Game.World
         {
             if (Ground == null) return;
             float k = 1f - Mathf.Exp(-18f * Time.deltaTime), root = transform.position.y;
+            _planted = Mathf.Lerp(_planted, Planted ? 1f : 0f, k); // плавно только при прыжке и посадке в седло
             for (int i = 0; i < 2; i++)
             {
                 Vector3 at = _foot[i].position;
-                float want = Planted ? Mathf.Clamp(Ground(at.x, at.z) - root, -Reach, Reach) : 0f;
-                _shift[i] = Mathf.Lerp(_shift[i], want, k);
+                // Сама земля гладкая, поэтому высоту берём без задержки: на бегу под гору отставание топило бы подошву
+                _shift[i] = Mathf.Clamp(Ground(at.x, at.z) - root, -Reach, Reach) * _planted;
                 var normal = Planted ? new Vector3(Ground(at.x - Sole, at.z) - Ground(at.x + Sole, at.z), 2f * Sole, Ground(at.x, at.z - Sole) - Ground(at.x, at.z + Sole)).normalized : Vector3.up;
                 _slope[i] = Vector3.Slerp(_slope[i], Vector3.RotateTowards(Vector3.up, normal, 0.45f, 0f), k);
             }

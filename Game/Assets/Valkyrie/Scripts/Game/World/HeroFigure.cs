@@ -233,6 +233,8 @@ namespace Valkyrie.Game.World
         public Transform ToolHand { get; private set; }
         /// <summary>У модели свой топор, рисовать его из кода не нужно.</summary>
         public bool HasOwnAxe { get { return _ownAxe != null; } }
+        /// <summary>Как повернуть инструмент из кода в этой кисти: у некоторых моделей рукоять смотрит в обратную сторону, судим по их собственному топору.</summary>
+        public Quaternion ToolTurn { get; private set; } = Quaternion.identity;
         /// <summary>В руках кирка, а не топор.</summary>
         [System.NonSerialized] public bool WithPick;
 
@@ -265,7 +267,13 @@ namespace Valkyrie.Game.World
                     if (t.name == "Sword") _sword = t;
                     if (t.name == "Axe") _ownAxe = t;
                 }
-            if (_ownAxe != null) _ownAxe.gameObject.SetActive(false);
+            if (_ownAxe != null)
+            {
+                var axe = _ownAxe.GetComponentInChildren<MeshFilter>(true);
+                if (ToolHand != null && axe != null && ToolHand.InverseTransformPoint(axe.transform.TransformPoint(axe.sharedMesh.bounds.center)).z < 0f)
+                    ToolTurn = Quaternion.Euler(0f, 180f, 0f);
+                _ownAxe.gameObject.SetActive(false);
+            }
             if (_animator != null && ground != null)
             {
                 // На самом объекте героя: его высота и есть высота земли под ним
