@@ -206,7 +206,7 @@ namespace Valkyrie.Game.Views
             }
         }
 
-        /// <summary>Бьют волшебством, а не стрелами: лекари, заклинатели и духи. У лекаря регулов самострел.</summary>
+        /// <summary>Бьют волшебством, а не стрелами: лекари, заклинатели и духи. Лекарь регулов чарами не владеет.</summary>
         private static bool Magic(BattleUnit u)
         {
             return u.Def.Mending > 0 && u.Def.Id != DefaultContent.RegulMedic || u.Def.Has(UnitTags.Splash) || u.Def.Has(UnitTags.Spirit) || u.Def.Id == ChampionContent.Healer || u.Def.Id == DefaultContent.Herbalist;
