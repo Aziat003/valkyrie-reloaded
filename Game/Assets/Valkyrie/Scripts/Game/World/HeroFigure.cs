@@ -170,6 +170,7 @@ namespace Valkyrie.Game.World
         public void Animate(float speed, bool airborne, float dt)
         {
             if (_model != null) MoveModel(speed);
+            if (_feet != null) _feet.Planted = !Seated && !airborne;
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * dt));
             _air = Mathf.MoveTowards(_air, airborne && !Seated ? 1f : 0f, dt * 7f);
             if (Seated) { Sit(); return; }
@@ -226,6 +227,7 @@ namespace Valkyrie.Game.World
         private bool _plainShown = true, _veiled;
         private bool _canRide, _canChop, _canGather, _chopping, _gathering;
         private Transform _sword, _ownAxe;
+        private FootPlant _feet;
 
         /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
         public Transform ToolHand { get; private set; }
@@ -238,7 +240,7 @@ namespace Valkyrie.Game.World
         /// Показать вместо фигуры из кода модель Resources/Models/&lt;id&gt;, если она есть. Вызывать, когда герой уже одет.
         /// Умеет ли модель сидеть в седле и рубить, видно по параметрам аниматора Riding и Chop; без них там видна прежняя фигура.
         /// </summary>
-        public void UseModel(string id)
+        public void UseModel(string id, System.Func<float, float, float> ground = null)
         {
             GameObject prefab = string.IsNullOrEmpty(id) ? null : Resources.Load<GameObject>("Models/" + id);
             if (prefab == null) return;
@@ -264,6 +266,12 @@ namespace Valkyrie.Game.World
                     if (t.name == "Axe") _ownAxe = t;
                 }
             if (_ownAxe != null) _ownAxe.gameObject.SetActive(false);
+            if (_animator != null && ground != null)
+            {
+                // На самом объекте героя: его высота и есть высота земли под ним
+                _feet = gameObject.AddComponent<FootPlant>();
+                if (_feet.Bind(_animator)) _feet.Ground = ground;
+            }
             MoveModel(0f);
         }
 

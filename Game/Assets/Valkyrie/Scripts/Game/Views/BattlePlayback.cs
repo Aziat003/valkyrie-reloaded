@@ -168,7 +168,9 @@ namespace Valkyrie.Game.Views
         private void FlyArrows(float dt)
         {
             if (_arrowTime <= 0f) return;
+            bool drawn = _arrowTime > 1f;
             _arrowTime = Mathf.Max(0f, _arrowTime - dt / FlyTime);
+            if (drawn && _arrowTime <= 1f) GameAudio.Play(Sfx.Shot);
             bool flies = _arrowTime > 0f && _arrowTime <= 1f;
             float t = 1f - _arrowTime;
             Vector3 along = _arrowTo - _arrowFrom;
@@ -267,11 +269,12 @@ namespace Valkyrie.Game.Views
                 case BattleEventType.Shoot:
                     _arrowFrom = a.At;
                     _arrowTo = t.At;
-                    _arrowTime = 1.8f;
+                    // Стрела уходит, когда лук натянут: у готовой модели замах длиннее
+                    float draw = _stands[actor.Id].Figures.Exists(f => f.IsModel) ? BattleFigure.ModelShotTime : FlyTime * 0.8f;
+                    _arrowTime = 1f + draw / FlyTime;
                     Look(a, t.At);
                     Strike(actor);
-                    GameAudio.Play(Sfx.Shot);
-                    _pause = FlyTime * 1.8f;
+                    _pause = FlyTime + draw;
                     break;
                 case BattleEventType.Damage:
                     Hurt(target, t, e);
