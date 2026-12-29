@@ -91,6 +91,7 @@ public class GrowthCapture : MonoBehaviour
         yield return Gear();
         yield return WindUp(true);
         yield return WindUp(false);
+        yield return Goals();
         yield return Report();
         Debug.Log("CAP ERRORS " + errors);
         Application.Quit();
@@ -248,6 +249,53 @@ public class GrowthCapture : MonoBehaviour
         yield return SkipEvents();
     }
 
+    /// <summary>Битвы с целью: вопрос перед боем, полоска цели, вожак, пленные.</summary>
+    IEnumerator Goals()
+    {
+        foreach (string id in new[] { "g_creek", "s_wind", "r_riders", "v_rear" })
+        {
+            EncounterDef enc = R.Session.Content.Encounter(id);
+            R.WorldView.Contact = new FoePackDef { Id = "check_" + id, EncounterId = id, Home = R.World.Def.Foes[0].Home };
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("20_" + id + "_question");
+            R.WorldView.Contact = null;
+            foreach (Squad q in R.Session.State.Army) q.Count = 60;
+            R.StartBattle(id);
+            yield return SkipEvents();
+            yield return new WaitForSeconds(1f);
+            Battle b = R.CurrentBattle;
+            Check(id + " goal " + b.Goal, b.Goal == enc.Goal);
+            yield return Shot("21_" + id + "_battle");
+            if (b.Goal == BattleGoal.SlayLeader) Check(id + " leader on field", b.Get(b.LeaderUnitId) != null);
+            if (b.Goal == BattleGoal.Captives)
+            {
+                Check(id + " captives on field", b.CaptivesAt.HasValue);
+                float until = Time.time + 60f;
+                while (b.CaptivesAt.HasValue && b.Outcome == BattleOutcome.InProgress && Time.time < until)
+                {
+                    if (b.IsPlayerTurn && !R.BattleView.Busy)
+                    {
+                        // Переставляем отряд сразу к пленным: проверяем показ, а не дорогу
+                        foreach (HexCoord h in b.CaptivesAt.Value.Neighbors())
+                            if (b.Grid.IsWalkable(h) && !b.IsOccupied(h)) { b.Active.Position = h; break; }
+                        yield return new WaitForSeconds(0.3f);
+                        b.Defend();
+                    }
+                    yield return null;
+                }
+                Check(id + " captives freed", b.CaptivesFreed);
+                for (int i = 0; i < 3; i++) { yield return Shot("22_" + id + "_freed" + i); yield return new WaitForSeconds(0.25f); }
+            }
+            yield return Settle();
+            if (b.Outcome == BattleOutcome.InProgress) b.Retreat();
+            R.FinishBattle();
+            yield return SkipEvents();
+            R.CloseReport();
+            yield return SkipEvents();
+            yield return new WaitForSeconds(0.3f);
+        }
+    }
+
     /// <summary>Итоги с самым длинным списком: все отряды, все герои и редкая добыча.</summary>
     IEnumerator Report()
     {
@@ -268,8 +316,12 @@ public class GrowthCapture : MonoBehaviour
             foreach (GearDef g in s.Content.Gear) if (g.DropFrom != null && (longest == null || g.Description.Length > longest.Description.Length)) longest = g;
             rep.Messages.Add("Редкая добыча: " + longest.Name + ". " + longest.Description);
         }
+        for (int i = 1; i <= 6; i++) rep.Messages.Add("Проверка прокрутки, строка " + i + ". Мораль войска выросла, в стойбище их можно позвать в копейщики.");
         Debug.Log("CAP REPORT squads " + rep.Squads.Count + " champions " + rep.Champions.Count + " messages " + rep.Messages.Count);
         yield return new WaitForSeconds(0.2f);
         yield return Shot("13_report");
+        Set(ScreenOf<ReportScreen>(), "_scroll", new Vector2(0, 9999));
+        yield return new WaitForSeconds(0.2f);
+        yield return Shot("14_report_bottom");
     }
 }

@@ -49,8 +49,7 @@ namespace Valkyrie.Core.Data
         public EnemyStackDef(string unitId, int count) { UnitId = unitId; Count = count; }
     }
 
-    /// <summary>Встреча: состав врагов, награда, особенности поля.</summary>
-    [Serializable]
+    /// <summary>Чего добиваться в битве.</summary>
     public enum BattleGoal
     {
         Rout,       // перебить всех
@@ -59,6 +58,8 @@ namespace Valkyrie.Core.Data
         Captives    // перебить всех, а пленных можно успеть освободить
     }
 
+    /// <summary>Встреча: состав врагов, награда, особенности поля.</summary>
+    [Serializable]
     public class EncounterDef
     {
         public string Id;
