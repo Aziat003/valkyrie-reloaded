@@ -357,7 +357,11 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Пауза в личном бою: модель замирает вместе со временем.</summary>
-        public void Hold(bool on) { if (_animator != null) _animator.enabled = !on; }
+        public void Hold(bool on)
+        {
+            if (_animator != null) _animator.enabled = !on;
+            if (_feet != null) _feet.Held = on;
+        }
 
         private readonly HashSet<string> _knows = new HashSet<string>(); // параметры аниматора модели
         private readonly Dictionary<string, Transform> _arms = new Dictionary<string, Transform>();

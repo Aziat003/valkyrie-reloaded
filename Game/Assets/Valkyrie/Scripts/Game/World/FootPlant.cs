@@ -17,6 +17,8 @@ namespace Valkyrie.Game.World
         [NonSerialized] public Func<float, float, float> Ground;
         /// <summary>Стоит на земле: не в седле и не в прыжке.</summary>
         [NonSerialized] public bool Planted = true;
+        /// <summary>Игра на паузе: сглаживание тоже стоит.</summary>
+        [NonSerialized] public bool Held;
 
         private Transform _hips;
         private readonly Transform[] _upper = new Transform[2], _lower = new Transform[2], _foot = new Transform[2];
@@ -87,7 +89,7 @@ namespace Valkyrie.Game.World
         {
             if (Ground == null) return;
             TakePose();
-            float k = 1f - Mathf.Exp(-18f * Time.deltaTime), root = transform.position.y;
+            float dt = Held ? 0f : Time.deltaTime, k = 1f - Mathf.Exp(-18f * dt), root = transform.position.y;
             _planted = Mathf.Lerp(_planted, Planted ? 1f : 0f, k); // плавно только при прыжке и посадке в седло
             for (int i = 0; i < 2; i++)
             {
@@ -98,7 +100,7 @@ namespace Valkyrie.Game.World
                 _slope[i] = Vector3.Slerp(_slope[i], Vector3.RotateTowards(Vector3.up, normal, 0.45f, 0f), k);
             }
             // Таз идёт за ногами медленнее: иначе на бегу под гору он прыгает с одной ноги на другую
-            _drop = Mathf.Lerp(_drop, Mathf.Min(0f, Mathf.Min(_shift[0], _shift[1])), 1f - Mathf.Exp(-9f * Time.deltaTime));
+            _drop = Mathf.Lerp(_drop, Mathf.Min(0f, Mathf.Min(_shift[0], _shift[1])), 1f - Mathf.Exp(-9f * dt));
 
             for (int i = 0; i < 2; i++) _goal[i] = _foot[i].position + Vector3.up * _shift[i];
             _hips.position += Vector3.up * _drop;

@@ -71,11 +71,16 @@ namespace Valkyrie.Game.World
             if (_feet == null) return;
             Camera eye = Camera.main;
             _feet.Planted = planted;
+            _feet.Held = dt <= 0f;
             _feet.enabled = eye == null || (eye.transform.position - transform.position).sqrMagnitude < PlantDistance * PlantDistance;
         }
 
         /// <summary>Замереть на паузе. Дальше поведёт первый же Move.</summary>
-        public void Freeze() { if (_animator != null) _animator.speed = 0f; }
+        public void Freeze()
+        {
+            if (_animator != null) _animator.speed = 0f;
+            if (_feet != null) _feet.Held = true;
+        }
 
         /// <summary>
         /// Замах длиной windup, прошло time. Лапа отводится медленно, а бьёт в полную скорость, и касание приходится на конец замаха.
