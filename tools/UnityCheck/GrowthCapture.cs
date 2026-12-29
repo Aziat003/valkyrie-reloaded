@@ -351,7 +351,7 @@ public class GrowthCapture : MonoBehaviour
             foreach (GearDef g in s.Content.Gear) if (g.DropFrom != null && (longest == null || g.Description.Length > longest.Description.Length)) longest = g;
             rep.Messages.Add("Редкая добыча: " + longest.Name + ". " + longest.Description);
         }
-        for (int i = 1; i <= 6; i++) rep.Messages.Add("Проверка прокрутки, строка " + i + ". Мораль войска выросла, в стойбище их можно позвать в копейщики.");
+        for (int i = 1; i <= 18; i++) rep.Messages.Add("Проверка прокрутки, строка " + i + ". Мораль войска выросла, в стойбище их можно позвать в копейщики.");
         rep.Messages.Add(R.Session.ChampionName(R.Session.State.Champions[0]) + ": " + GameSession.InjuryText(R.Session.State.Champions[0]) + " Рана пройдёт сама, лечение только ставит на ноги.");
         Debug.Log("CAP REPORT squads " + rep.Squads.Count + " champions " + rep.Champions.Count + " messages " + rep.Messages.Count);
         yield return new WaitForSeconds(0.2f);

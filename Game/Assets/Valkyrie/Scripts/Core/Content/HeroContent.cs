@@ -51,7 +51,7 @@ namespace Valkyrie.Core.Content
             c.Add(new PerkDef { Id = "perk_banner_3", BranchId = BranchBanner, Tier = 3, Name = "За мной!", Description = "Атака всех отрядов +3.", ArmyAttack = 3 });
             c.Add(new PerkDef { Id = "perk_banner_4", BranchId = BranchBanner, Tier = 4, Name = "Одна воля", Description = "Атака и защита всех отрядов +1, лидерство +20.", ArmyAttack = 1, ArmyDefense = 1, Leadership = 20 });
 
-            c.Add(new PerkBranchDef { Id = BranchGift, Name = "Путь дара", Description = "Слышит духов: новые заклинания, мана и волна силы." });
+            c.Add(new PerkBranchDef { Id = BranchGift, Name = "Путь дара", Description = "Новые заклинания, мана и волна силы." });
             c.Add(new PerkDef { Id = "perk_gift_1", BranchId = BranchGift, Tier = 1, Name = "Глубокая вода", Description = "Заклинание «" + Names.SpellRoots + "». Запас маны +8.", Mana = 8, SpellId = DefaultContent.SpellRoots });
             c.Add(new PerkDef { Id = "perk_gift_2", BranchId = BranchGift, Tier = 2, Name = "Тяжёлая волна", Description = "Заклинание «" + Names.SpellThunder + "». Волна силы бьёт на 50% сильнее.", WavePercent = 50, SpellId = DefaultContent.SpellThunder });
             c.Add(new PerkDef { Id = "perk_gift_3", BranchId = BranchGift, Tier = 3, Name = "Отклик духов", Description = "Заклинание «" + Names.SpellBlindMist + "». Волна дешевле на 3 маны, запас маны +6.", WaveDiscount = 3, Mana = 6, SpellId = DefaultContent.SpellBlindMist });
@@ -102,7 +102,7 @@ namespace Valkyrie.Core.Content
             {
                 case DefaultContent.Shieldman: return "Прикрывают щитами соседние отряды.";
                 case DefaultContent.Axeman: return "Рубят всех врагов рядом с собой одним ударом.";
-                case DefaultContent.Herbalist: return "Лечат раненые отряды травами и повязками.";
+                case DefaultContent.Herbalist: return "Лечат раненые отряды.";
                 default: return "";
             }
         }

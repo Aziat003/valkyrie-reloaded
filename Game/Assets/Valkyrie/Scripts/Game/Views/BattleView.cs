@@ -472,7 +472,8 @@ namespace Valkyrie.Game.Views
                 Vector2 g = GuiOf(p.World);
                 float a = Mathf.Clamp01(1.4f - p.Age);
                 float width = Ui.Center.CalcSize(new GUIContent("<b>" + p.Text + "</b>")).x + 8f;
-                var r = new Rect(g.x - width / 2f, Mathf.Max(PopupTop, g.y - 50 - p.Age * 40f), width, 26);
+                float left = Mathf.Clamp(g.x - width / 2f, ScreenArea.x, Mathf.Max(ScreenArea.x, ScreenArea.xMax - width)); // у края поля надпись не заходит на панели
+                var r = new Rect(left, Mathf.Max(PopupTop, g.y - 50 - p.Age * 40f), width, 26);
                 bool free = !OverlapsPopup(r);
                 for (int step = 1; step < MaxPopupRows && !free; step++)
                 {

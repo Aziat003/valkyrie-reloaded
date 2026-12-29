@@ -17,7 +17,7 @@ namespace Valkyrie.Core.Content
 
         public static void AddTo(GameContent c)
         {
-            Add(c, new WeaponDef { Id = Spear0, Name = Names.WeaponSpear0, Kind = WeaponKind.Spear, Description = "С ним Дарган встретил Регулов. Держит врага на расстоянии: ровный урон, широкий взмах." });
+            Add(c, new WeaponDef { Id = Spear0, Name = Names.WeaponSpear0, Kind = WeaponKind.Spear, Description = "Держит врага на расстоянии: ровный урон, широкий взмах." });
             Add(c, new WeaponDef { Id = Sword0, Name = Names.WeaponSword0, Kind = WeaponKind.Sword, Description = "Бьёт быстро и вблизи, легче всех отбивает удары." });
             Add(c, new WeaponDef { Id = Staff0, Name = Names.WeaponStaff0, Kind = WeaponKind.Staff, Description = "Магия издалека, волна силы дешевле и мощнее, но блок слабый." });
 

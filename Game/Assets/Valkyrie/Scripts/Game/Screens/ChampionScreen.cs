@@ -124,7 +124,7 @@ namespace Valkyrie.Game.Screens
             ChampionState ch = s.FindChampion(def.Id);
             Ui.PanelBox(area);
             GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 380, 32), def.Name, Ui.Header);
-            GUI.Label(new Rect(area.x + 14, area.y + 44, area.width - 380, 44), def.Story, Ui.Body);
+            GUI.Label(new Rect(area.x + 14, area.y + 42, area.width - 380, 40), def.Story, Ui.Small);
             DrawAction(root, def, ch, new Rect(area.xMax - 354, area.y + 12, 340, 100));
 
             if (ch != null)

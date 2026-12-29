@@ -148,6 +148,10 @@ namespace Valkyrie.Game.World
                 float share = size * 0.5f / (Mathf.Tan(55f * 0.5f * Mathf.Deg2Rad) * far[Mathf.Min(i, far.Length - 1)]) * GameSettings.ProjectDetail;
                 lods[i].screenRelativeTransitionHeight = Mathf.Clamp(share, lods[lods.Length - 1].screenRelativeTransitionHeight + 0.001f * (lods.Length - i), 0.95f - 0.01f * i);
             }
+            // Дальняя модель сама бросает ту же тень, что бросала за среднюю: на границе тень не пропадает
+            if (lods.Length > 1)
+                foreach (Renderer r in next[lods.Length - 1])
+                    if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             group.SetLODs(lods);
             return go;
         }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
@@ -102,7 +103,7 @@ namespace Valkyrie.Game.Screens
             var panel = new Rect(x - 12, y - 42, 384, 136);
             Ui.Fill(panel, new Color(0.05f, 0.06f, 0.08f, 0.6f));
             GUI.Label(new Rect(x, y - 38, 360, 30), "<b>" + FighterName(root, k.ChampionId) + "</b>", Ui.Label);
-            Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.RoundToInt(k.HeroMaxHealth));
+            Bar(new Rect(x, y, 360, 24), k.HeroHealth / k.HeroMaxHealth, HealthColor, Mathf.CeilToInt(k.HeroHealth) + " / " + Mathf.CeilToInt(k.HeroMaxHealth));
             Bar(new Rect(x, y + 32, 360, 12), k.HeroStamina / Skirmish.MaxStamina, StaminaColor, null);
             if (tired > 0f) // нажатие не прошло из-за усталости
             {
@@ -262,7 +263,8 @@ namespace Valkyrie.Game.Screens
         {
             WeaponDef basic = w; // самое простое оружие того же вида: у топора походного нет
             foreach (WeaponDef d in s.Content.Weapons.Values) if (d.Kind == w.Kind && d.Tier < basic.Tier) basic = d;
-            return basic.Description + (w.DamagePercent > 0 ? Ui.Colored(" Урон +" + w.DamagePercent + "%.", Ui.Good) : "");
+            string own = w.Id == WeaponContent.Spear0 ? "С ним Дарган встретил Регулов. " : ""; // память об отце только у его копья
+            return own + basic.Description + (w.DamagePercent > 0 ? Ui.Colored(" Урон +" + w.DamagePercent + "%.", Ui.Good) : "");
         }
 
         private static void DrawResult(GameRoot root, Skirmish k)

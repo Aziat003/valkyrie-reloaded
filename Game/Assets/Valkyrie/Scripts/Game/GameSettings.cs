@@ -67,7 +67,7 @@ namespace Valkyrie.Game
             QualitySettings.shadows = Graphics == 0 ? _shadows : ShadowQuality.HardOnly;
             QualitySettings.antiAliasing = Graphics == 0 ? Mathf.Max(_smoothing, 4) : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
             QualitySettings.shadowDistance = ShadowDistance;
-            QualitySettings.lodBias = Graphics == 0 ? _detail : Graphics == 1 ? Mathf.Min(_detail, 1.2f) : Mathf.Min(_detail, 0.7f); // чем меньше, тем раньше упрощаются дальние модели
+            QualitySettings.lodBias = Graphics == 0 ? _detail : Graphics == 1 ? Mathf.Min(_detail, 1.5f) : Mathf.Min(_detail, 1.1f); // чем меньше, тем раньше упрощаются дальние модели
         }
 
         private static void Restore()

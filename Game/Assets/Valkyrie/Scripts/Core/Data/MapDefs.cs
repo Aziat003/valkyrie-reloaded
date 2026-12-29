@@ -84,7 +84,7 @@ namespace Valkyrie.Core.Data
                 {
                     case BattleGoal.SlayLeader: return "Сразите вожака, и остальные разбегутся.";
                     case BattleGoal.Hold: return "Врагов слишком много. Продержитесь раундов: " + GoalRounds + ".";
-                    case BattleGoal.Captives: return "Здесь держат пленных: " + Captives + ". Дойдите до них за раундов: " + GoalRounds + ", иначе их уведут.";
+                    case BattleGoal.Captives: return "Здесь держат пленных: " + Captives + ". Дойдите до них не позже " + GoalRounds + "-го раунда, иначе их уведут.";
                     default: return null;
                 }
             }
