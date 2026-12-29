@@ -175,6 +175,7 @@ namespace Valkyrie.Game.Skirmishes
         {
             Paused = true;
             _hero.Hold(true);
+            foreach (FoeActor a in _foes) if (a.Model != null) a.Model.Freeze();
             WorldView.LockCursor(false);
         }
 

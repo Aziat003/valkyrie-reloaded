@@ -27,6 +27,7 @@ namespace Valkyrie.Game.World
             if (model._animator == null) return root.transform;
             model._animator.applyRootMotion = false;
             model._animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            model._animator.keepAnimatorStateOnDisable = true; // иначе спрятанный и вновь показанный мир собьёт всех на первый кадр
             model._animator.Play(0, 0, rnd); // стая не дышит в лад
             model._hitMoment = HitMoment(model._animator);
             return root.transform;
@@ -52,6 +53,9 @@ namespace Valkyrie.Game.World
             _animator.SetFloat("Speed", speed / scale, 0.1f, dt);
             _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime * _rate * Pace(speed, scale) : 0f;
         }
+
+        /// <summary>Замереть на паузе. Дальше поведёт первый же Move.</summary>
+        public void Freeze() { if (_animator != null) _animator.speed = 0f; }
 
         /// <summary>
         /// Замах длиной windup, прошло time. Лапа отводится медленно, а бьёт в полную скорость, и касание приходится на конец замаха.
