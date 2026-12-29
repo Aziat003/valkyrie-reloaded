@@ -364,10 +364,10 @@ public class GrowthCapture : MonoBehaviour
             if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
             yield return null;
         }
-        _hover = b.IsCovered(mate) ? mate.Position : shield.Position;
+        R.BattleView.HoverOverride = b.IsCovered(mate) ? mate.Position : shield.Position;
         yield return new WaitForSeconds(0.3f);
         yield return Shot("31_covered_target");
-        _hover = null;
+        R.BattleView.HoverOverride = null;
         b.Retreat();
         R.FinishBattle();
         yield return SkipEvents();
@@ -403,14 +403,6 @@ public class GrowthCapture : MonoBehaviour
         R.CloseReport();
         yield return SkipEvents();
     }
-
-    HexCoord? _hover;
-
-    void OnGUI() { GUI.depth = 1000; KeepHover(); }
-
-    void Update() { KeepHover(); }
-
-    void KeepHover() { if (_hover.HasValue && R != null && R.BattleView != null) R.BattleView.Hovered = _hover; }
 
     /// <summary>Итоги с самым длинным списком: все отряды, все герои и редкая добыча.</summary>
     IEnumerator Report()
