@@ -259,7 +259,9 @@ namespace Valkyrie.Game.Views
 
         private void Strike(BattleUnit actor)
         {
-            foreach (BattleFigure f in _stands[actor.Id].Figures) if (!f.Fallen) f.Attack(f.IsModel ? 0f : Random.Range(0f, 0.12f));
+            // Одиночка бьёт сразу, отряд вразнобой
+            List<BattleFigure> figures = _stands[actor.Id].Figures;
+            foreach (BattleFigure f in figures) if (!f.Fallen) f.Attack(f.IsModel && figures.Count == 1 ? 0f : Random.Range(0f, 0.12f));
         }
 
         private void Show(BattleEvent e)
@@ -290,7 +292,8 @@ namespace Valkyrie.Game.Views
                     a.LungeTo = t.At;
                     a.Lunge = 1f;
                     GameAudio.Play(Sfx.Swing, 0.7f);
-                    _pause = _stands[actor.Id].Figures.Exists(f => f.IsModel) ? BattleFigure.ModelHitTime : LungeTime * 0.55f; // урон в миг касания
+                    BattleFigure model = _stands[actor.Id].Figures.Find(f => f.IsModel && !f.Fallen);
+                    _pause = model != null ? model.HitMoment : LungeTime * 0.55f; // урон в миг касания
                     break;
                 case BattleEventType.Shoot:
                     _arrowFrom = a.At;

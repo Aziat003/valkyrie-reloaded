@@ -884,6 +884,8 @@ namespace Valkyrie.Game.World
         /// <summary>Модель врага по id юнита. Кого не знаем, тот выглядит мракуном.</summary>
         public static Transform Foe(string unitId, Transform parent, WorldMaterials mats, float rnd)
         {
+            Transform ready = FoeModel.Create(unitId, parent, rnd);
+            if (ready != null) return ready;
             switch (unitId)
             {
                 case DefaultContent.Haunt: return Haunt(parent, mats, rnd);

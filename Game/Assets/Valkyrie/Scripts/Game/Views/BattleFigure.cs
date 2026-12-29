@@ -20,6 +20,8 @@ namespace Valkyrie.Game.Views
         /// <summary>Через сколько готовая модель спускает тетиву.</summary>
         public const float ModelShotTime = 0.57f;
         public bool IsModel { get { return _animator != null; } }
+        /// <summary>Через сколько эта модель достаёт врага: у врагов удар короче, чем у героев.</summary>
+        public float HitMoment { get; private set; }
         private const float FallTime = 0.45f;
         private const float LieTime = 1.6f;    // сколько павший лежит, прежде чем уйти в землю
 
@@ -31,7 +33,7 @@ namespace Valkyrie.Game.Views
         private HeroFigure _hero;
         private RiderFigure _horse;
         private Animator _animator;
-        private bool _floats;
+        private bool _floats, _foe;
         private float _phase, _attack, _attackDelay, _hit, _fall;
 
         // ------------------------------------------------------------------
@@ -53,6 +55,8 @@ namespace Valkyrie.Game.Views
                 f._body.gameObject.AddComponent<ReadyModel>();
                 f._body.localScale *= SizeOf(u);
                 f._animator = f._body.GetComponentInChildren<Animator>();
+                f._foe = u.Side != BattleSide.Player;
+                f.HitMoment = f._foe && f._animator != null ? FoeModel.HitMoment(f._animator) : ModelHitTime;
                 return f;
             }
             if (u.Side == BattleSide.Player) f.BuildHuman(champion ?? LookOf(u.Def.Id), u.Def.Has(UnitTags.Mounted), HasShield(u), mats);
@@ -202,7 +206,12 @@ namespace Valkyrie.Game.Views
             if (Fallen) return;
             Fallen = true;
             _fall = 0f;
-            if (_animator != null) _animator.SetTrigger("Die");
+            _attack = 0f;
+            if (_animator == null) return;
+            // Отложенный удар не должен поднять павшего
+            _animator.ResetTrigger("Attack");
+            _animator.ResetTrigger("Hit");
+            _animator.SetTrigger("Die");
         }
 
         /// <summary>Поднялся после лечения.</summary>
@@ -227,6 +236,7 @@ namespace Valkyrie.Game.Views
             if (_animator != null)
             {
                 _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime : 1f;
+                if (_foe) _animator.speed *= FoeModel.Pace(speed, _body.lossyScale.y);
                 _animator.SetFloat("Speed", speed);
                 _body.localPosition = Vector3.down * Sunk;
                 return;

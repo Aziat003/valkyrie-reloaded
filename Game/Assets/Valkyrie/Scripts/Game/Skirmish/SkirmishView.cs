@@ -31,6 +31,9 @@ namespace Valkyrie.Game.Skirmishes
             public Transform Root;
             public readonly List<Renderer> Body = new List<Renderer>(); // у конника фигура из многих частей
             public Renderer Eyes;      // null, если у модели нет светящихся глаз
+            public FoeModel Model;     // готовая модель или null: тогда фигуру двигает код
+            public FoeAction Was;      // что делал в прошлом кадре
+            public bool Struck;        // только что получил удар
             public RiderFigure Horse;  // конь под всадником или null
             public bool Through;       // камера смотрит сквозь него
             public float Top;          // где кончается фигура: над ней полоска здоровья и числа урона
@@ -361,7 +364,7 @@ namespace Valkyrie.Game.Skirmishes
         private void Hit(SkirmishEvent e, Vector3 at, bool killed)
         {
             float top = 2.7f;
-            foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) { a.Flinch = 1f; top = a.Top; }
+            foreach (FoeActor a in _foes) if (a.Foe.Id == e.FoeId) { a.Flinch = 1f; a.Struck = true; top = a.Top; }
             AddText(e.Amount.ToString(), at + Vector3.up * (top + 0.4f), killed ? SkirmishModels.Gold : Color.white, killed);
         }
 
@@ -384,6 +387,7 @@ namespace Valkyrie.Game.Skirmishes
         {
             var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
             a.Horse = a.Root.GetComponentInChildren<RiderFigure>();
+            a.Model = a.Root.GetComponent<FoeModel>();
             float top = a.Root.position.y;
             foreach (Renderer part in a.Root.GetComponentsInChildren<Renderer>())
             {
@@ -608,6 +612,8 @@ namespace Valkyrie.Game.Skirmishes
             bool floats = f.Flanks;
             float bob = floats ? 0.18f + 0.12f * Mathf.Sin(a.Phase * 0.5f) : Mathf.Abs(Mathf.Sin(a.Phase)) * (f.Moving > 0.3f ? 0.16f : 0.03f);
             float pitch = 0f, forward = 0f, sink = 0f;
+            // Вблизи бросок короче, чтобы враг не влетал в героя
+            float room = Mathf.Clamp01((f.Position.DistanceTo(Skirmish.HeroPosition) - 0.9f) / 1.5f);
             bool strikes = f.Action == FoeAction.Windup, now = strikes && Skirmish.ParryCue(f);
             a.Mark.gameObject.SetActive(strikes);
             a.Fill.gameObject.SetActive(strikes && !now);
@@ -630,8 +636,6 @@ namespace Valkyrie.Game.Skirmishes
                 case FoeAction.Recover:
                 {
                     float u = Mathf.Clamp01(1f - f.ActionTime / 0.35f);
-                    // Вблизи бросок короче, чтобы враг не влетал в героя
-                    float room = Mathf.Clamp01((f.Position.DistanceTo(Skirmish.HeroPosition) - 0.9f) / 1.5f);
                     pitch = Mathf.Lerp(12f, 34f, room) * u;
                     forward = 0.9f * room * u;
                     break;
@@ -648,9 +652,37 @@ namespace Valkyrie.Game.Skirmishes
                     break;
             }
             Quaternion facing = Quaternion.Euler(0f, f.Heading, 0f);
+            if (a.Model != null)
+            {
+                // Наклоны и подскоки уже есть в движениях модели, от кода остаётся бросок вперёд
+                if (f.Action == FoeAction.Windup) forward = 0.9f * room * PoseModel(a);
+                else PoseModel(a);
+                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt);
+                a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
+                a.Root.localRotation = facing;
+                return;
+            }
             a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward + Vector3.up * (bob - sink - (1f - a.Arrive) * 2.2f);
             if (a.Horse != null && f.IsAlive) a.Horse.Animate(f.Moving, dt);
             a.Root.localRotation = facing * Quaternion.Euler(pitch - a.Flinch * 14f, 0f, Mathf.Sin(a.Phase) * 3f);
+        }
+
+        /// <summary>Запустить движение готовой модели, когда враг сменил действие. Возвращает, насколько начался бросок.</summary>
+        private static float PoseModel(FoeActor a)
+        {
+            SkirmishFoe f = a.Foe;
+            bool changed = f.Action != a.Was, struck = a.Struck;
+            a.Was = f.Action;
+            a.Struck = false;
+            if (f.Action == FoeAction.Windup)
+            {
+                if (changed) a.Model.Attack(); // удар, который не сбил замах, движение не прерывает
+                return a.Model.Windup(f.ActionTime, f.WindupTime);
+            }
+            a.Model.Release();
+            if (f.Action == FoeAction.Dead) { if (changed) a.Model.Die(); }
+            else if (struck || changed && f.Action == FoeAction.Stagger) a.Model.Hit();
+            return 0f;
         }
 
         private void PlaceCamera(float dt)
@@ -676,7 +708,7 @@ namespace Valkyrie.Game.Skirmishes
                     if (part.sharedMaterial == _mats.Lit || part.sharedMaterial == _mats.Forest) part.sharedMaterial = m; // у готовых моделей материалы свои
                     part.enabled = !hidden;
                 }
-                a.Through = through;
+                a.Through = a.Model != null ? hidden : through; // готовая модель сквозной не бывает
                 if (a.Eyes != null) a.Eyes.enabled = !through;
             }
         }

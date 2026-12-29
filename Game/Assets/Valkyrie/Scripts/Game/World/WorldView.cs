@@ -103,6 +103,7 @@ namespace Valkyrie.Game.World
             public FoePackDef Def;
             public Transform Root;
             public readonly List<Transform> Members = new List<Transform>();
+            public readonly List<FoeModel> Models = new List<FoeModel>(); // по одному на каждого в стае, null у фигур из кода
             public bool Floats;
             public WorldPoint Position;
             public WorldPoint Target;
@@ -766,8 +767,10 @@ namespace Valkyrie.Game.World
                         float a = slot * 2.4f, r = 0.4f + 0.95f * Mathf.Sqrt(slot);
                         if (slot > 0 && enc.Enemies[0].UnitId == DefaultContent.Boss) r += 2.4f; // свита держится поодаль
                         m.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                        m.localScale = Vector3.one * (1.05f + 0.3f * rnd);
+                        var model = m.GetComponent<FoeModel>();
+                        m.localScale = Vector3.one * (model != null ? 0.95f + 0.2f * rnd : 1.05f + 0.3f * rnd); // готовые модели уже в рост
                         f.Members.Add(m);
+                        f.Models.Add(model);
                         slot++;
                     }
                 for (int i = 0; i < def.Captives; i++) // пленных ведут вереницей позади
@@ -1229,6 +1232,14 @@ namespace Valkyrie.Game.World
                     Transform m = foe.Members[i];
                     Vector3 w = foe.Root.TransformPoint(new Vector3(m.localPosition.x, 0f, m.localPosition.z));
                     float ground = Mathf.Max(-0.3f, map.GroundHeight(w.x, w.z));
+                    FoeModel model = i < foe.Models.Count ? foe.Models[i] : null;
+                    if (model != null)
+                    {
+                        model.Move(foe.Speed, dt);
+                        m.localPosition = new Vector3(m.localPosition.x, ground, m.localPosition.z);
+                        m.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.6f + i * 2f) * (foe.Speed > 0.2f ? 6f : 18f), 0f);
+                        continue;
+                    }
                     float phase = Time.time * (foe.Speed > 3f ? 11f : foe.Speed > 0.2f ? 6f : 1.6f) + i * 1.7f;
                     float bob = foe.Floats ? 0.15f + 0.15f * Mathf.Sin(Time.time * 1.8f + i) : Mathf.Abs(Mathf.Sin(phase)) * (foe.Speed > 0.2f ? 0.18f : 0.03f);
                     m.localPosition = new Vector3(m.localPosition.x, ground + bob, m.localPosition.z);

@@ -487,9 +487,27 @@ namespace Valkyrie.Game.World
         {
             if (_veiled == on) return;
             _veiled = on;
-            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-                r.shadowCastingMode = on ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
+            if (on)
+                foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+                {
+                    _shadows[r] = r.shadowCastingMode;
+                    // Тень за подробную сетку бросает отдельная простая: сама сетка исчезает совсем
+                    if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) r.forceRenderingOff = true;
+                    else r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                }
+            else
+            {
+                foreach (KeyValuePair<Renderer, UnityEngine.Rendering.ShadowCastingMode> was in _shadows)
+                {
+                    if (was.Key == null) continue; // оружие успели сменить
+                    was.Key.shadowCastingMode = was.Value;
+                    was.Key.forceRenderingOff = false;
+                }
+                _shadows.Clear();
+            }
         }
+
+        private readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> _shadows = new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
 
         private void Sit()
         {
