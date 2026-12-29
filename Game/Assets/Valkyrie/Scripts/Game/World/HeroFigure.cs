@@ -329,7 +329,8 @@ namespace Valkyrie.Game.World
             _gathering = gather;
             bool free = !Working && !(_canGather && gather);
             if (_handsFree != free) { _handsFree = free; ShowArms(); }
-            if (_sword != null && _sword.gameObject.activeSelf != free) _sword.gameObject.SetActive(free);
+            bool sword = free && (!Seated || _drawn); // в дороге верхом меч убран, в битве он в руке
+            if (_sword != null && _sword.gameObject.activeSelf != sword) _sword.gameObject.SetActive(sword);
             _model.localRotation = Quaternion.Euler(_canGather ? 0f : 28f * Crouch, 0f, 0f); // не умеет приседать, тогда просто клонится
         }
 

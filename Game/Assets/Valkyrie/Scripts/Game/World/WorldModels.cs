@@ -679,7 +679,9 @@ namespace Valkyrie.Game.World
             root.SetParent(parent, false);
             var b = new LowPolyBuilder();
             var glow = new LowPolyBuilder();
-            if (l.Kind == LootKind.Gold)
+            GameObject sack = l.Kind == LootKind.Provisions ? Resources.Load<GameObject>("Models/World/Sack") : null;
+            if (sack != null) Object.Instantiate(sack, root, false).AddComponent<ReadyModel>();
+            else if (l.Kind == LootKind.Gold)
             {
                 b.Box(new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.6f, 0.75f), Wood);
                 b.Box(new Vector3(0, 0.72f, 0), new Vector3(1.16f, 0.2f, 0.8f), Vary(Wood, 0f, 0.4f));
@@ -693,7 +695,7 @@ namespace Valkyrie.Game.World
             }
             // Огонёк над находкой, чтобы её было видно издалека
             glow.Ball(new Vector3(0, 2.1f, 0), new Vector3(0.14f, 0.24f, 0.14f), new Color(1f, 0.86f, 0.45f), 4, 2);
-            b.ToObject("Модель", root, mats.Lit);
+            if (sack == null) b.ToObject("Модель", root, mats.Lit);
             glow.ToObject("Свет", root, mats.Glow, false);
             return root;
         }
@@ -799,6 +801,14 @@ namespace Valkyrie.Game.World
         /// <summary>Место добычи: поваленные стволы с пнём или россыпь камня с жилами.</summary>
         public static Transform Deposit(MaterialKind kind, Transform parent, WorldMaterials mats)
         {
+            GameObject ready = kind == MaterialKind.Stone ? Resources.Load<GameObject>("Models/World/StoneDeposit") : null;
+            if (ready != null)
+            {
+                Transform place = new GameObject("Годный камень").transform;
+                place.SetParent(parent, false);
+                Object.Instantiate(ready, place, false).AddComponent<ReadyModel>();
+                return place;
+            }
             var b = new LowPolyBuilder();
             if (kind == MaterialKind.Wood)
             {
