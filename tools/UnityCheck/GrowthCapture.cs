@@ -1,0 +1,275 @@
+// Проверка уровней и умений героев, удара с замаха и трофеев. В игру не входит.
+// Положите файл в Assets проверочной копии, соберите и запустите Valkyrie.exe -growthcapture <папка>.
+// Стирает сохранение своей сборки, поэтому имя продукта у неё должно отличаться от игры.
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using UnityEngine;
+using Valkyrie.Core.Battle;
+using Valkyrie.Core.Campaign;
+using Valkyrie.Core.Content;
+using Valkyrie.Core.Data;
+using Valkyrie.Core.Hex;
+using Valkyrie.Core.World;
+using Valkyrie.Game;
+using Valkyrie.Game.Screens;
+using Valkyrie.Game.World;
+
+public class GrowthCapture : MonoBehaviour
+{
+    static string Dir;
+    GameRoot R;
+    int errors;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        string[] a = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-growthcapture") Dir = a[i + 1];
+        if (Dir == null) return;
+        if (Application.productName == "Game") { Debug.Log("CAP REFUSED: это сборка игры, сохранение настоящее"); return; }
+        Directory.CreateDirectory(Dir);
+        Application.runInBackground = true;
+        AudioListener.volume = 0f; // проверка идёт на чужом компьютере: без звука
+        new GameObject("Cap").AddComponent<GrowthCapture>();
+    }
+
+    void Start()
+    {
+        Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception) errors++; };
+        StartCoroutine(Run());
+    }
+
+    IEnumerator Shot(string n)
+    {
+        yield return new WaitForEndOfFrame();
+        ScreenCapture.CaptureScreenshot(Path.Combine(Dir, n + ".png"));
+        Debug.Log("CAP " + n);
+        yield return null;
+    }
+
+    static void Check(string what, bool ok) { Debug.Log("CAP CHECK " + (ok ? "OK " : "FAIL ") + what); }
+
+    IEnumerator NewGame()
+    {
+        R.GoToMainMenu();
+        R.NewGame();
+        R.Session.State.Flags.Add(StoryContent.FlagSpearTaken);
+        for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
+        yield return new WaitForSeconds(0.8f);
+    }
+
+    static void Set(object o, string field, object value) { o.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(o, value); }
+
+    /// <summary>Экран игры лежит в закрытом поле GameRoot: ищем по типу.</summary>
+    T ScreenOf<T>() where T : class
+    {
+        foreach (FieldInfo f in typeof(GameRoot).GetFields(BindingFlags.NonPublic | BindingFlags.Instance))
+            if (f.FieldType == typeof(T)) return (T)f.GetValue(R);
+        return null;
+    }
+
+    IEnumerator SkipEvents()
+    {
+        for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
+    }
+
+    IEnumerator Settle()
+    {
+        float until = Time.time + 20f;
+        do yield return null; while (R.BattleView.Busy && Time.time < until);
+    }
+
+    IEnumerator Run()
+    {
+        yield return null; yield return null;
+        R = FindAnyObjectByType<GameRoot>();
+        R.WorldView.MouseLook = false;
+        yield return NewGame();
+        yield return Champions();
+        yield return Gear();
+        yield return WindUp(true);
+        yield return WindUp(false);
+        yield return Report();
+        Debug.Log("CAP ERRORS " + errors);
+        Application.Quit();
+    }
+
+    IEnumerator Champions()
+    {
+        GameSession s = R.Session;
+        string msg;
+        foreach (string node in new[] { "shore", "hollow", "ford" }) s.NodeState(node).Cleared = true;
+        foreach (ChampionDef c in s.Content.Champions)
+        {
+            bool joined = s.RecruitChampion(c.Id, out msg);
+            if (!joined) s.State.Champions.Add(new ChampionState { Id = c.Id, RankId = c.RootRankId });
+            Debug.Log("CAP JOIN " + c.Id + " " + joined + " " + msg);
+        }
+
+        // Старое сохранение: опыт есть, списка умений в файле ещё нет
+        foreach (ChampionState ch in s.State.Champions) ch.Experience = s.ChampionXpForLevel(6);
+        R.Save();
+        string json = File.ReadAllText(SaveSystem.SavePath);
+        string old = Regex.Replace(json, ",\\s*\"Skills\"\\s*:\\s*\\[[^\\]]*\\]", "");
+        Check("skills cut from save", old.Length < json.Length);
+        File.WriteAllText(SaveSystem.SavePath, old);
+        R.GoToMainMenu();
+        R.ContinueGame();
+        yield return SkipEvents();
+        yield return new WaitForSeconds(0.8f);
+        s = R.Session;
+        Check("old save opens", s != null && s.State.Champions.Count == 3);
+        foreach (ChampionState ch in s.State.Champions) Check("points " + ch.Id + " = " + s.SkillPoints(ch), s.SkillPoints(ch) == 5);
+
+        ChampionScreen screen = ScreenOf<ChampionScreen>();
+        int n = 0;
+        foreach (ChampionState ch in s.State.Champions)
+        {
+            R.OpenChampions();
+            Set(screen, "_selected", ch.Id);
+            Set(screen, "_skills", false);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("01_ranks_" + n);
+            Set(screen, "_skills", true);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("02_skills_" + n);
+            foreach (ChampionSkillDef k in s.SkillsOf(ch.Id)) if (k.Tier == 1) { Check("learn " + k.Id, s.LearnSkill(ch, k.Id, out msg)); break; }
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("03_learned_" + n);
+            n++;
+        }
+        R.CloseChampions();
+        R.Save();
+        GameState back = SaveSystem.Load();
+        Check("skills saved", back != null && back.Champions.TrueForAll(c => c.Skills.Count == 1));
+        R.OpenHero(HeroTab.Growth);
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("04_perks");
+        Screen.SetResolution(1024, 768, false);
+        yield return new WaitForSeconds(0.6f);
+        yield return Shot("05_perks_narrow");
+        R.CloseHero();
+        R.OpenChampions();
+        Set(screen, "_skills", true);
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("06_skills_narrow");
+        R.CloseChampions();
+        Screen.SetResolution(1920, 1080, false);
+        yield return new WaitForSeconds(0.6f);
+    }
+
+    IEnumerator Gear()
+    {
+        GameSession s = R.Session;
+        foreach (GearDef g in s.Content.Gear)
+        {
+            if (g.DropFrom != null && !s.State.Hero.Gear.Contains(g.Id)) s.State.Hero.Gear.Add(g.Id);
+            if (g.DropFrom == null || !s.State.Hero.Gear.Contains(g.Id)) continue;
+            if (g.Slot == GearSlot.Armor) s.State.Hero.ArmorId = g.Id; else s.State.Hero.CharmId = g.Id;
+        }
+        HeroScreen screen = ScreenOf<HeroScreen>();
+        R.OpenHero(HeroTab.Gear);
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("07_gear_top");
+        Set(screen, "_gearScroll", new Vector2(0, 400));
+        yield return new WaitForSeconds(0.2f);
+        yield return Shot("08_gear_middle");
+        Set(screen, "_gearScroll", new Vector2(0, 9999));
+        yield return new WaitForSeconds(0.2f);
+        yield return Shot("09_gear_bottom");
+        R.CloseHero();
+    }
+
+    /// <summary>Битва с корневиками: дождаться замаха и либо уйти из-под удара, либо остаться.</summary>
+    IEnumerator WindUp(bool stay)
+    {
+        string name = stay ? "stay" : "leave";
+        foreach (Squad q in R.Session.State.Army) q.Count = 40;
+        R.StartBattle("h_gate");
+        yield return SkipEvents();
+        yield return new WaitForSeconds(1f);
+        Battle b = R.CurrentBattle;
+        BattleUnit brute = null;
+        float until = Time.time + 180f;
+        // Свои ждут в защите, пока корневик не подойдёт на две клетки и не замахнётся
+        while (brute == null && b.Outcome == BattleOutcome.InProgress && Time.time < until)
+        {
+            brute = b.Units.Find(u => u.IsAlive && u.WindUpCells != null);
+            if (brute != null) break;
+            if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
+            yield return null;
+        }
+        Check(name + " wind-up seen", brute != null);
+        if (brute == null) { b.Retreat(); R.FinishBattle(); yield break; }
+        var cells = new System.Collections.Generic.List<HexCoord>(brute.WindUpCells);
+        Debug.Log("CAP WINDUP " + name + " cells " + string.Join(" ", cells.ConvertAll(c => c.ToString()).ToArray()) + " from " + brute.Position + " far " + HexCoord.Distance(brute.Position, cells[0]));
+        yield return new WaitForSeconds(0.35f);
+        yield return Shot("10_" + name + "_windup");
+        yield return Settle();
+        yield return Shot("11_" + name + "_marked");
+
+        int seen = b.Events.Count;
+        until = Time.time + 60f;
+        while (brute.IsAlive && brute.WindUpCells != null && b.Outcome == BattleOutcome.InProgress && Time.time < until)
+        {
+            if (b.IsPlayerTurn && !R.BattleView.Busy)
+            {
+                bool moved = false;
+                if (!stay && b.IsMarked(b.Active.Position))
+                {
+                    HexCoord? safe = null;
+                    foreach (HexCoord h in b.ReachableFor(b.Active).Keys) if (!b.IsMarked(h)) { safe = h; break; }
+                    if (safe.HasValue) moved = b.MoveTo(safe.Value);
+                    Debug.Log("CAP LEAVE " + b.Log.Count + " moved " + moved);
+                }
+                if (!moved && b.IsPlayerTurn) b.Defend();
+            }
+            yield return null;
+        }
+        // Удар уже посчитан, показ идёт следом: снимаем его по кадрам
+        for (int i = 0; i < 6; i++) { yield return Shot("12_" + name + "_strike" + i); yield return new WaitForSeconds(0.2f); }
+        int hits = 0, misses = 0;
+        for (int i = seen; i < b.Events.Count; i++)
+        {
+            BattleEvent e = b.Events[i];
+            if (e.ActorId != brute.Id) continue;
+            if (e.Type == BattleEventType.Attack) hits++;
+            if (e.Type == BattleEventType.WindUp && e.TargetId < 0) misses++;
+        }
+        Debug.Log("CAP STRIKE " + name + " hits " + hits + " misses " + misses + " bruteAlive " + brute.IsAlive);
+        if (brute.IsAlive) Check(name + (stay ? " is hit" : " is missed or hits fewer"), stay ? hits > 0 : misses > 0 || hits < 2);
+        yield return Settle();
+        if (b.Outcome == BattleOutcome.InProgress) b.Retreat();
+        R.FinishBattle();
+        yield return SkipEvents();
+        R.CloseReport();
+        yield return SkipEvents();
+    }
+
+    /// <summary>Итоги с самым длинным списком: все отряды, все герои и редкая добыча.</summary>
+    IEnumerator Report()
+    {
+        GameSession s = R.Session;
+        s.State.Hero.Gear.Clear();
+        foreach (Squad q in s.State.Army) q.Count = 60;
+        R.StartBattle("h_gate");
+        yield return SkipEvents();
+        yield return new WaitForSeconds(0.5f);
+        R.FinishQuickly();
+        yield return SkipEvents();
+        yield return new WaitForSeconds(0.3f);
+        BattleReport rep = R.LastReport;
+        if (rep == null) { Check("report", false); yield break; }
+        if (!rep.Messages.Exists(m => m.Contains("обыча: ")))
+        {
+            GearDef longest = null;
+            foreach (GearDef g in s.Content.Gear) if (g.DropFrom != null && (longest == null || g.Description.Length > longest.Description.Length)) longest = g;
+            rep.Messages.Add("Редкая добыча: " + longest.Name + ". " + longest.Description);
+        }
+        Debug.Log("CAP REPORT squads " + rep.Squads.Count + " champions " + rep.Champions.Count + " messages " + rep.Messages.Count);
+        yield return new WaitForSeconds(0.2f);
+        yield return Shot("13_report");
+    }
+}
