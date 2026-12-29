@@ -100,6 +100,7 @@ namespace Valkyrie.Core.Campaign
         public string RankId;    // текущее звание
         public int Experience;   // весь накопленный опыт
         public int Kills;
+        public List<string> Skills = new List<string>(); // изученные умения
         public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
         public int Cell;         // место в построении (FormationPlan), 0 — встаёт сам

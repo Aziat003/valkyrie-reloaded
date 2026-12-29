@@ -60,6 +60,51 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void EveryChampion_HasSkillsForTheWholeCampaign()
+        {
+            var ids = new HashSet<string>();
+            foreach (ChampionDef def in _content.Champions)
+            {
+                Assert.AreEqual(12, _s.SkillsOf(def.Id).Count, def.Name);
+                foreach (ChampionSkillDef k in _s.SkillsOf(def.Id))
+                {
+                    Assert.IsTrue(ids.Add(k.Id), k.Id);
+                    Assert.IsNotEmpty(k.Text(), k.Id);
+                }
+            }
+        }
+
+        [Test]
+        public void Skills_NeedLevelAndPreviousTier_AndWorkInBattle()
+        {
+            ChampionState ch = Recruit(ChampionContent.Warrior);
+            string msg, first = ch.Id + "_body_1", second = ch.Id + "_body_2";
+            Assert.AreEqual(1, _s.ChampionLevel(ch));
+            Assert.IsFalse(_s.LearnSkill(ch, first, out msg), "На первом уровне очков нет");
+            ch.Experience = _s.ChampionXpForLevel(2);
+            Assert.AreEqual(1, _s.SkillPoints(ch));
+            Assert.IsFalse(_s.LearnSkill(ch, second, out msg), "Вторая ступень закрыта без первой");
+            Assert.IsFalse(_s.LearnSkill(ch, ChampionContent.Archer + "_body_1", out msg), "Чужое умение");
+            int rankHealth = _content.Unit(ch.RankId).Health;
+            Assert.IsTrue(_s.LearnSkill(ch, first, out msg), msg);
+            Assert.AreEqual(0, _s.SkillPoints(ch));
+            BattleUnit unit = _s.CreateBattle("e_shore").Units.Find(u => u.ChampionId == ch.Id);
+            Assert.AreEqual(rankHealth + 20, unit.MaxHealth);
+            Assert.AreEqual(rankHealth, _content.Unit(ch.RankId).Health, "Описание звания не должно меняться");
+        }
+
+        [Test]
+        public void AllSkills_CanBeLearned_ThenPointsStop()
+        {
+            ChampionState ch = Recruit(ChampionContent.Warrior);
+            string msg;
+            ch.Experience = _s.ChampionXpForLevel(20);
+            foreach (ChampionSkillDef k in _s.SkillsOf(ch.Id)) Assert.IsTrue(_s.LearnSkill(ch, k.Id, out msg), msg);
+            Assert.AreEqual(0, _s.SkillPoints(ch));
+            Assert.IsFalse(_s.AnyChampionCanLearn);
+        }
+
+        [Test]
         public void Recruit_CostsOnlyLeadership_OnlyOnce()
         {
             int gold = _s.State.Gold, used = _s.LeadershipUsed;

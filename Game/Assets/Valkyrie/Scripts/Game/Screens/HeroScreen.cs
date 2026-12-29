@@ -113,7 +113,7 @@ namespace Valkyrie.Game.Screens
 
             float x = left.xMax + 16, gap = 14;
             float width = (area.xMax - x - gap * 2) / 3f, top = area.y + 84;
-            float height = (area.yMax - top - gap * 2) / 3f;
+            float height = (area.yMax - top - gap * 3) / 4f;
             for (int b = 0; b < s.Content.PerkBranches.Count; b++)
             {
                 PerkBranchDef branch = s.Content.PerkBranches[b];
@@ -133,9 +133,9 @@ namespace Valkyrie.Game.Screens
             bool can = s.CanLearnPerk(p, out reason), known = s.HasPerk(p.Id);
             if (known || can) Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), known ? Ui.Accent : Ui.Good);
             Ui.Fill(r, Opaque);
-            GUI.Label(new Rect(r.x + 14, r.y + 10, r.width - 28, 28), Ui.Colored(p.Tier + ". " + p.Name, known || can ? Ui.Accent : Ui.Muted), Ui.Label);
-            GUI.Label(new Rect(r.x + 14, r.y + 42, r.width - 28, 70), p.Description, Ui.Body);
-            var bottom = new Rect(r.x + 14, r.yMax - 50, r.width - 28, 40);
+            GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 28), Ui.Colored(p.Tier + ". " + p.Name, known || can ? Ui.Accent : Ui.Muted), Ui.Label);
+            GUI.Label(new Rect(r.x + 14, r.y + 34, r.width - 28, r.height - 76), p.Description, Ui.Small);
+            var bottom = new Rect(r.x + 14, r.yMax - 40, r.width - 28, 32);
             if (!can)
             {
                 GUI.Label(bottom, Ui.Colored(reason, known ? Ui.Good : Ui.Muted), Ui.LabelMiddle);
@@ -327,6 +327,7 @@ namespace Valkyrie.Game.Screens
             goals.AddRange(root.World.Goals());
             if (s.AnyPerkAvailable) goals.Add("Выбрать умение: " + s.State.Hero.Name + "  [K]");
             if (s.AnyChampionCanPromote) goals.Add("Выбрать звание герою отряда  [G]");
+            else if (s.AnyChampionCanLearn) goals.Add("Выбрать умение герою отряда  [G]");
             foreach (ChampionDef c in s.Content.Champions)
                 if (s.ChampionWaits(c)) goals.Add("В стойбище ждёт герой: " + c.Name);
             foreach (string g in goals)

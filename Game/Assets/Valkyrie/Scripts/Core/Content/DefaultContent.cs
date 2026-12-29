@@ -324,7 +324,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
             c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
             c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 17), E(Haunt, 20), E(RootBrute, 8), E(MistHound, 15), E(AshThrower, 12)));
-            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 12), E(Regul, 25), E(RegulShooter, 20), E(RegulShield, 15), E(RegulRider, 12), E(RegulMedic, 6)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 14), E(Regul, 28), E(RegulShooter, 23), E(RegulShield, 17), E(RegulRider, 14), E(RegulMedic, 7)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
@@ -335,7 +335,7 @@ namespace Valkyrie.Core.Content
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 
-            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 29), E(RegulShield, 17), E(RegulShooter, 23), E(RegulWarden, 13), E(RegulMedic, 6));
+            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 34), E(RegulShield, 20), E(RegulShooter, 27), E(RegulWarden, 15), E(RegulMedic, 7));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);

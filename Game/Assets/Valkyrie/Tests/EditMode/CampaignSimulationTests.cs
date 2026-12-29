@@ -153,6 +153,7 @@ namespace Valkyrie.Tests
                 string msg;
                 int branch = seed % 3 == 2 ? i % 2 : (int)(seed % 3);
                 if (options.Count > 0) s.PromoteChampion(s.State.Champions[i], options[branch % options.Count].Id, out msg);
+                foreach (ChampionSkillDef k in s.SkillsOf(s.State.Champions[i].Id)) s.LearnSkill(s.State.Champions[i], k.Id, out msg);
             }
         }
 

@@ -27,7 +27,7 @@ namespace Valkyrie.Core.Data
     {
         public string Id;
         public string BranchId;
-        public int Tier;                  // 1, 2, 3 — следующая ступень открывается после предыдущей
+        public int Tier;                  // от 1 до 4: следующая ступень открывается после предыдущей
         public string Name;
         public string Description;
 

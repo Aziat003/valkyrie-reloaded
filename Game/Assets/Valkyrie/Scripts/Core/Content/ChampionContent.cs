@@ -31,13 +31,78 @@ namespace Valkyrie.Core.Content
         public const string StormVoice = "rank_storm_voice";
 
         private const int SecondRankXp = 100;
-        private const int ThirdRankXp = 500;
+        private const int ThirdRankXp = 1200;
 
         public static void AddTo(GameContent c)
         {
             AddWarrior(c);
             AddArcher(c);
             AddHealer(c);
+            AddSkills(c);
+        }
+
+        /// <summary>Умения растут весь поход, когда звания уже выбраны. По три ветки на героя, по четыре ступени.</summary>
+        private static void AddSkills(GameContent c)
+        {
+            Branch(c, Warrior, "Сила", "power",
+                new ChampionSkillDef { Name = "Тяжёлая рука", DamagePercent = 8 },
+                new ChampionSkillDef { Name = "Точный замах", Attack = 1 },
+                new ChampionSkillDef { Name = "Удар с плеча", DamagePercent = 10 },
+                new ChampionSkillDef { Name = "Без жалости", Attack = 2, DamagePercent = 10 });
+            Branch(c, Warrior, "Стойкость", "body",
+                new ChampionSkillDef { Name = "Старые шрамы", Health = 20 },
+                new ChampionSkillDef { Name = "Глухая защита", Defense = 1 },
+                new ChampionSkillDef { Name = "Кость и жила", Health = 30 },
+                new ChampionSkillDef { Name = "Не упаду", Defense = 1, Regeneration = 6 });
+            Branch(c, Warrior, "Вожак", "lead",
+                new ChampionSkillDef { Name = "Лёгкий шаг", Speed = 1 },
+                new ChampionSkillDef { Name = "Плечом к плечу", AuraDefense = 1 },
+                new ChampionSkillDef { Name = "Боевой клич", AuraAttack = 1 },
+                new ChampionSkillDef { Name = "Первым в сечу", Move = 1, Speed = 1 });
+
+            Branch(c, Archer, "Меткость", "power",
+                new ChampionSkillDef { Name = "Верный глаз", DamagePercent = 8 },
+                new ChampionSkillDef { Name = "Слабое место", Attack = 1 },
+                new ChampionSkillDef { Name = "Крепкая рука", DamagePercent = 10 },
+                new ChampionSkillDef { Name = "Один вдох", Attack = 2, DamagePercent = 10 });
+            Branch(c, Archer, "Закалка", "body",
+                new ChampionSkillDef { Name = "Зимовки в степи", Health = 20 },
+                new ChampionSkillDef { Name = "Уйти от удара", Defense = 1 },
+                new ChampionSkillDef { Name = "Долгий след", Health = 20 },
+                new ChampionSkillDef { Name = "Живучая", Defense = 1, Regeneration = 6 });
+            Branch(c, Archer, "Охота", "lead",
+                new ChampionSkillDef { Name = "Быстрые ноги", Speed = 1 },
+                new ChampionSkillDef { Name = "Чтение следа", Move = 1 },
+                new ChampionSkillDef { Name = "Загонщица", AuraAttack = 1 },
+                new ChampionSkillDef { Name = "Быстрее ветра", Speed = 2, AuraDefense = 1 });
+
+            Branch(c, Healer, "Посох", "power",
+                new ChampionSkillDef { Name = "Искра", DamagePercent = 8 },
+                new ChampionSkillDef { Name = "Твёрдый голос", Attack = 1 },
+                new ChampionSkillDef { Name = "Раскат", DamagePercent = 10 },
+                new ChampionSkillDef { Name = "Гнев тихой", Attack = 2, DamagePercent = 10 });
+            Branch(c, Healer, "Травы", "body",
+                new ChampionSkillDef { Name = "Горький отвар", Mending = 3 },
+                new ChampionSkillDef { Name = "Себя не забыть", Health = 15 },
+                new ChampionSkillDef { Name = "Тёплые ладони", Mending = 4 },
+                new ChampionSkillDef { Name = "Живой корень", Mending = 4, Regeneration = 6 });
+            Branch(c, Healer, "Голос озера", "lead",
+                new ChampionSkillDef { Name = "Тихая вода", AuraDefense = 1 },
+                new ChampionSkillDef { Name = "Течение", Speed = 1 },
+                new ChampionSkillDef { Name = "Песня берега", AuraAttack = 1 },
+                new ChampionSkillDef { Name = "Озеро за спиной", AuraDefense = 1, Defense = 1 });
+        }
+
+        private static void Branch(GameContent c, string champion, string title, string key, params ChampionSkillDef[] skills)
+        {
+            for (int i = 0; i < skills.Length; i++)
+            {
+                skills[i].Id = champion + "_" + key + "_" + (i + 1); // лежит в сохранениях: не менять
+                skills[i].ChampionId = champion;
+                skills[i].Branch = title;
+                skills[i].Tier = i + 1;
+                c.ChampionSkills.Add(skills[i]);
+            }
         }
 
         private static void AddWarrior(GameContent c)

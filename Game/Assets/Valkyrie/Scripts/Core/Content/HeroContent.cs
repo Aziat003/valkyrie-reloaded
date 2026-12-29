@@ -35,16 +35,19 @@ namespace Valkyrie.Core.Content
             c.Add(new PerkDef { Id = "perk_blade_1", BranchId = BranchBlade, Tier = 1, Name = "Верная рука", Description = "Урон в личном бою +15%.", DamagePercent = 15 });
             c.Add(new PerkDef { Id = "perk_blade_2", BranchId = BranchBlade, Tier = 2, Name = "Второе дыхание", Description = "Здоровье в личном бою +25, выносливость возвращается на 25% быстрее.", Health = 25, Stamina = 0.25f });
             c.Add(new PerkDef { Id = "perk_blade_3", BranchId = BranchBlade, Tier = 3, Name = "Последний удар", Description = "Третий удар подряд сильнее на 50%.", FinisherPercent = 50 });
+            c.Add(new PerkDef { Id = "perk_blade_4", BranchId = BranchBlade, Tier = 4, Name = "Буря ударов", Description = "Урон в личном бою +25%, здоровье +30.", DamagePercent = 25, Health = 30 });
 
             c.Add(new PerkBranchDef { Id = BranchBanner, Name = "Путь знамени", Description = "Ведёт войско: сильнее вся армия." });
             c.Add(new PerkDef { Id = "perk_banner_1", BranchId = BranchBanner, Tier = 1, Name = "Голос войска", Description = "Лидерство +20: больше воинов в армии.", Leadership = 20 });
             c.Add(new PerkDef { Id = "perk_banner_2", BranchId = BranchBanner, Tier = 2, Name = "Сомкнутый строй", Description = "Защита всех отрядов +2.", ArmyDefense = 2 });
             c.Add(new PerkDef { Id = "perk_banner_3", BranchId = BranchBanner, Tier = 3, Name = "За мной!", Description = "Атака всех отрядов +3.", ArmyAttack = 3 });
+            c.Add(new PerkDef { Id = "perk_banner_4", BranchId = BranchBanner, Tier = 4, Name = "Одна воля", Description = "Атака и защита всех отрядов +1, лидерство +20.", ArmyAttack = 1, ArmyDefense = 1, Leadership = 20 });
 
             c.Add(new PerkBranchDef { Id = BranchGift, Name = "Путь дара", Description = "Слышит духов: новые заклинания, мана и волна силы." });
             c.Add(new PerkDef { Id = "perk_gift_1", BranchId = BranchGift, Tier = 1, Name = "Глубокая вода", Description = "Заклинание «" + Names.SpellRoots + "». Запас маны +8.", Mana = 8, SpellId = DefaultContent.SpellRoots });
             c.Add(new PerkDef { Id = "perk_gift_2", BranchId = BranchGift, Tier = 2, Name = "Тяжёлая волна", Description = "Заклинание «" + Names.SpellThunder + "». Волна силы бьёт на 50% сильнее.", WavePercent = 50, SpellId = DefaultContent.SpellThunder });
             c.Add(new PerkDef { Id = "perk_gift_3", BranchId = BranchGift, Tier = 3, Name = "Отклик духов", Description = "Заклинание «" + Names.SpellBlindMist + "». Волна дешевле на 3 маны, запас маны +6.", WaveDiscount = 3, Mana = 6, SpellId = DefaultContent.SpellBlindMist });
+            c.Add(new PerkDef { Id = "perk_gift_4", BranchId = BranchGift, Tier = 4, Name = "Голос глубины", Description = "Волна силы бьёт ещё на 50% сильнее, запас маны +12.", WavePercent = 50, Mana = 12 });
         }
 
         /// <summary>Чем герой отряда дерётся, пока ему не сделали оружие. Зависит от звания.</summary>

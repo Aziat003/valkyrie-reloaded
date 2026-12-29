@@ -66,7 +66,7 @@ namespace Valkyrie.Game.Screens
                 y += 50;
                 if (i >= heroes.Count) { Empty(row); continue; }
                 ChampionState ch = heroes[i];
-                string status = ch.IsDown ? Ui.Colored("нужно лечение, в бой не выйдет", Ui.Bad) : Ui.Colored("в строю", Ui.Good) + ", здоровье " + s.Content.Unit(ch.RankId).Health;
+                string status = ch.IsDown ? Ui.Colored("нужно лечение, в бой не выйдет", Ui.Bad) : Ui.Colored("в строю", Ui.Good) + ", здоровье " + s.ChampionUnit(ch).Health;
                 if (Row(row, s.ChampionTitle(ch), status, _champion == ch.Id)) { Deselect(); if (!ch.IsDown) _champion = ch.Id; }
             }
 

@@ -63,6 +63,8 @@ namespace Valkyrie.Core.Data
         /// <summary>Сколько здоровья отряд из count воинов вернёт за ход умением силы power.</summary>
         public int HealingPower(int power, int count) { return IsChampion ? power : power * count; }
 
+        public UnitDef Copy() { return (UnitDef)MemberwiseClone(); }
+
         public bool Has(UnitTags tag) { return (Tags & tag) == tag; }
         public bool IsRanged { get { return Has(UnitTags.Ranged); } }
         public bool IsChampion { get { return Has(UnitTags.Champion); } }

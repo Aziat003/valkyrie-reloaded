@@ -32,6 +32,7 @@ namespace Valkyrie.Game.Screens
                 string line = ch.Name + ": убито врагов " + ch.Kills + ", опыт +" + ch.Experience;
                 if (ch.Fell) line += Ui.Colored("  — без сил, нужно лечение в стойбище", Ui.Bad);
                 if (ch.CanPromote) line += Ui.Colored("  — доступно новое звание!", Ui.Accent);
+                else if (ch.LevelsGained > 0) line += Ui.Colored("  — новый уровень, выберите умение!", Ui.Accent);
                 GUI.Label(new Rect(r.x + 24, y, r.width - 48, 28), line, Ui.Label);
                 y += 32;
             }

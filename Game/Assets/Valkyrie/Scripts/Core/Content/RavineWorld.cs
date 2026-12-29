@@ -20,10 +20,10 @@ namespace Valkyrie.Core.Content
         /// <summary>Встречи бродячих стай. Вызывается из DefaultContent.Create.</summary>
         public static void AddEncounters(GameContent c)
         {
-            c.Add(Enc("v_west", "Нечисть у входа в ущелье", 250, 6, 5, S(DefaultContent.Darkling, 31), S(DefaultContent.RootBrute, 9), S(DefaultContent.AshThrower, 14), S(DefaultContent.Haunt, 19), S(DefaultContent.EmberImp, 16)));
-            c.Add(Enc("v_scouts", "Конный разъезд Регулов", 255, 6, 3, S(DefaultContent.RegulRider, 11), S(DefaultContent.Regul, 23), S(DefaultContent.RegulShooter, 19), S(DefaultContent.RegulRider, 10)));
-            c.Add(Enc("v_gully", "Мглистые псы в расщелине", 260, 0, 6, S(DefaultContent.MistHound, 15), S(DefaultContent.Haunt, 19), S(DefaultContent.RootBrute, 7), S(DefaultContent.MistHound, 14), S(DefaultContent.Haunt, 14)));
-            c.Add(Enc("v_rear", "Заслон на восточной дороге", 265, 8, 4, S(DefaultContent.Regul, 27), S(DefaultContent.RegulWarden, 12), S(DefaultContent.RegulShield, 16), S(DefaultContent.RegulShooter, 22), S(DefaultContent.RegulMedic, 4)));
+            c.Add(Enc("v_west", "Нечисть у входа в ущелье", 250, 6, 5, S(DefaultContent.Darkling, 36), S(DefaultContent.RootBrute, 11), S(DefaultContent.AshThrower, 16), S(DefaultContent.Haunt, 22), S(DefaultContent.EmberImp, 19)));
+            c.Add(Enc("v_scouts", "Конный разъезд Регулов", 255, 6, 3, S(DefaultContent.RegulRider, 13), S(DefaultContent.Regul, 27), S(DefaultContent.RegulShooter, 22), S(DefaultContent.RegulRider, 12)));
+            c.Add(Enc("v_gully", "Мглистые псы в расщелине", 260, 0, 6, S(DefaultContent.MistHound, 18), S(DefaultContent.Haunt, 22), S(DefaultContent.RootBrute, 8), S(DefaultContent.MistHound, 16), S(DefaultContent.Haunt, 16)));
+            c.Add(Enc("v_rear", "Заслон на восточной дороге", 265, 8, 4, S(DefaultContent.Regul, 32), S(DefaultContent.RegulWarden, 14), S(DefaultContent.RegulShield, 19), S(DefaultContent.RegulShooter, 26), S(DefaultContent.RegulMedic, 5)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

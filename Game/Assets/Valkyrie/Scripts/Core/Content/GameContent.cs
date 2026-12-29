@@ -28,6 +28,7 @@ namespace Valkyrie.Core.Content
         public readonly List<GearDef> Gear = new List<GearDef>();
         public readonly List<PerkBranchDef> PerkBranches = new List<PerkBranchDef>();
         public readonly List<PerkDef> Perks = new List<PerkDef>();
+        public readonly List<ChampionSkillDef> ChampionSkills = new List<ChampionSkillDef>();
 
         public readonly List<ItemDef> Items = new List<ItemDef>();
         public readonly List<RecipeDef> Recipes = new List<RecipeDef>();
@@ -294,6 +295,7 @@ namespace Valkyrie.Core.Content
         public int LeadershipPerLevel = 30;
         public int ManaPerLevel = 4;
         public int BaseXpToLevel = 100;
+        public int ChampionXpPerLevel = 150; // уровень героя отряда L стоит всего 150 × (L − 1)²
 
         // Личный бой героя перед битвой
         public SkirmishSettings Skirmish = new SkirmishSettings();

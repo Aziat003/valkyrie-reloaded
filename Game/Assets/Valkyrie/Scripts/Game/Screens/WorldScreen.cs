@@ -412,7 +412,7 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + storyHeight + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
             float half = (r.width - 6) / 2f;
             var button = new Rect(r.x, r.yMax + 8, half, 38);
-            bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : "Герои  [G]");
+            bool champions = Ui.Btn(button, CommonPanels.ChampionsLabel(s));
             army = Ui.Btn(new Rect(r.x + half + 6, button.y, half, 38), "Войско  [V]");
             float y = button.yMax + 6;
             _panelBottom = y + 162;

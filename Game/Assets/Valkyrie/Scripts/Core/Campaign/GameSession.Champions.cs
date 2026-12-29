@@ -13,6 +13,7 @@ namespace Valkyrie.Core.Campaign
         public int Kills;
         public bool Fell;
         public bool CanPromote;
+        public int LevelsGained;
     }
 
     /// <summary>Как звание соотносится с текущим развитием героя.</summary>
@@ -204,7 +205,9 @@ namespace Valkyrie.Core.Campaign
             if (won)
             {
                 cr.Experience = cr.Fell ? battleExperience / 2 : battleExperience;
+                int level = ChampionLevel(ch);
                 ch.Experience += cr.Experience;
+                cr.LevelsGained = ChampionLevel(ch) - level;
             }
             cr.Name = ChampionTitle(ch);
             cr.CanPromote = AvailablePromotions(ch).Count > 0;

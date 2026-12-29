@@ -42,7 +42,7 @@ namespace Valkyrie.Core.Battle
             foreach (Squad sq in state.Army)
                 if (sq.IsReady) slots.Add(new FormationSlot { Squad = sq, Def = content.Unit(sq.UnitId) });
             foreach (ChampionState ch in state.MarchingChampions())
-                if (!ch.IsDown) slots.Add(new FormationSlot { Champion = ch, Def = content.Unit(ch.RankId) });
+                if (!ch.IsDown) slots.Add(new FormationSlot { Champion = ch, Def = GameSession.ChampionUnit(content, ch) });
 
             var taken = new HashSet<int>();
             var unplaced = new List<int>();

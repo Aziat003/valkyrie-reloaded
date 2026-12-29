@@ -121,7 +121,7 @@ namespace Valkyrie.Core.Campaign
         private void SetChampion(Skirmish.Skirmish sk, ChampionState ch)
         {
             SkirmishSettings s = SkirmishSettings;
-            UnitDef def = Content.Unit(ch.RankId);
+            UnitDef def = ChampionUnit(ch);
             sk.ChampionId = ch.Id;
             sk.Take(ChampionArms(ch));
             sk.HeroMaxHealth = def.Health * s.ChampionHealthScale + s.HeroHealthPerDefense * State.Hero.DefenseBonus;
