@@ -30,7 +30,7 @@ namespace Valkyrie.Core.Campaign
 
         public static readonly List<CampBuildingDef> All = new List<CampBuildingDef>
         {
-            new CampBuildingDef { Id = Healer, Site = 0, Name = "Дом лекарей", Rule = "После победы половина раненых сразу возвращается в строй, без золота и дороги домой." }
+            new CampBuildingDef { Id = Healer, Site = 0, Name = "Дом лекарей", Rule = "После победы половина раненых сразу возвращается в строй, без золота и дороги домой. Раны героев проходят быстрее." }
                 .Add(StructureKind.LogHouse, 0f, 0f, 135f, 3.4f).Add(StructureKind.Campfire, 4.2f, -3.6f, 0f, 0.9f),
             new CampBuildingDef { Id = Drill, Site = 0, Name = "Ратный двор", Rule = "Отряд становится ветеранским после двух побед, а не трёх." }
                 .Add(StructureKind.Fence, -3f, 4f, 0f, 1.5f).Add(StructureKind.Fence, 0f, 4f, 0f, 1.5f).Add(StructureKind.Fence, 3f, 4f, 0f, 1.5f)

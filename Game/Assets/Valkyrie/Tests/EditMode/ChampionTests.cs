@@ -259,6 +259,41 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Injury_StaysAfterHealing_AndPassesWithDays()
+        {
+            ChampionState ch = Recruit(ChampionContent.Warrior);
+            UnitDef healthy = _s.ChampionUnit(ch);
+            Battle b = _s.CreateBattle("e_shore");
+            foreach (BattleUnit u in b.Units) if (u.Side == BattleSide.Enemy || u.ChampionId != null) u.Count = 0;
+            b.Defend();
+            BattleReport rep = _s.FinishBattle(b);
+            Assert.AreNotEqual(ChampionInjury.None, ch.Injury);
+            Assert.IsTrue(rep.Messages.Exists(m => m.Contains(GameSession.InjuryText(ch.Injury))));
+            string msg;
+            _s.ReturnToSettlement();
+            Assert.IsTrue(_s.HealChampion(ch, out msg), msg);
+            UnitDef hurt = _s.ChampionUnit(ch);
+            Assert.IsTrue(hurt.Health < healthy.Health || hurt.Move < healthy.Move || hurt.DamageMax < healthy.DamageMax);
+            for (int day = 0; day < GameSession.InjuryDays; day++) _s.Rest(out msg);
+            Assert.AreEqual(ChampionInjury.None, ch.Injury);
+            Assert.AreEqual(healthy.Health, _s.ChampionUnit(ch).Health);
+            Assert.AreEqual(healthy.Move, _s.ChampionUnit(ch).Move);
+        }
+
+        [Test]
+        public void EveryInjury_WeakensInItsOwnWay()
+        {
+            ChampionState ch = Recruit(ChampionContent.Warrior);
+            UnitDef healthy = _s.ChampionUnit(ch);
+            ch.Injury = ChampionInjury.Arm;
+            Assert.Less(_s.ChampionUnit(ch).DamageMax, healthy.DamageMax);
+            ch.Injury = ChampionInjury.Leg;
+            Assert.AreEqual(healthy.Move - 1, _s.ChampionUnit(ch).Move);
+            ch.Injury = ChampionInjury.Ribs;
+            Assert.Less(_s.ChampionUnit(ch).Health, healthy.Health);
+        }
+
+        [Test]
         public void Retreat_DoesNotKillChampion()
         {
             ChampionState ch = Recruit(ChampionContent.Warrior);

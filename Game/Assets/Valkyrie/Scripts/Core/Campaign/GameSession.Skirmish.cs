@@ -179,7 +179,8 @@ namespace Valkyrie.Core.Campaign
                     if (champion != null)
                     {
                         champion.IsDown = true;
-                        r.Messages.Add(name + ": свои вынесли без сознания. На поле не выйдет, пока не вылечат в стойбище.");
+                        Injure(champion);
+                        r.Messages.Add(name + ": свои вынесли без сознания. На поле не выйдет, пока не вылечат в стойбище. Рана: " + InjuryText(champion));
                         r.Messages.Add("Мораль " + s.MoraleFallen + ".");
                         break;
                     }

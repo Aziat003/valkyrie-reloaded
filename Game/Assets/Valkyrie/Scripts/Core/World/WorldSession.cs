@@ -459,8 +459,7 @@ namespace Valkyrie.Core.World
             get
             {
                 // Почти выбитому войску помогут и без золота: за день отдыха приходят добровольцы
-                CampaignSettings set = Game.Settings;
-                if (Game.TotalUnits < set.VolunteersBelow && Game.LeadershipFree >= Game.Content.Unit(DefaultContent.Spearman).LeadershipCost * set.VolunteersPerRest) return true;
+                if (Game.ArmyIsBroken) return true;
                 bool room = Game.State.Army.Count < Game.Settings.MaxSquads;
                 foreach (Squad q in Game.State.Army) if (!q.IsAway && q.Wounded >= WorthTheTrip && Game.State.Gold >= Game.HealCost(q)) return true;
                 foreach (RecruitSlot r in Game.State.Settlement.Recruits)

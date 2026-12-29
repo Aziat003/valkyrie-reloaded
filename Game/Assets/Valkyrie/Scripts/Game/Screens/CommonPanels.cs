@@ -147,7 +147,7 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(row.x + 8, row.y + 3, row.width - 16, 26), s.ChampionTitle(ch), Ui.Label);
                 WeaponDef w = s.ChampionWeapon(ch);
                 int attack = def.Attack + (w != null ? w.Attack : 0), defense = def.Defense + (w != null ? w.Defense : 0);
-                string status = s.State.IsGovernor(ch) ? Ui.Colored("Управляет стойбищем", Ui.Accent) : ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
+                string status = s.State.IsGovernor(ch) ? Ui.Colored("Управляет стойбищем", Ui.Accent) : ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : ch.Injury != ChampionInjury.None ? Ui.Colored("Рана: " + ch.InjuryDaysLeft + " дн.", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
                 GUI.Label(new Rect(row.x + 8, row.y + 30, row.width - 16, 22),
                     status + "   " + Ui.Colored("ур. " + s.ChampionLevel(ch) + "   атк " + attack + " / защ " + defense + " / зд " + def.Health + (w != null ? "   " + w.Name : ""), Ui.Muted), Ui.Small);
                 y += 62;

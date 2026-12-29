@@ -34,6 +34,7 @@ namespace Valkyrie.Core.Campaign
             for (int i = 0; i < days; i++)
             {
                 State.Day++;
+                InjuriesHeal();
                 CampWorks();
                 State.Provisions += GovernorFoodPerDay;
                 foreach (Squad sq in State.Army)

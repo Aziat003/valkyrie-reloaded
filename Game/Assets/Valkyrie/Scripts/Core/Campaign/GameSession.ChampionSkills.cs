@@ -73,6 +73,7 @@ namespace Valkyrie.Core.Campaign
             }
             unit.DamageMin += (unit.DamageMin * damage + 50) / 100;
             unit.DamageMax += (unit.DamageMax * damage + 50) / 100;
+            ApplyInjury(unit, ch.Injury);
             return unit;
         }
     }

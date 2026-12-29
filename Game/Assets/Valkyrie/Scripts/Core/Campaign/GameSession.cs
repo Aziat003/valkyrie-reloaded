@@ -769,10 +769,9 @@ namespace Valkyrie.Core.Campaign
             ChangeMorale(Settings.MoraleRest);
             foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
             message = "Армия отдохнула. Мана восстановлена, мораль выросла, пришли новые добровольцы.";
-            if (TotalUnits < Settings.VolunteersBelow && State.Gold < RecruitPrice(DefaultContent.Spearman) * Settings.VolunteersPerRest
-                && LeadershipFree >= Content.Unit(DefaultContent.Spearman).LeadershipCost * Settings.VolunteersPerRest
-                && AddSquad(DefaultContent.Spearman, Settings.VolunteersPerRest, false) != null)
-                message = "Армия отдохнула. Войско поредело, а платить нечем: " + Settings.VolunteersPerRest + " копейщика пришли сами, без платы.";
+            int volunteers = Volunteers;
+            if (ArmyIsBroken && State.Gold < RecruitPrice(DefaultContent.Spearman) * volunteers && AddSquad(DefaultContent.Spearman, volunteers, false) != null)
+                message = "Армия отдохнула. Войско поредело, а платить нечем. Без платы пришли копейщики: " + volunteers + ".";
         }
 
         /// <summary>Оставить ветеранов наставниками навсегда. Если в строю несколько ветеранских отрядов, остаётся один из них.</summary>

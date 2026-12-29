@@ -104,6 +104,8 @@ namespace Valkyrie.Core.Campaign
         public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
         public int Cell;         // место в построении (FormationPlan), 0 — встаёт сам
+        public ChampionInjury Injury; // рана после падения: проходит сама
+        public int InjuryDaysLeft;
     }
 
     /// <summary>Строка журнала: что случилось и в какой день.</summary>
