@@ -389,6 +389,7 @@ namespace Valkyrie.Game.Skirmishes
             var a = new FoeActor { Foe = f, Root = SkirmishModels.Foe(f, _root, _mats), Phase = f.Id * 1.7f, Arrive = Started ? 0f : 1f };
             a.Horse = a.Root.GetComponentInChildren<RiderFigure>();
             a.Model = a.Root.GetComponent<FoeModel>();
+            if (a.Model != null) a.Model.StandOn(_map.StandHeight);
             float top = a.Root.position.y;
             foreach (Renderer part in a.Root.GetComponentsInChildren<Renderer>())
             {
@@ -658,7 +659,7 @@ namespace Valkyrie.Game.Skirmishes
                 // Наклоны и подскоки уже есть в движениях модели, от кода остаётся бросок вперёд
                 if (f.Action == FoeAction.Windup) forward = 0.9f * room * PoseModel(a);
                 else PoseModel(a);
-                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt);
+                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt, f.IsAlive && a.Arrive >= 1f);
                 a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
                 a.Root.localRotation = facing;
                 return;

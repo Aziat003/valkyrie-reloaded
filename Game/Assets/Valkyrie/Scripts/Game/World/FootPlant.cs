@@ -23,6 +23,12 @@ namespace Valkyrie.Game.World
         private readonly float[] _shift = new float[2];
         private readonly Vector3[] _slope = { Vector3.up, Vector3.up }; // куда смотрит земля под ступнёй
         private float _drop, _planted;
+        private readonly Vector3[] _goal = new Vector3[2];
+        // Поза из клипа и поза, которую поставили мы: на паузе и вне кадра аниматор кости не переписывает, и сдвиг копился бы
+        private readonly Transform[] _bones = new Transform[7];
+        private readonly Vector3[] _rawAt = new Vector3[7], _setAt = new Vector3[7];
+        private readonly Quaternion[] _rawTurn = new Quaternion[7], _setTurn = new Quaternion[7];
+        private bool _posed;
 
         /// <summary>Найти кости. false — скелет незнакомый, подгонки не будет.</summary>
         public bool Bind(Animator animator)
@@ -35,7 +41,38 @@ namespace Valkyrie.Game.World
                 _foot[i] = Bone(animator, i == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
                 if (_upper[i] == null || _lower[i] == null || _foot[i] == null) return false;
             }
-            return _hips != null;
+            if (_hips == null) return false;
+            _bones[0] = _hips;
+            for (int i = 0; i < 2; i++)
+            {
+                _bones[1 + i * 3] = _upper[i];
+                _bones[2 + i * 3] = _lower[i];
+                _bones[3 + i * 3] = _foot[i];
+            }
+            return true;
+        }
+
+        /// <summary>Вернуть позу из клипа тем костям, которых аниматор с прошлого кадра не трогал, и запомнить её.</summary>
+        private void TakePose()
+        {
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                Transform b = _bones[i];
+                if (_posed && b.localPosition.Equals(_setAt[i])) b.localPosition = _rawAt[i];
+                if (_posed && b.localRotation.Equals(_setTurn[i])) b.localRotation = _rawTurn[i];
+                _rawAt[i] = b.localPosition;
+                _rawTurn[i] = b.localRotation;
+            }
+        }
+
+        private void KeepPose()
+        {
+            for (int i = 0; i < _bones.Length; i++)
+            {
+                _setAt[i] = _bones[i].localPosition;
+                _setTurn[i] = _bones[i].localRotation;
+            }
+            _posed = true;
         }
 
         private static Transform Bone(Animator animator, HumanBodyBones bone)
@@ -49,6 +86,7 @@ namespace Valkyrie.Game.World
         private void LateUpdate()
         {
             if (Ground == null) return;
+            TakePose();
             float k = 1f - Mathf.Exp(-18f * Time.deltaTime), root = transform.position.y;
             _planted = Mathf.Lerp(_planted, Planted ? 1f : 0f, k); // плавно только при прыжке и посадке в седло
             for (int i = 0; i < 2; i++)
@@ -62,10 +100,10 @@ namespace Valkyrie.Game.World
             // Таз идёт за ногами медленнее: иначе на бегу под гору он прыгает с одной ноги на другую
             _drop = Mathf.Lerp(_drop, Mathf.Min(0f, Mathf.Min(_shift[0], _shift[1])), 1f - Mathf.Exp(-9f * Time.deltaTime));
 
-            var goal = new Vector3[2];
-            for (int i = 0; i < 2; i++) goal[i] = _foot[i].position + Vector3.up * _shift[i];
+            for (int i = 0; i < 2; i++) _goal[i] = _foot[i].position + Vector3.up * _shift[i];
             _hips.position += Vector3.up * _drop;
-            for (int i = 0; i < 2; i++) Bend(_upper[i], _lower[i], _foot[i], goal[i], transform.right, _slope[i]);
+            for (int i = 0; i < 2; i++) Bend(_upper[i], _lower[i], _foot[i], _goal[i], transform.right, _slope[i]);
+            KeepPose();
         }
 
         /// <summary>Согнуть ногу так, чтобы ступня попала в точку. Колено остаётся в своей плоскости, подошва ложится по наклону земли.</summary>

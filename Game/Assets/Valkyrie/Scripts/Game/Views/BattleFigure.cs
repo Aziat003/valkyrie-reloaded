@@ -236,7 +236,12 @@ namespace Valkyrie.Game.Views
             if (_animator != null)
             {
                 _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime : 1f;
-                if (_foe) _animator.speed *= FoeModel.Pace(speed, _body.lossyScale.y);
+                if (_foe)
+                {
+                    float pace;
+                    speed = FoeModel.Gait(speed, _body.lossyScale.y, out pace);
+                    _animator.speed *= pace;
+                }
                 _animator.SetFloat("Speed", speed);
                 _body.localPosition = Vector3.down * Sunk;
                 return;

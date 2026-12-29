@@ -771,6 +771,7 @@ namespace Valkyrie.Game.World
                         m.localScale = Vector3.one * (model != null ? 0.95f + 0.2f * rnd : 1.05f + 0.3f * rnd); // готовые модели уже в рост
                         f.Members.Add(m);
                         f.Models.Add(model);
+                        if (model != null) model.StandOn((x, z) => Mathf.Max(-0.3f, map.GroundHeight(x, z)));
                         slot++;
                     }
                 for (int i = 0; i < def.Captives; i++) // пленных ведут вереницей позади

@@ -22,8 +22,8 @@ namespace Valkyrie.Game
         public static float ProjectDetail { get { return Mathf.Max(1f, _detail); } }
 
         private static ShadowQuality _shadows;
-        private static int _smoothing;
-        private static float _distance, _detail;
+        private static int _smoothing, _cascades;
+        private static float _distance, _detail, _split;
 
         public static float BattleSpeed { get { return BattleSpeeds[Mathf.Clamp(BattleSpeedIndex, 0, BattleSpeeds.Length - 1)]; } }
 
@@ -42,6 +42,8 @@ namespace Valkyrie.Game
             _smoothing = QualitySettings.antiAliasing;
             _distance = QualitySettings.shadowDistance;
             _detail = QualitySettings.lodBias;
+            _cascades = QualitySettings.shadowCascades;
+            _split = QualitySettings.shadowCascade2Split;
             Application.quitting -= Restore;
             Application.quitting += Restore; // в редакторе эти настройки пережили бы выход из Play
             Apply();
@@ -67,6 +69,9 @@ namespace Valkyrie.Game
             QualitySettings.shadows = Graphics == 0 ? _shadows : ShadowQuality.HardOnly;
             QualitySettings.antiAliasing = Graphics == 0 ? Mathf.Max(_smoothing, 4) : Graphics == 1 ? Mathf.Min(_smoothing, 2) : 0;
             QualitySettings.shadowDistance = ShadowDistance;
+            // Каждая ступень теней рисует мир заново. Двух хватает, если ближняя короткая: возле героя тень остаётся чёткой
+            QualitySettings.shadowCascades = Mathf.Min(_cascades, Graphics < 2 ? 2 : 1);
+            QualitySettings.shadowCascade2Split = 0.2f;
             QualitySettings.lodBias = Graphics == 0 ? _detail : Graphics == 1 ? Mathf.Min(_detail, 1.5f) : Mathf.Min(_detail, 1.1f); // чем меньше, тем раньше упрощаются дальние модели
         }
 
@@ -76,6 +81,8 @@ namespace Valkyrie.Game
             QualitySettings.antiAliasing = _smoothing;
             QualitySettings.shadowDistance = _distance;
             QualitySettings.lodBias = _detail;
+            QualitySettings.shadowCascades = _cascades;
+            QualitySettings.shadowCascade2Split = _split;
         }
     }
 }

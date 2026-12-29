@@ -8,10 +8,12 @@ namespace Valkyrie.Game.World
     /// </summary>
     public class FoeModel : ReadyModel
     {
-        /// <summary>На эту скорость, м/с, сделан бег. Быстрее ноги двигаются чаще, иначе ступни скользят.</summary>
-        private const float RunSpeed = 4.08f;
+        /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
+        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f;
+        private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
+        private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
 
         /// <summary>Модель Resources/Models/&lt;id&gt; под пустым объектом, чтобы размер фигуры задавали снаружи. null, если её нет.</summary>
@@ -42,16 +44,34 @@ namespace Valkyrie.Game.World
             return 0.25f;
         }
 
-        /// <summary>Во сколько раз ускорить бег, чтобы ступни не скользили.</summary>
-        public static float Pace(float speed, float scale) { return Mathf.Max(1f, speed / (RunSpeed * Mathf.Max(0.01f, scale))); }
+        /// <summary>Шаг или бег и во сколько раз быстрее играть клип, чтобы ступни не скользили. Возвращает значение для Speed.</summary>
+        public static float Gait(float speed, float scale, out float rate)
+        {
+            speed /= Mathf.Max(0.01f, scale);
+            float clip = speed < RunFrom ? WalkSpeed : RunSpeed;
+            rate = speed < 0.3f ? 1f : speed / clip;
+            return speed < 0.3f ? 0f : clip;
+        }
 
-        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль).</summary>
-        public void Move(float speed, float dt)
+        /// <summary>Ставить ступни на неровную землю этой высоты.</summary>
+        public void StandOn(System.Func<float, float, float> ground)
         {
             if (_animator == null) return;
-            float scale = transform.lossyScale.y;
-            _animator.SetFloat("Speed", speed / scale, 0.1f, dt);
-            _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime * _rate * Pace(speed, scale) : 0f;
+            _feet = gameObject.AddComponent<FootPlant>();
+            if (_feet.Bind(_animator)) _feet.Ground = ground;
+        }
+
+        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль). planted — стоит на земле, а не падает и не встаёт из неё.</summary>
+        public void Move(float speed, float dt, bool planted = true)
+        {
+            if (_animator == null) return;
+            float pace, gait = Gait(speed, transform.lossyScale.y, out pace);
+            _animator.SetFloat("Speed", gait, 0.1f, dt);
+            _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime * _rate * pace : 0f;
+            if (_feet == null) return;
+            Camera eye = Camera.main;
+            _feet.Planted = planted;
+            _feet.enabled = eye == null || (eye.transform.position - transform.position).sqrMagnitude < PlantDistance * PlantDistance;
         }
 
         /// <summary>Замереть на паузе. Дальше поведёт первый же Move.</summary>
