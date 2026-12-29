@@ -92,6 +92,7 @@ public class GrowthCapture : MonoBehaviour
         yield return WindUp(true);
         yield return WindUp(false);
         yield return Goals();
+        yield return Habits();
         yield return Report();
         Debug.Log("CAP ERRORS " + errors);
         Application.Quit();
@@ -330,6 +331,86 @@ public class GrowthCapture : MonoBehaviour
             yield return new WaitForSeconds(0.3f);
         }
     }
+
+    /// <summary>Повадки врагов: описание под курсором, справочник, закрытая щитами цель, блазень сквозь строй.</summary>
+    IEnumerator Habits()
+    {
+        GameSession s = R.Session;
+        foreach (string unit in new[] { DefaultContent.Haunt, DefaultContent.MistHound, DefaultContent.RegulShield, DefaultContent.RegulRider, DefaultContent.RootBrute, DefaultContent.SpiritMaster })
+        {
+            if (!s.State.Bestiary.Exists(e => e.UnitId == unit)) s.State.Bestiary.Add(new BestiaryEntry { UnitId = unit });
+            s.State.Bestiary.Find(e => e.UnitId == unit).Slain = 5;
+            Set(ScreenOf<HeroScreen>(), "_foe", unit);
+            R.OpenHero(HeroTab.Bestiary);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("30_bestiary_" + unit);
+            R.CloseHero();
+        }
+
+        // Стрелок целится в отряд, который стоит вплотную к латникам
+        foreach (Squad q in s.State.Army) q.Count = 60;
+        R.StartBattle("l_pickets");
+        yield return SkipEvents();
+        yield return new WaitForSeconds(1f);
+        Battle b = R.CurrentBattle;
+        BattleUnit shield = b.Units.Find(u => u.Def.Id == DefaultContent.RegulShield), mate = b.Units.Find(u => u.Def.Id == DefaultContent.Regul);
+        HexCoord low = HexCoord.FromOffset(BattleSetup.Columns - 2, BattleSetup.Rows - 1);
+        if (b.Grid.IsWalkable(low) && !b.IsOccupied(low)) mate.Position = low; // нижний край: окно описания не должно уйти за экран
+        foreach (HexCoord h in mate.Position.Neighbors()) if (b.Grid.IsWalkable(h) && !b.IsOccupied(h)) { shield.Position = h; break; }
+        Check("covered by shields", b.IsCovered(mate));
+        float until = Time.time + 60f;
+        while (b.Outcome == BattleOutcome.InProgress && Time.time < until && !(b.IsPlayerTurn && !R.BattleView.Busy && b.CanShoot(b.Active)))
+        {
+            if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
+            yield return null;
+        }
+        _hover = b.IsCovered(mate) ? mate.Position : shield.Position;
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("31_covered_target");
+        _hover = null;
+        b.Retreat();
+        R.FinishBattle();
+        yield return SkipEvents();
+        R.CloseReport();
+        yield return SkipEvents();
+
+        // Блазень за спинами: ставим его вплотную к нашему отряду и смотрим, как он пройдёт дальше
+        R.StartBattle("h_wagons");
+        yield return SkipEvents();
+        yield return new WaitForSeconds(1f);
+        b = R.CurrentBattle;
+        int through = 0, seen = b.Events.Count, shots = 0;
+        until = Time.time + 90f;
+        while (b.Outcome == BattleOutcome.InProgress && Time.time < until && through < 2)
+        {
+            if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
+            for (; seen < b.Events.Count; seen++)
+            {
+                BattleEvent e = b.Events[seen];
+                if (e.Type != BattleEventType.Move || !b.Get(e.ActorId).Def.Has(UnitTags.Phasing)) continue;
+                bool crossed = false;
+                for (int i = 0; i + 1 < e.Path.Count; i++) if (b.IsOccupied(e.Path[i]) && b.UnitAt(e.Path[i]).Id != e.ActorId) crossed = true;
+                if (!crossed) continue;
+                through++;
+                for (int i = 0; i < 6; i++) { yield return Shot("32_phasing_" + shots++); yield return new WaitForSeconds(0.12f); }
+            }
+            yield return null;
+        }
+        Debug.Log("CAP PHASING crossed " + through);
+        if (b.Outcome == BattleOutcome.InProgress) b.Retreat();
+        R.FinishBattle();
+        yield return SkipEvents();
+        R.CloseReport();
+        yield return SkipEvents();
+    }
+
+    HexCoord? _hover;
+
+    void OnGUI() { GUI.depth = 1000; KeepHover(); }
+
+    void Update() { KeepHover(); }
+
+    void KeepHover() { if (_hover.HasValue && R != null && R.BattleView != null) R.BattleView.Hovered = _hover; }
 
     /// <summary>Итоги с самым длинным списком: все отряды, все герои и редкая добыча.</summary>
     IEnumerator Report()

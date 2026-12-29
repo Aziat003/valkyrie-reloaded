@@ -316,8 +316,9 @@ namespace Valkyrie.Game.Screens
             y += 100;
             foreach (string line in def.AbilityLines())
             {
-                GUI.Label(new Rect(page.x + 24, y, page.width - 48, 28), "• " + line, Ui.Body);
-                y += 30;
+                float high = Ui.Body.CalcHeight(new GUIContent("• " + line), page.width - 48); // длинная повадка занимает две строки
+                GUI.Label(new Rect(page.x + 24, y, page.width - 48, high), "• " + line, Ui.Body);
+                y += high + 4;
             }
         }
 
