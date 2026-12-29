@@ -141,10 +141,36 @@ public class GrowthCapture : MonoBehaviour
             yield return Shot("03_learned_" + n);
             n++;
         }
+        // Раны: по одной каждого вида
+        for (int i = 0; i < s.State.Champions.Count; i++)
+        {
+            ChampionState ch = s.State.Champions[i];
+            ch.Injury = (ChampionInjury)(1 + i % 3);
+            ch.InjuryDaysLeft = 3;
+            Set(screen, "_selected", ch.Id);
+            Set(screen, "_skills", false);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("03b_injury_" + ch.Injury);
+        }
         R.CloseChampions();
+        R.OpenArmy();
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("03c_army_injuries");
+        R.CloseArmy();
+        PlaceDef camp = R.World.Def.Places.Find(p => p.Kind == PlaceKind.Camp);
+        if (camp != null)
+        {
+            R.EnterCamp(camp);
+            yield return SkipEvents();
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("03d_camp_injuries");
+            R.GoToMapOrPlace();
+            yield return new WaitForSeconds(0.3f);
+        }
         R.Save();
         GameState back = SaveSystem.Load();
         Check("skills saved", back != null && back.Champions.TrueForAll(c => c.Skills.Count == 1));
+        Check("injuries saved", back != null && back.Champions.TrueForAll(c => c.Injury != ChampionInjury.None && c.InjuryDaysLeft == 3));
         R.OpenHero(HeroTab.Growth);
         yield return new WaitForSeconds(0.3f);
         yield return Shot("04_perks");
@@ -317,6 +343,7 @@ public class GrowthCapture : MonoBehaviour
             rep.Messages.Add("Редкая добыча: " + longest.Name + ". " + longest.Description);
         }
         for (int i = 1; i <= 6; i++) rep.Messages.Add("Проверка прокрутки, строка " + i + ". Мораль войска выросла, в стойбище их можно позвать в копейщики.");
+        rep.Messages.Add(R.Session.ChampionName(R.Session.State.Champions[0]) + ": " + GameSession.InjuryText(R.Session.State.Champions[0]) + " Рана пройдёт сама, лечение только ставит на ноги.");
         Debug.Log("CAP REPORT squads " + rep.Squads.Count + " champions " + rep.Champions.Count + " messages " + rep.Messages.Count);
         yield return new WaitForSeconds(0.2f);
         yield return Shot("13_report");

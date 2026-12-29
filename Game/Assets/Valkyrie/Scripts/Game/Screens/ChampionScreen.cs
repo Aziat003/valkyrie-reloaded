@@ -256,7 +256,7 @@ namespace Valkyrie.Game.Screens
             }
             WeaponDef weapon = s.ChampionWeapon(ch);
             GUI.Label(new Rect(r.x, r.y + 76, r.width, 24), "Оружие: " + (weapon != null ? Ui.Colored(weapon.Name, Ui.Accent) : "обычное, лучшее делают в мастерской"), Ui.Small);
-            GUI.Label(new Rect(r.x, r.y, r.width, 26), ch.Injury != ChampionInjury.None ? Ui.Colored("Рана: " + GameSession.InjuryText(ch), Ui.Bad) : "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, Ui.Label);
+            GUI.Label(new Rect(r.x, r.y, r.width, 26), ch.Injury != ChampionInjury.None ? Ui.Colored("Рана: " + GameSession.InjuryText(ch.Injury), Ui.Bad) : "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, ch.Injury != ChampionInjury.None ? Ui.Small : Ui.Label); // сколько дней осталось, видно в списке
             List<string> next = s.Content.Rank(ch.RankId).Next;
             if (next.Count == 0)
             {
