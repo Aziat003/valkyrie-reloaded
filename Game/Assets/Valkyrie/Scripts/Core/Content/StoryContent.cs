@@ -36,7 +36,7 @@ namespace Valkyrie.Core.Content
             Say(welcome, Names.Elder, "Это были Регулы, люди империи " + Names.Empire + ". Они искали что-то в озере, а наших угнали на восток. Уцелели мы да три костра.");
             Say(welcome, Names.Hero, "Сколько нас?");
             Say(welcome, Names.Elder, "Кто может держать копьё, все здесь. Но из тумана лезут мракуны. Не очистим берег, до пленных не дойдём. Веди. Больше некому.");
-            Pick(welcome, "Сначала похороним мёртвых", "Копают до темноты, молча и вместе. Утром люди смотрят на " + Names.Hero + "а иначе.",
+            Pick(welcome, "Сначала похороним мёртвых", "Копают до темноты, молча и вместе. Утром люди смотрят на " + Names.HeroGenitive + " иначе.",
                 new Effect(EffectType.SetFlag, 0, FlagSpearTaken), new Effect(EffectType.Morale, 5));
             Pick(welcome, "Мёртвые подождут, живых уводят", "Старейшина хмурится, но спорить не стал. Воины уже разбирают копья.",
                 new Effect(EffectType.SetFlag, 0, FlagSpearTaken), new Effect(EffectType.HeroExperience, 30));
@@ -54,7 +54,7 @@ namespace Valkyrie.Core.Content
 
             // Сны об озере
             StoryEventDef father = Camp(DreamFather, "Сон у озера", 3, new Requirement { MinDay = 4, NewDay = true });
-            Say(father, null, Names.Hero + "у снова шесть лет. Он рассказывает, как горела стоянка, а отец смеётся и треплет его по голове.");
+            Say(father, null, Names.HeroDative + " снова шесть лет. Он рассказывает, как горела стоянка, а отец смеётся и треплет его по голове.");
             Say(father, Names.Father, "Нет таких воинов, чтобы нас одолели. Беги к бабушке, она расскажет сон получше.");
             Say(father, null, "Потом стоянка горит по-настоящему, и из воды поднимается голос. Он зовёт так, как зовут своих.");
             Pick(father, "Ответить голосу", "Слов не было, но утром вода в чаше стоит неподвижно, пока " + Names.Hero + " смотрит на неё.", new Effect(EffectType.MaxMana, 5));
@@ -95,7 +95,7 @@ namespace Valkyrie.Core.Content
             // Развязка с сотником: идёт перед финалом
             var fate = new StoryEventDef { Id = "captain_fate", Title = "Пленный сотник", Trigger = EventTrigger.AfterBattle, EncounterId = "e_boss", Priority = 110,
                 Requirement = new Requirement { FlagSet = FlagCaptainAlive } };
-            Say(fate, null, "Частокол горит. " + Names.CaptainGenitive + " приводят связанным. Он смотрит не на " + Names.Hero + "а, а на " + Names.MentorAccusative + ".");
+            Say(fate, null, "Частокол горит. " + Names.CaptainGenitive + " приводят связанным. Он смотрит не на " + Names.HeroGenitive + ", а на " + Names.MentorAccusative + ".");
             Say(fate, "Сотник " + Names.Captain, "Тебя велели беречь. Кто велел, не знаю, сотникам такого не говорят.");
             Say(fate, Names.Mentor, "Решать не мне. Это его берег.");
             Pick(fate, "Отпустить: пусть расскажет, что озеро не взяли", Names.Captain + " уходит на восток один и без оружия. Ни разу не оглянулся.",

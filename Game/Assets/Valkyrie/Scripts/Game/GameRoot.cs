@@ -444,6 +444,7 @@ namespace Valkyrie.Game
         private void Open(GameState state)
         {
             state.Hero.Name = Names.Hero; // в старых сохранениях осталось прежнее имя
+            foreach (JournalEntry j in state.Journal) j.Text = Names.RenameHero(j.Text);
             SetSession(new GameSession(Content, state));
             GoToMapOrPlace();
         }

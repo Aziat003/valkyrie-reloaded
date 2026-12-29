@@ -15,6 +15,13 @@ namespace Valkyrie.Tests
         public void SetUp() { _s = GameSession.NewGame(DefaultContent.Create(), 1); }
 
         [Test]
+        public void OldSaves_GetTheNewHeroName_InTheRightCase()
+        {
+            Assert.AreEqual("Кэлдай. Без Кэлдая. Кэлдаю", Names.RenameHero("Добдон. Без Добдона. Добдону"));
+            Assert.IsNull(Names.RenameHero(null));
+        }
+
+        [Test]
         public void Column_FreesPrisonersOnce()
         {
             StoryEventDef ev = _s.NextEvent(EventTrigger.AfterBattle, "e_ravine");

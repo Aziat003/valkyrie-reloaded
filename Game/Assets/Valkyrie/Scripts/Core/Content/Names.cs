@@ -35,7 +35,17 @@ namespace Valkyrie.Core.Content
         public const string NodeLair = "Лагерь Регулов";
 
         // --- Люди ---
-        public const string Hero = "Добдон";                        // главный герой, сын хана
+        public const string Hero = "Кэлдай";                        // главный герой, сын хана
+        public const string HeroGenitive = "Кэлдая";
+        public const string HeroDative = "Кэлдаю";
+
+        /// <summary>Прежнее имя героя в записях старых сохранений заменить нынешним, с тем же падежом.</summary>
+        public static string RenameHero(string text)
+        {
+            const string old = "Добдон";
+            return text == null ? null : text.Replace(old + "а", HeroGenitive).Replace(old + "у", HeroDative).Replace(old, Hero);
+        }
+
         public const string Father = "Дарган";                      // отец героя, хан малого племени Унари
         public const string FatherGenitive = "Даргана";
         public const string Grandmother = "Авая";                   // бабушка героя, шаманка рода Кэлтар
