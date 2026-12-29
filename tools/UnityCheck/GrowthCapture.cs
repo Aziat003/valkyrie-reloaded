@@ -111,6 +111,8 @@ public class GrowthCapture : MonoBehaviour
 
         // Старое сохранение: опыт есть, списка умений в файле ещё нет
         foreach (ChampionState ch in s.State.Champions) ch.Experience = s.ChampionXpForLevel(6);
+        s.State.Hero.Name = "Добдон"; // прежнее имя героя
+        s.State.Journal.Add(new JournalEntry { Day = 1, Text = "Проверка имени: Добдон, без Добдона, к Добдону." });
         R.Save();
         string json = File.ReadAllText(SaveSystem.SavePath);
         string old = Regex.Replace(json, ",\\s*\"Skills\"\\s*:\\s*\\[[^\\]]*\\]", "");
@@ -122,6 +124,13 @@ public class GrowthCapture : MonoBehaviour
         yield return new WaitForSeconds(0.8f);
         s = R.Session;
         Check("old save opens", s != null && s.State.Champions.Count == 3);
+        Check("hero renamed", s.State.Hero.Name == Names.Hero);
+        Check("journal renamed", s.State.Journal.Exists(j => j.Text.Contains(Names.HeroDative)) && !s.State.Journal.Exists(j => j.Text.Contains("Добдон")));
+        yield return Shot("00_old_save_name");
+        R.OpenHero(HeroTab.Journal);
+        yield return new WaitForSeconds(0.3f);
+        yield return Shot("00b_old_save_journal");
+        R.CloseHero();
         foreach (ChampionState ch in s.State.Champions) Check("points " + ch.Id + " = " + s.SkillPoints(ch), s.SkillPoints(ch) == 5);
 
         ChampionScreen screen = ScreenOf<ChampionScreen>();
