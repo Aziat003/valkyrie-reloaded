@@ -45,6 +45,9 @@ namespace Valkyrie.Core.Battle
         public int AuraAttack;       // от союзника с аурой на соседней клетке, пересчитывает Battle
         public int AuraDefense;
 
+        public System.Collections.Generic.List<HexCoord> WindUpCells; // куда придётся удар с замаха; null — не замахивался
+        public bool WindUpSpent;     // только что ударил с замаха: следующий ход обычный
+
         public int MendingUsed;      // сколько раз уже лечил союзников в этом бою
 
         public int Kills;            // существ убито этим отрядом

@@ -4,6 +4,11 @@ namespace Valkyrie.Core.Data
 {
     public enum GearSlot { Armor, Charm }
 
+    public enum GearRarity { Common, Rare, Special }
+
+    /// <summary>Что вещь меняет в битве войска. В отличие от прибавок, это другой способ драться.</summary>
+    public enum GearPower { None, FirstMove, LightningSpreads, FreeSpell, MoreWounded, SafeRetreat, Fearless }
+
     /// <summary>Вещь предводителя: доспех или оберег. Оружие описано в WeaponDef.</summary>
     [Serializable]
     public class GearDef
@@ -18,7 +23,10 @@ namespace Valkyrie.Core.Data
         public int Mana;                  // прибавка к запасу маны
         public float Stamina;             // насколько быстрее возвращается выносливость: 0.2 — на 20%
         public int DamagePercent;         // прибавка к урону в личном бою
-        public bool FoundOnly;            // не продаётся: только из сундуков
+        public bool FoundOnly;            // не продаётся: только находят
+        public GearRarity Rarity;
+        public GearPower Power;
+        public string[] DropFrom;         // с каких врагов падает; null — лежит в сундуках
     }
 
     /// <summary>Умение предводителя: ступень одной из веток развития.</summary>

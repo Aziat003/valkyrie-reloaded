@@ -325,6 +325,7 @@ namespace Valkyrie.Game.Views
                 if (_battle.Grid.IsBlocked(h)) c = rim = Color.clear;
                 if (Reachable.Contains(h)) c = new Color(0.36f, 0.58f, 0.86f, 0.30f);
                 if (Threat.Contains(h)) c = Reachable.Contains(h) ? new Color(0.76f, 0.74f, 0.42f, 0.42f) : new Color(0.88f, 0.66f, 0.12f, 0.30f);
+                if (_battle.IsMarked(h)) c = new Color(0.95f, 0.08f, 0.10f, 0.42f + 0.18f * Mathf.Sin(Time.time * 6f)); // сюда придётся удар с замаха
                 if (Targets.Contains(h)) c = new Color(0.86f, 0.20f, 0.15f, 0.45f);
                 if (FarTargets.Contains(h)) c = new Color(0.92f, 0.52f, 0.15f, 0.42f);
                 if (Hovered.HasValue && Hovered.Value == h) c = Color.Lerp(c, new Color(1f, 1f, 1f, 0.55f), 0.35f);

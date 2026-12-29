@@ -15,6 +15,7 @@ namespace Valkyrie.Core.Battle
     public static class BattleAI
     {
         private const int PlayOutTurns = 3000;
+        private const double MarkedCellPenalty = 15;
 
         /// <summary>
         /// Быстрый бой: довести битву до конца без показа. За свои отряды ходит тот же ИИ,
@@ -42,6 +43,16 @@ namespace Valkyrie.Core.Battle
         {
             BattleUnit u = battle.Active;
             if (u == null || battle.Outcome != BattleOutcome.InProgress) return;
+
+            if (battle.ReleaseWindUp()) return;
+            if (u.Def.WindUp > 0 && !u.WindUpSpent)
+            {
+                BattleUnit victim = null;
+                foreach (BattleUnit t in battle.Units)
+                    if (battle.CanWindUp(u, t) && (victim == null || t.TotalHealth > victim.TotalHealth)) victim = t;
+                if (victim != null && battle.WindUp(victim.Id)) return;
+            }
+            u.WindUpSpent = false;
 
             if (battle.CanShoot(u))
             {
@@ -96,6 +107,7 @@ namespace Valkyrie.Core.Battle
                 double score = Score(battle, u, t, false, true, opt.From);
                 // Чуть предпочитаем не ходить далеко
                 score -= 0.01 * HexCoord.Distance(u.Position, opt.From);
+                if (u.Side == BattleSide.Player && battle.IsMarked(opt.From)) score -= MarkedCellPenalty; // автобой по возможности бьёт не из-под замаха
                 if (score > bestScore)
                 {
                     bestScore = score;

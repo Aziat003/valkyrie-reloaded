@@ -26,10 +26,11 @@ namespace Valkyrie.Core.Battle
                 HeroLevel = state.Hero.Level,
                 HeroMana = state.Hero.Mana,
                 Morale = state.Morale,
-                FirstSpellFree = state.Settlement.Buildings.Contains(CampBuildings.Circle),
-                PlayerFirst = state.Settlement.Buildings.Contains(CampBuildings.Watch),
-                SafeRetreat = state.Settlement.Buildings.Contains(CampBuildings.Stable),
-                Fearless = state.Settlement.Buildings.Contains(CampBuildings.Memory)
+                FirstSpellFree = state.Settlement.Buildings.Contains(CampBuildings.Circle) || GameSession.Wears(content, state, GearPower.FreeSpell),
+                PlayerFirst = state.Settlement.Buildings.Contains(CampBuildings.Watch) || GameSession.Wears(content, state, GearPower.FirstMove),
+                SafeRetreat = state.Settlement.Buildings.Contains(CampBuildings.Stable) || GameSession.Wears(content, state, GearPower.SafeRetreat),
+                Fearless = state.Settlement.Buildings.Contains(CampBuildings.Memory) || GameSession.Wears(content, state, GearPower.Fearless),
+                LightningSpreads = GameSession.Wears(content, state, GearPower.LightningSpreads)
             };
             battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen && string.IsNullOrEmpty(skirmish.ChampionId);
             foreach (string spellId in state.Hero.Spells)

@@ -132,7 +132,7 @@ namespace Valkyrie.Core.Content
                 Id = Boss, Name = Names.Boss, NamePlural = Names.BossPl, ShortName = "БОС",
                 Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Boss, Level = 5,
                 Health = 450, Attack = 11, Defense = 8, DamageMin = 18, DamageMax = 28,
-                Speed = 5, Move = 3, ExperienceValue = 250
+                Speed = 5, Move = 3, ExperienceValue = 250, WindUp = 150
             });
             c.Add(new UnitDef
             {
@@ -153,14 +153,14 @@ namespace Valkyrie.Core.Content
                 Id = StoneGuard, Name = Names.StoneGuard, NamePlural = Names.StoneGuardPl, ShortName = "Стр",
                 Faction = Faction.Spirit, Tags = UnitTags.Spirit, Level = 3,
                 Health = 40, Attack = 8, Defense = 10, DamageMin = 5, DamageMax = 8,
-                Speed = 3, Move = 2, ExperienceValue = 30
+                Speed = 3, Move = 2, ExperienceValue = 30, WindUp = 200
             });
             c.Add(new UnitDef
             {
                 Id = SpiritMaster, Name = Names.SpiritMaster, NamePlural = Names.SpiritMaster, ShortName = "ДУХ",
                 Faction = Faction.Spirit, Tags = UnitTags.Spirit | UnitTags.Boss, Level = 6,
                 Health = 300, Attack = 12, Defense = 12, DamageMin = 20, DamageMax = 30,
-                Speed = 4, Move = 3, ExperienceValue = 300
+                Speed = 4, Move = 3, ExperienceValue = 300, WindUp = 200
             });
         }
 
@@ -172,7 +172,7 @@ namespace Valkyrie.Core.Content
                 Id = RootBrute, Name = Names.RootBrute, NamePlural = Names.RootBrutePl, ShortName = "Крн",
                 Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.AlwaysRetaliates, Level = 3,
                 Health = 30, Attack = 6, Defense = 8, DamageMin = 3, DamageMax = 5,
-                Speed = 2, Move = 2, ExperienceValue = 18
+                Speed = 2, Move = 2, ExperienceValue = 18, WindUp = 200
             });
             c.Add(new UnitDef
             {
@@ -324,7 +324,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
             c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
             c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 17), E(Haunt, 20), E(RootBrute, 8), E(MistHound, 15), E(AshThrower, 12)));
-            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 14), E(Regul, 28), E(RegulShooter, 23), E(RegulShield, 17), E(RegulRider, 14), E(RegulMedic, 7)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 13), E(Regul, 26), E(RegulShooter, 21), E(RegulShield, 16), E(RegulRider, 13), E(RegulMedic, 6)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
@@ -335,7 +335,7 @@ namespace Valkyrie.Core.Content
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 
-            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 34), E(RegulShield, 20), E(RegulShooter, 27), E(RegulWarden, 15), E(RegulMedic, 7));
+            EncounterDef boss = Enc("e_boss", Names.Boss, 300, 0, 4, E(Boss, 1), E(Regul, 29), E(RegulShield, 17), E(RegulShooter, 23), E(RegulWarden, 13), E(RegulMedic, 6));
             boss.AllowRetreat = false;
             boss.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "boss_defeated"));
             c.Add(boss);

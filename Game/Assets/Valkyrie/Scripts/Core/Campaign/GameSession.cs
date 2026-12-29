@@ -267,7 +267,7 @@ namespace Valkyrie.Core.Campaign
         // Герой
         // ==================================================================
 
-        public int XpToNextLevel { get { return (int)(Settings.BaseXpToLevel * Math.Pow(State.Hero.Level, 1.5)); } }
+        public int XpToNextLevel { get { return (int)(Settings.BaseXpToLevel * Math.Pow(State.Hero.Level, 1.5) * (State.Hero.Level >= Settings.SlowLevelsFrom ? Settings.SlowLevelsFactor : 1)); } }
 
         /// <summary>Добавить опыт герою. Возвращает число полученных уровней.</summary>
         public int AddHeroExperience(int xp)
@@ -530,7 +530,7 @@ namespace Valkyrie.Core.Campaign
             RepeatFight = false;
 
             State.Hero.Mana = Math.Max(0, battle.HeroMana);
-            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints + Difficulty.WoundedPercent;
+            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints + Difficulty.WoundedPercent + (Wears(Content, State, GearPower.MoreWounded) ? MoreWoundedPercent : 0);
             woundedPercent = Math.Max(0, Math.Min(100, woundedPercent));
             if (battle.Outcome == BattleOutcome.PlayerLost) woundedPercent = 0; // поле боя осталось за врагом
 
@@ -615,6 +615,8 @@ namespace Valkyrie.Core.Campaign
                     report.Messages.Add("Люди вернулись в отбитую землю. В стойбище можно поставить новую постройку.");
                 HealersAtWork(report.Messages);
                 UnlockRecruits(report.Messages);
+                string trophy = share == 1 ? TakeTrophy(enc, node.EncounterId == enc.Id) : null;
+                if (trophy != null) report.Messages.Add(trophy);
                 if (share == 1) ApplyEffects(enc.OnVictory, report.Messages);
             }
             else

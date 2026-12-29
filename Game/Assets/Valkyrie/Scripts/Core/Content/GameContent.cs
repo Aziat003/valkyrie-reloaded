@@ -295,6 +295,8 @@ namespace Valkyrie.Core.Content
         public int LeadershipPerLevel = 30;
         public int ManaPerLevel = 4;
         public int BaseXpToLevel = 100;
+        public int SlowLevelsFrom = 8;            // отсюда уровни даются труднее: кто обошёл побочные земли, не должен перерасти финал
+        public double SlowLevelsFactor = 1.4;
         public int ChampionXpPerLevel = 150; // уровень героя отряда L стоит всего 150 × (L − 1)²
 
         // Личный бой героя перед битвой

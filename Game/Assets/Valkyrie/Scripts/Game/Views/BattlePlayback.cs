@@ -336,6 +336,12 @@ namespace Valkyrie.Game.Views
                     GameAudio.Play(Sfx.Block, 0.5f);
                     _pause = 0.15f;
                     break;
+                case BattleEventType.WindUp:
+                    if (t != null) Look(a, t.At);
+                    AddPopup(a.At, t != null ? "Замах!" : "Мимо", t != null ? Ui.Bad : Ui.Good);
+                    GameAudio.Play(t != null ? Sfx.Horn : Sfx.Swing, 0.5f);
+                    _pause = 0.45f;
+                    break;
                 case BattleEventType.Wait:
                     AddPopup(a.At, "Ждут", Ui.Muted);
                     _pause = 0.1f;

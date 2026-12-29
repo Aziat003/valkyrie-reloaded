@@ -49,7 +49,7 @@ namespace Valkyrie.Core.Campaign
             }
             else if (roll <= ChestWeaponPercent + ChestGearPercent)
             {
-                GearDef g = Pick(Content.Gear.FindAll(x => !State.Hero.Gear.Contains(x.Id) && State.BattlesWon >= x.MinBattlesWon));
+                GearDef g = Pick(Content.Gear.FindAll(x => x.DropFrom == null && !State.Hero.Gear.Contains(x.Id) && State.BattlesWon >= x.MinBattlesWon));
                 if (g != null)
                 {
                     State.Hero.Gear.Add(g.Id);
@@ -58,11 +58,15 @@ namespace Valkyrie.Core.Campaign
             }
             else if (roll > ChestWeaponPercent + ChestGearPercent + ChestSuppliesPercent) return null;
 
-            // Припасы. Сюда же попадают, когда всё оружие или вещи уже собраны
+            return FindSupplies("Рядом припасы"); // сюда же попадают, когда всё оружие или вещи уже собраны
+        }
+
+        private string FindSupplies(string title)
+        {
             string item = Pick(new List<string> { ItemContent.Arrow, ItemContent.HealthPotion, ItemContent.ManaPotion, ItemContent.Salve });
             int count = item == ItemContent.Arrow ? 10 : 1;
             AddItem(item, count);
-            return "Рядом припасы: " + Content.Item(item).Name + " +" + count + ".";
+            return title + ": " + Content.Item(item).Name + " +" + count + ".";
         }
 
         /// <summary>Оружие из мастерской, которого нет ни у кого и которое уже по силам войску.</summary>

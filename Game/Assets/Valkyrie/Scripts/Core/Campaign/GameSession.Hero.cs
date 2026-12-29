@@ -200,7 +200,7 @@ namespace Valkyrie.Core.Campaign
         {
             reason = null;
             if (State.Hero.Gear.Contains(g.Id)) reason = "Уже есть";
-            else if (g.FoundOnly) reason = "Находят в сундуках";
+            else if (g.FoundOnly) reason = WhereFound(g);
             else if (State.BattlesWon < g.MinBattlesWon) reason = "Нужно побед: " + g.MinBattlesWon + ", сейчас " + State.BattlesWon;
             else if (!AtCamp) reason = "Продают в стойбище";
             else if (State.Gold < g.Price) reason = "Не хватает золота";

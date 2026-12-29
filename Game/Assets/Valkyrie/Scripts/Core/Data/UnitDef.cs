@@ -58,6 +58,7 @@ namespace Valkyrie.Core.Data
         public int AuraAttack;     // прибавка к атаке союзников на соседних клетках
         public int AuraDefense;    // прибавка к защите союзников на соседних клетках
         public int Mending;        // в начале своего хода лечит самого пострадавшего союзника
+        public int WindUp;         // замах: через ход бьёт по отмеченным клеткам, урон в процентах от обычного; 0 — не умеет
         public int Regeneration;   // в начале своего хода восстанавливает себе здоровье
 
         /// <summary>Сколько здоровья отряд из count воинов вернёт за ход умением силы power.</summary>
@@ -83,6 +84,7 @@ namespace Valkyrie.Core.Data
             if (Has(UnitTags.Cleave)) list.Add("Бьёт и остальных врагов рядом с собой (половина урона)");
             if (Has(UnitTags.NoRetaliation)) list.Add("Враг не отвечает на удар");
             if (Has(UnitTags.AlwaysRetaliates)) list.Add("Отвечает на каждый удар врага");
+            if (WindUp > 0) list.Add("Замахивается по отмеченным клеткам и через ход бьёт по ним с силой " + WindUp + "%. Уведите оттуда отряды, и удар пропадёт");
             if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья" + (IsChampion ? "" : " за каждого своего воина") + ", может поднять павших (" + MendingPerBattle + " раз за бой)");
             if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья" + (IsChampion ? "" : " за каждого живого, может поднять павших"));
             if (AuraDefense > 0) list.Add("Соседним отрядам +" + AuraDefense + " к защите");

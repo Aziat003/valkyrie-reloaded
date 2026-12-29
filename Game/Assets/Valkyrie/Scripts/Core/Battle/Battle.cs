@@ -29,7 +29,8 @@ namespace Valkyrie.Core.Battle
         Wait,
         Defend,
         Panic,
-        End
+        End,
+        WindUp
     }
 
     /// <summary>Событие боя для отрисовки: View читает новые события и показывает их.</summary>
@@ -74,6 +75,7 @@ namespace Valkyrie.Core.Battle
         public bool PlayerFirst;           // в первом раунде свои ходят раньше врагов
         public bool SafeRetreat;           // отступление без потерь
         public bool Fearless;              // страх не отнимает ход
+        public bool LightningSpreads;      // молния героя вполсилы задевает врагов рядом с целью
         public int Round;
         public BattleOutcome Outcome = BattleOutcome.InProgress;
 
@@ -563,10 +565,9 @@ namespace Valkyrie.Core.Battle
             switch (spell.Effect)
             {
                 case SpellEffect.Damage:
-                    SpellDamage(spell, target, power);
-                    break;
                 case SpellEffect.Burst:
                     SpellDamage(spell, target, power);
+                    if (spell.Effect == SpellEffect.Damage && !LightningSpreads) break;
                     foreach (HexCoord n in target.Position.Neighbors())
                     {
                         BattleUnit near = UnitAt(n);
@@ -712,7 +713,7 @@ namespace Valkyrie.Core.Battle
         {
             bool crit;
             int dmg = RollDamage(attacker, defender, kind, out crit);
-            if (damageShare < 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
+            if (damageShare != 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
             int killed = defender.TakeDamage(dmg);
             attacker.Kills += killed;
             string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");

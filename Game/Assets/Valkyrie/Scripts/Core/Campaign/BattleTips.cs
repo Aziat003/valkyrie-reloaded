@@ -34,6 +34,8 @@ namespace Valkyrie.Core.Campaign
                 When = b => b.Round >= 2 },
             new BattleTip { Id = "terrain", Text = "С холма удар сильнее на 20%. В зарослях стрелы бьют слабее на 35%.",
                 When = b => b.Round >= 2 && b.Terrain.Count > 0, Done = e => e.Type == BattleEventType.Move },
+            new BattleTip { Id = "windup", Text = "Враг замахнулся. Следующим ходом он ударит по красным клеткам вдвое сильнее. Уйдите или добейте его.",
+                When = b => b.IsMarked(b.Active.Position), Done = e => e.Type == BattleEventType.Move || e.Type == BattleEventType.Attack },
             new BattleTip { Id = "wait", Text = "«Ждать» переносит ход в конец раунда: пусть враг подойдёт первым.",
                 When = b => b.Round >= 3 && !b.Active.HasWaited, Done = e => e.Type == BattleEventType.Wait }
         };
