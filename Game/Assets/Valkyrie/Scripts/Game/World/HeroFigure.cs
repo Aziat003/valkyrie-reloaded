@@ -377,7 +377,7 @@ namespace Valkyrie.Game.World
         {
             if (_model == null) return;
             if (_plate != null) _plate.gameObject.SetActive(_isPlate);
-            if (_leather != null) _leather.gameObject.SetActive(!_isPlate);
+            if (_leather != null) _leather.gameObject.SetActive(!_isPlate || _plate == null); // лат у модели может не быть, тогда остаётся своя одежда
             foreach (KeyValuePair<string, Transform> arm in _arms)
             {
                 bool on = _armed && arm.Key == WeaponKind + (_drawn && _handsFree ? "" : "Back"); // за работой оружие за спиной
@@ -408,8 +408,18 @@ namespace Valkyrie.Game.World
             if (_knows.Contains("Block"))
             {
                 // Защита включается сразу, и поза не должна ждать, пока доиграет пропущенный удар
-                if (k.Blocking && !_animator.GetBool("Block") && _animator.HasState(0, BlockState)) _animator.CrossFadeInFixedTime(BlockState, 0.06f, 0);
+                bool raise = k.Blocking && !_animator.GetBool("Block");
                 _animator.SetBool("Block", k.Blocking);
+                if (raise)
+                {
+                    int own = Animator.StringToHash("Block_" + WeaponKind.ToString().ToLowerInvariant()); // у некоторых моделей стойка своя для каждого оружия
+                    int state = _animator.HasState(0, BlockState) ? BlockState : own;
+                    if (_animator.HasState(0, state))
+                    {
+                        FreeHands();
+                        _animator.CrossFadeInFixedTime(state, 0.06f, 0);
+                    }
+                }
             }
             if (k.Action == HeroAction.Attack && !full) // свой клип длиннее: до попадания и после играем с разной скоростью
                 _animator.speed = k.ActionTime < k.SwingHitAt ? modelHit / k.SwingHitAt : modelHit / Mathf.Max(0.05f, k.SwingTime - k.SwingHitAt);
@@ -423,12 +433,13 @@ namespace Valkyrie.Game.World
                     else Trigger("Attack");
                     break;
                 case HeroAction.Dodge:
+                    FreeHands();
                     if (_animator.HasState(0, DodgeState)) _animator.CrossFadeInFixedTime(DodgeState, 0.05f, 0); // сразу, даже посреди пропущенного удара
                     else Trigger("Dodge");
                     break;
                 case HeroAction.Wave: Trigger("Wave"); break;
                 case HeroAction.Drink: Trigger("Drink"); break;
-                case HeroAction.Stagger: Trigger("Hit"); break;
+                case HeroAction.Stagger: FreeHands(); Trigger("Hit"); break;
                 case HeroAction.Down:
                     if (_knows.Contains("Down")) _animator.SetBool("Down", true);
                     else Trigger("Die");
@@ -436,7 +447,15 @@ namespace Valkyrie.Game.World
             }
         }
 
-        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block"), DodgeState = Animator.StringToHash("Dodge");
+        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block"), DodgeState = Animator.StringToHash("Dodge"), NoneState = Animator.StringToHash("None");
+
+        /// <summary>Прервать удар: забыть нажатие и снять выстрел, который идёт отдельным слоем рук поверх шага.</summary>
+        private void FreeHands()
+        {
+            if (_knows.Contains("Attack")) _animator.ResetTrigger("Attack");
+            for (int layer = 1; layer < _animator.layerCount; layer++)
+                if (_animator.HasState(layer, NoneState)) _animator.CrossFadeInFixedTime(NoneState, 0.05f, layer);
+        }
 
         private void Trigger(string name) { if (_knows.Contains(name)) _animator.SetTrigger(name); }
 
