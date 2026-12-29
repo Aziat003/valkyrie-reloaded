@@ -338,7 +338,7 @@ namespace Valkyrie.Game.Screens
             string forecast = b.IsPlayerTurn && t.Side == BattleSide.Enemy ? (spell != null ? SpellText(b, spell, t) : StrikeText(b, view, t)) : null;
             if (forecast != null) text += "\n" + forecast;
             foreach (string ability in t.Def.AbilityLines()) text += "\n• " + ability;
-            foreach (string status in Statuses(t)) text += "\n" + Ui.Colored("• " + status, Ui.Accent);
+            foreach (string status in Statuses(b, t)) text += "\n" + Ui.Colored("• " + status, Ui.Accent);
             if (t.Side == BattleSide.Enemy) text += "\n" + Ui.Colored(b.CanShoot(t) ? "Жёлтые клетки: здесь его выстрел бьёт в полную силу." : "Жёлтые клетки: досюда он достанет за ход.", new Color(0.95f, 0.78f, 0.30f));
             if (ground != null) text += "\n" + ground;
             DrawInfoBox(text);
@@ -355,6 +355,7 @@ namespace Valkyrie.Game.Screens
                 : a.IsRanged ? "Рукопашная стрелка (урон вдвое меньше)" : b.HasRunUp(a, from) ? "Удар с разбега" : "Удар";
             string text = Ui.Colored("<b>" + how + ": " + Damage(t, f.DamageMin, f.DamageMax, f.KillsMin, f.KillsMax) + "</b>", Ui.Good);
             if (f.TerrainMatters) text += "\n" + Ui.Colored(f.FromTerrain == BattleTerrain.Hill && f.TargetTerrain != BattleTerrain.Hill ? "учтён холм" + (shot && f.TargetTerrain == BattleTerrain.Thicket ? " и заросли" : "") : "учтены заросли", Ui.Muted);
+            if (f.Covered) text += "\n" + Ui.Colored("цель закрыта щитами: урон вдвое меньше", Ui.Muted);
             if (!shot) text += "\n" + (f.Retaliates
                 ? Ui.Colored("<b>Ответ: " + Damage(a, f.BackDamageMin, f.BackDamageMax, f.BackKillsMin, f.BackKillsMax) + "</b>", Ui.Bad)
                 : Ui.Colored("Ответа не будет.", Ui.Good));
@@ -380,7 +381,7 @@ namespace Valkyrie.Game.Screens
             return Ui.Colored("<b>" + spell.Name + ": " + Damage(t, power, power, kills, kills) + "</b>", Ui.Good);
         }
 
-        private static List<string> Statuses(BattleUnit t)
+        private static List<string> Statuses(Battle b, BattleUnit t)
         {
             var list = new List<string>();
             if (t.IsDefending) list.Add("В обороне: защита выше до конца раунда");
@@ -389,6 +390,7 @@ namespace Valkyrie.Game.Screens
             if (t.RootedRounds > 0) list.Add("Не может сойти с места, " + Rounds(t.RootedRounds));
             if (t.BlindRounds > 0) list.Add("Не может стрелять, " + Rounds(t.BlindRounds));
             if (t.HasRetaliated && !t.Def.Has(UnitTags.AlwaysRetaliates)) list.Add("В этом раунде уже отвечал на удар");
+            if (b.IsCovered(t)) list.Add("Рядом щитоносцы: стрелы бьют вдвое слабее");
             if (t.ResistsHexes) list.Add("Не поддаётся корням и туману");
             return list;
         }

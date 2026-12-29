@@ -23,7 +23,10 @@ namespace Valkyrie.Core.Data
         Cleave = 1 << 6,           // удар задевает всех врагов рядом с собой
         AlwaysRetaliates = 1 << 7, // отвечает на каждый удар, а не раз за раунд
         DoubleShot = 1 << 8,       // стреляет дважды за ход
-        Splash = 1 << 9            // выстрел задевает врагов рядом с целью
+        Splash = 1 << 9,           // выстрел задевает врагов рядом с целью
+        Phasing = 1 << 10,         // проходит сквозь чужой и свой строй
+        HuntsRanged = 1 << 11,     // рвётся к стрелкам мимо остальных
+        ShieldWall = 1 << 12       // прикрывает соседние отряды от стрел
     }
 
     /// <summary>
@@ -84,6 +87,9 @@ namespace Valkyrie.Core.Data
             if (Has(UnitTags.Cleave)) list.Add("Бьёт и остальных врагов рядом с собой (половина урона)");
             if (Has(UnitTags.NoRetaliation)) list.Add("Враг не отвечает на удар");
             if (Has(UnitTags.AlwaysRetaliates)) list.Add("Отвечает на каждый удар врага");
+            if (Has(UnitTags.Phasing)) list.Add("Проходит сквозь строй: заслон его не держит");
+            if (Has(UnitTags.HuntsRanged)) list.Add("Охотится на стрелков, а не на ближайшего врага");
+            if (Has(UnitTags.ShieldWall)) list.Add("Прикрывает соседние отряды: стрелы бьют по ним вдвое слабее");
             if (WindUp > 0) list.Add("Замахивается по отмеченным клеткам и через ход бьёт по ним с силой " + WindUp + "%. Уведите оттуда отряды, и удар пропадёт");
             if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья" + (IsChampion ? "" : " за каждого своего воина") + ", может поднять павших (" + MendingPerBattle + " раз за бой)");
             if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья" + (IsChampion ? "" : " за каждого живого, может поднять павших"));

@@ -16,6 +16,7 @@ namespace Valkyrie.Core.Battle
     {
         private const int PlayOutTurns = 3000;
         private const double MarkedCellPenalty = 15;
+        private const double HuntBonus = 30; // псы и всадники бьют стрелков, даже если рядом цель выгоднее
 
         /// <summary>
         /// Быстрый бой: довести битву до конца без показа. За свои отряды ходит тот же ИИ,
@@ -141,6 +142,7 @@ namespace Valkyrie.Core.Battle
                     value -= 0.6 * lost * attacker.Def.ExperienceValue;
                 }
             }
+            if (!ranged && target.IsRanged && attacker.Def.Has(UnitTags.HuntsRanged)) value += HuntBonus;
             return value;
         }
 
@@ -168,9 +170,10 @@ namespace Valkyrie.Core.Battle
         private static int NearestEnemyDistance(Battle battle, BattleUnit u, HexCoord from)
         {
             int best = int.MaxValue;
+            bool hunts = u.Def.Has(UnitTags.HuntsRanged) && battle.Units.Exists(t => t.IsAlive && t.Side != u.Side && t.IsRanged);
             foreach (BattleUnit t in battle.Units)
             {
-                if (!t.IsAlive || t.Side == u.Side) continue;
+                if (!t.IsAlive || t.Side == u.Side || hunts && !t.IsRanged) continue;
                 int d = HexCoord.Distance(from, t.Position);
                 if (d < best) best = d;
             }

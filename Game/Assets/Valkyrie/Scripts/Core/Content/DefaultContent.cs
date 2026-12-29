@@ -94,7 +94,7 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = Spearman, Name = Names.Spearman, NamePlural = Names.SpearmanPl, ShortName = "Коп",
-                Faction = Faction.Player, Level = 1,
+                Faction = Faction.Player, Tags = UnitTags.ShieldWall, Level = 1,
                 Health = 12, Attack = 4, Defense = 6, DamageMin = 1, DamageMax = 3,
                 Speed = 4, Move = 3, LeadershipCost = 4, RecruitCost = 15, ExperienceValue = 4
             });
@@ -123,7 +123,7 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = Haunt, Name = Names.Haunt, NamePlural = Names.HauntPl, ShortName = "Блз",
-                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.NoRetaliation, Level = 2,
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.NoRetaliation | UnitTags.Phasing, Level = 2,
                 Health = 12, Attack = 5, Defense = 3, DamageMin = 2, DamageMax = 4,
                 Speed = 6, Move = 4, ExperienceValue = 8
             });
@@ -198,21 +198,21 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = MistHound, Name = Names.MistHound, NamePlural = Names.MistHoundPl, ShortName = "Пёс",
-                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted, Level = 2,
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted | UnitTags.HuntsRanged, Level = 2,
                 Health = 14, Attack = 8, Defense = 3, DamageMin = 3, DamageMax = 5,
                 Speed = 9, Move = 6, ExperienceValue = 11
             });
             c.Add(new UnitDef
             {
                 Id = RegulShield, Name = Names.RegulShield, NamePlural = Names.RegulShieldPl, ShortName = "РЛт",
-                Faction = Faction.Regul, Level = 3,
+                Faction = Faction.Regul, Tags = UnitTags.ShieldWall, Level = 3,
                 Health = 22, Attack = 5, Defense = 11, DamageMin = 2, DamageMax = 4,
                 Speed = 3, Move = 3, AuraDefense = 3, ExperienceValue = 14
             });
             c.Add(new UnitDef
             {
                 Id = RegulRider, Name = Names.RegulRider, NamePlural = Names.RegulRiderPl, ShortName = "РКн",
-                Faction = Faction.Regul, Tags = UnitTags.Mounted, Level = 3,
+                Faction = Faction.Regul, Tags = UnitTags.Mounted | UnitTags.HuntsRanged, Level = 3,
                 Health = 26, Attack = 8, Defense = 7, DamageMin = 4, DamageMax = 7,
                 Speed = 7, Move = 5, ExperienceValue = 18
             });

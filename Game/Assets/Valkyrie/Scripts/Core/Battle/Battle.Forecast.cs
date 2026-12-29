@@ -15,6 +15,7 @@ namespace Valkyrie.Core.Battle
         public int BackKillsMin, BackKillsMax;
         public BattleTerrain FromTerrain, TargetTerrain;
         public bool TerrainMatters;         // рельеф изменил урон
+        public bool Covered;                // цель закрыта щитами соседей
     }
 
     /// <summary>Рельеф, прогноз удара и угроза врага: всё, что игрок должен видеть до решения.</summary>
@@ -39,16 +40,29 @@ namespace Valkyrie.Core.Battle
             return k;
         }
 
+        public const double ShieldWallMultiplier = 0.5;
+
+        /// <summary>Отряд стоит рядом со своими щитоносцами: стрелам достаётся половина. Самих щитоносцев не прикрывает никто, кроме других.</summary>
+        public bool IsCovered(BattleUnit u)
+        {
+            foreach (BattleUnit s in Units)
+                if (s != u && s.IsAlive && s.Side == u.Side && s.Def.Has(UnitTags.ShieldWall) && s.Position.IsAdjacent(u.Position)) return true;
+            return false;
+        }
+
+        private double CoverMultiplier(BattleUnit target, bool ranged) { return ranged && IsCovered(target) ? ShieldWallMultiplier : 1.0; }
+
         /// <summary>Прогноз удара активного отряда или любого другого: from — клетка, с которой он ударит.</summary>
         public StrikeForecast Forecast(BattleUnit attacker, BattleUnit target, bool ranged, HexCoord from)
         {
             var f = new StrikeForecast { FromTerrain = TerrainAt(from), TargetTerrain = TerrainAt(target.Position) };
             double terrain = TerrainMultiplier(from, target.Position, ranged);
             f.TerrainMatters = terrain != 1.0;
+            f.Covered = ranged && IsCovered(target);
             int auraAttack, auraDefense;
             AurasAt(attacker, from, out auraAttack, out auraDefense);
 
-            double k = AttackDefenseMultiplier(attacker.EffectiveAttack - attacker.AuraAttack + auraAttack, target.EffectiveDefense) * terrain;
+            double k = AttackDefenseMultiplier(attacker.EffectiveAttack - attacker.AuraAttack + auraAttack, target.EffectiveDefense) * terrain * CoverMultiplier(target, ranged);
             if (attacker.IsRanged && !ranged) k *= 0.5;
             if (ranged && IsLongShot(attacker, target)) k *= LongRangeMultiplier;
             if (!ranged && HasRunUp(attacker, from)) k *= RunUpMultiplier;

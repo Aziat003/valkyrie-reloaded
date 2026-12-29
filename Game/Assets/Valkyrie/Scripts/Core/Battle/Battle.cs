@@ -208,7 +208,11 @@ namespace Valkyrie.Core.Battle
         /// <summary>Клетки, куда активный отряд может дойти (без текущей).</summary>
         public Dictionary<HexCoord, int> ReachableFor(BattleUnit u)
         {
-            return Grid.Reachable(u.Position, u.RootedRounds > 0 ? 0 : MoveOf(u), h => h != u.Position && IsOccupied(h));
+            int move = u.RootedRounds > 0 ? 0 : MoveOf(u);
+            if (!u.Def.Has(UnitTags.Phasing)) return Grid.Reachable(u.Position, move, h => h != u.Position && IsOccupied(h));
+            Dictionary<HexCoord, int> through = Grid.Reachable(u.Position, move, null); // сквозь отряды, но встать можно только на свободную клетку
+            foreach (BattleUnit other in Units) if (other != u && other.IsAlive) through.Remove(other.Position);
+            return through;
         }
 
         /// <summary>Все варианты ближней атаки: цель + клетка, с которой бить (включая текущую).</summary>
@@ -469,7 +473,7 @@ namespace Valkyrie.Core.Battle
             Dictionary<HexCoord, int> reach = ReachableFor(u);
             int steps;
             if (!reach.TryGetValue(target, out steps)) return false;
-            List<HexCoord> path = Grid.FindPath(u.Position, target, h => IsOccupied(h));
+            List<HexCoord> path = Grid.FindPath(u.Position, target, h => !u.Def.Has(UnitTags.Phasing) && IsOccupied(h));
             u.Position = target;
             _movedThisTurn = steps;
             UpdateAuras();
@@ -674,7 +678,7 @@ namespace Valkyrie.Core.Battle
         public int EstimateDamage(BattleUnit attacker, BattleUnit defender, bool ranged, HexCoord from)
         {
             double avg = (attacker.Def.DamageMin + attacker.Def.DamageMax) / 2.0 * attacker.Count;
-            double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * TerrainMultiplier(from, defender.Position, ranged);
+            double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * TerrainMultiplier(from, defender.Position, ranged) * CoverMultiplier(defender, ranged);
             if (attacker.IsRanged && !ranged) mult *= 0.5;
             if (ranged && IsLongShot(attacker, defender)) mult *= LongRangeMultiplier;
             if (ranged && attacker.Def.Has(UnitTags.DoubleShot)) mult *= 2;
@@ -693,7 +697,7 @@ namespace Valkyrie.Core.Battle
             if (kind == BattleEventType.Shoot && IsLongShot(attacker, defender)) dmg *= LongRangeMultiplier; // дальний выстрел
             if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= RunUpCells) dmg *= RunUpMultiplier; // разбег
 
-            dmg *= TerrainMultiplier(attacker.Position, defender.Position, kind == BattleEventType.Shoot);
+            dmg *= TerrainMultiplier(attacker.Position, defender.Position, kind == BattleEventType.Shoot) * CoverMultiplier(defender, kind == BattleEventType.Shoot);
 
             crit = attacker.Side == BattleSide.Player && Random.Chance(CritChance);
             if (crit) dmg *= 1.5;
