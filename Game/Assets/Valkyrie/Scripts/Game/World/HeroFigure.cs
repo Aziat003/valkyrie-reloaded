@@ -282,6 +282,7 @@ namespace Valkyrie.Game.World
             {
                 if (t.name == "ArmorPlate") _plate = t;
                 if (t.name == "ArmorLeather") _leather = t;
+                if (t.name == "Scabbard") _scabbard = t;
                 foreach (WeaponKind kind in System.Enum.GetValues(typeof(WeaponKind)))
                     if (_knows.Contains("Weapon") && (t.name == kind.ToString() || t.name == kind + "Back")) _arms[t.name] = t;
             }
@@ -360,7 +361,7 @@ namespace Valkyrie.Game.World
 
         private readonly HashSet<string> _knows = new HashSet<string>(); // параметры аниматора модели
         private readonly Dictionary<string, Transform> _arms = new Dictionary<string, Transform>();
-        private Transform _plate, _leather;
+        private Transform _plate, _leather, _scabbard;
         private int _tier;
         private bool _drawn, _isPlate, _armed, _handsFree = true;
 
@@ -384,6 +385,7 @@ namespace Valkyrie.Game.World
                 arm.Value.gameObject.SetActive(on);
                 if (on) foreach (Transform t in arm.Value) if (t.name.StartsWith("Tier")) t.gameObject.SetActive(t.name == "Tier" + _tier);
             }
+            if (_scabbard != null) _scabbard.gameObject.SetActive(_armed && WeaponKind == WeaponKind.Sword); // ножны нужны только мечу
             if (_knows.Contains("Weapon")) _animator.SetInteger("Weapon", _armed ? (int)WeaponKind : -1);
             if (_knows.Contains("Combat")) _animator.SetBool("Combat", _drawn);
         }

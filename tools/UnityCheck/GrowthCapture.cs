@@ -223,23 +223,37 @@ public class GrowthCapture : MonoBehaviour
     IEnumerator WindUp(bool stay)
     {
         string name = stay ? "stay" : "leave";
-        foreach (Squad q in R.Session.State.Army) q.Count = 40;
-        R.StartBattle("h_gate");
-        yield return SkipEvents();
-        yield return new WaitForSeconds(1f);
-        Battle b = R.CurrentBattle;
+        Battle b = null;
         BattleUnit brute = null;
-        float until = Time.time + 180f;
-        // Свои ждут в защите, пока корневик не подойдёт на две клетки и не замахнётся
-        while (brute == null && b.Outcome == BattleOutcome.InProgress && Time.time < until)
+        // Корневик может пасть раньше, чем замахнётся: числа боёв постоянные, пробуем несколько
+        for (uint seed = 1; seed <= 6 && brute == null; seed++)
         {
-            brute = b.Units.Find(u => u.IsAlive && u.WindUpCells != null);
+            R.Session.State.Random = new Valkyrie.Core.Util.GameRandom(seed);
+            foreach (Squad q in R.Session.State.Army) q.Count = 40;
+            R.StartBattle("h_gate");
+            yield return SkipEvents();
+            yield return new WaitForSeconds(1f);
+            b = R.CurrentBattle;
+            float limit = Time.time + 60f;
+            // Свои ждут в защите, пока корневик не подойдёт на две клетки и не замахнётся
+            while (b.Outcome == BattleOutcome.InProgress && Time.time < limit)
+            {
+                brute = b.Units.Find(u => u.IsAlive && u.WindUpCells != null);
+                if (brute != null) break;
+                if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
+                yield return null;
+            }
+            Debug.Log("CAP WINDUP seed " + seed + " seen " + (brute != null));
             if (brute != null) break;
-            if (b.IsPlayerTurn && !R.BattleView.Busy) b.Defend();
-            yield return null;
+            if (b.Outcome == BattleOutcome.InProgress) b.Retreat();
+            R.FinishBattle();
+            yield return SkipEvents();
+            R.CloseReport();
+            yield return SkipEvents();
         }
+        float until;
         Check(name + " wind-up seen", brute != null);
-        if (brute == null) { b.Retreat(); R.FinishBattle(); yield break; }
+        if (brute == null) yield break;
         var cells = new System.Collections.Generic.List<HexCoord>(brute.WindUpCells);
         Debug.Log("CAP WINDUP " + name + " cells " + string.Join(" ", cells.ConvertAll(c => c.ToString()).ToArray()) + " from " + brute.Position + " far " + HexCoord.Distance(brute.Position, cells[0]));
         yield return new WaitForSeconds(0.35f);

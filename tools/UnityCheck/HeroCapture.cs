@@ -164,6 +164,7 @@ public class HeroCapture : MonoBehaviour
             yield return Shot("06_" + w.Kind + "_dodge");
             yield return new WaitForSeconds(0.4f);
             R.SkirmishView.InputSource = null;
+            R.SkirmishView.End(); // иначе следующий снимок мира покажет застывший бой
         }
         Debug.Log("CAP ERRORS " + errors);
         Application.Quit();
