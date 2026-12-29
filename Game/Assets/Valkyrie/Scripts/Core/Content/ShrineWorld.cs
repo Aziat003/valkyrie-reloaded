@@ -22,8 +22,10 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("s_trail", "Блазни на верхней тропе", 150, 5, 5, S(DefaultContent.Haunt, 23), S(DefaultContent.MistHound, 16), S(DefaultContent.Haunt, 19), S(DefaultContent.RootBrute, 7)));
             c.Add(Enc("s_breakers", "Регулы ломают камни", 170, 8, 4, S(DefaultContent.Regul, 28), S(DefaultContent.RegulShield, 16), S(DefaultContent.RegulShooter, 20), S(DefaultContent.RegulMedic, 5)));
+            DefaultContent.Captives(c.Encounter("s_breakers"), 8);
             c.Add(Enc("s_guards", "Потревоженные стражи", 165, 0, 4, S(DefaultContent.StoneGuard, 11), S(DefaultContent.StoneGuard, 10), S(DefaultContent.StoneGuard, 10)));
-            c.Add(Enc("s_wind", "Псы с перевала", 155, 5, 4, S(DefaultContent.MistHound, 19), S(DefaultContent.Haunt, 19), S(DefaultContent.MistHound, 17)));
+            c.Add(Enc("s_wind", "Псы с перевала", 155, 5, 4, S(DefaultContent.MistHound, 21), S(DefaultContent.Haunt, 21), S(DefaultContent.MistHound, 18)));
+            DefaultContent.HoldOut(c.Encounter("s_wind"), 6);
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

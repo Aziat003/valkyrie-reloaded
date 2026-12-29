@@ -315,6 +315,13 @@ namespace Valkyrie.Core.Content
             return e;
         }
 
+        public const int CaptivesRounds = 4;
+
+        // Цели битв, где мало просто перебить всех
+        public static void Captives(EncounterDef e, int people) { e.Goal = BattleGoal.Captives; e.Captives = people; e.GoalRounds = CaptivesRounds; }
+        public static void Leader(EncounterDef e, string unitId) { e.Goal = BattleGoal.SlayLeader; e.LeaderId = unitId; }
+        public static void HoldOut(EncounterDef e, int rounds) { e.Goal = BattleGoal.Hold; e.GoalRounds = rounds; }
+
         private static EnemyStackDef E(string unit, int count) { return new EnemyStackDef(unit, count); }
 
         private static void AddEncounters(GameContent c)

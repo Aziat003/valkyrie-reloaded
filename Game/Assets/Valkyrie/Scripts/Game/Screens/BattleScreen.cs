@@ -57,6 +57,7 @@ namespace Valkyrie.Game.Screens
             DrawLog(b, side);
             DrawBottom(root, b, new Rect(16, Ui.Height - BottomHeight, Ui.Width - LogWidth - 40, BottomHeight - 16));
             view.DrawOverlay();
+            DrawGoal(b, field);
             HandleField(root, b, view, field);
             UpdateThreat(root, b, view);
             DrawHoverInfo(b, view, SelectedSpell(b));
@@ -147,6 +148,26 @@ namespace Valkyrie.Game.Screens
             if (Event.current.type != EventType.Repaint) return;
             _threatShown += Time.unscaledDeltaTime;
             if (_threatShown > ThreatReadTime) root.ThreatShown();
+        }
+
+        /// <summary>Чего добиваться в этой битве, если мало просто перебить всех.</summary>
+        private static void DrawGoal(Battle b, Rect field)
+        {
+            string text;
+            if (b.Goal == BattleGoal.SlayLeader)
+            {
+                BattleUnit leader = b.Get(b.LeaderUnitId);
+                text = "Сразите вожака: " + (leader != null ? leader.DisplayName : "") + ". Остальные разбегутся";
+            }
+            else if (b.Goal == BattleGoal.Hold) text = "Продержитесь. Осталось раундов: " + b.GoalRoundsLeft;
+            else if (b.Goal != BattleGoal.Captives) return;
+            else if (b.CaptivesFreed) text = "Пленные свободны. Добейте врагов";
+            else if (b.CaptivesAt.HasValue) text = "Встаньте рядом с пленными. Осталось раундов: " + b.GoalRoundsLeft;
+            else text = "Пленных увели. Добейте врагов";
+            float w = Ui.Center.CalcSize(new GUIContent(text)).x + 32f;
+            var r = new Rect(field.center.x - w / 2f, field.y + 4, w, 30);
+            Ui.Fill(r, new Color(0.02f, 0.02f, 0.03f, 0.8f));
+            GUI.Label(r, Ui.Colored(text, Ui.Accent), Ui.Center);
         }
 
         private static void DrawTip(GameRoot root, Rect r)
@@ -245,7 +266,7 @@ namespace Valkyrie.Game.Screens
                 (u.Side == BattleSide.Player ? Ui.Colored("Ваш ход: ", Ui.Active) : Ui.Colored("Ход врага: ", Ui.EnemyColor)) +
                 CountedName(u) + "   " +
                 Ui.Colored("атк " + u.EffectiveAttack + " / защ " + u.EffectiveDefense + " / урон " + u.Def.DamageMin + "–" + u.Def.DamageMax +
-                           " / ход " + u.Def.Move + (u.IsRanged ? " / стрелок: дальше " + Battle.LongRange + " клеток урон вдвое меньше" : ""), Ui.Muted);
+                           " / ход " + b.MoveOf(u) + (u.IsRanged ? " / стрелок: дальше " + Battle.LongRange + " клеток урон вдвое меньше" : ""), Ui.Muted);
             GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 28), who, Ui.Label);
             GUI.Label(new Rect(r.x + 14, r.y + 36, r.width - 28, 24),
                 "Мана героя: " + b.HeroMana + "   Мораль: " + b.Morale + (b.MoraleSpeedBonus != 0 ? " (скорость " + (b.MoraleSpeedBonus > 0 ? "+" : "") + b.MoraleSpeedBonus + ")" : "") +
@@ -313,7 +334,7 @@ namespace Valkyrie.Game.Screens
                 return;
             }
             string text = "<b>" + CountedName(t) + "</b>\nздоровье " + t.TotalHealth + (t.Def.IsSingle ? " из " + t.MaxHealth : " (" + t.MaxHealth + " на воина)") + "\nатк " + t.EffectiveAttack + " / защ " + t.EffectiveDefense +
-                          " / урон " + t.Def.DamageMin + "–" + t.Def.DamageMax + " / ход " + t.Def.Move + " / скор " + b.EffectiveSpeed(t);
+                          " / урон " + t.Def.DamageMin + "–" + t.Def.DamageMax + " / ход " + b.MoveOf(t) + " / скор " + b.EffectiveSpeed(t);
             string forecast = b.IsPlayerTurn && t.Side == BattleSide.Enemy ? (spell != null ? SpellText(b, spell, t) : StrikeText(b, view, t)) : null;
             if (forecast != null) text += "\n" + forecast;
             foreach (string ability in t.Def.AbilityLines()) text += "\n• " + ability;

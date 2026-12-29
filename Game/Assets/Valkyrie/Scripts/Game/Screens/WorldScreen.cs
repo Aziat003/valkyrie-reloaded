@@ -233,14 +233,16 @@ namespace Valkyrie.Game.Screens
         {
             FoePackDef foe = view.Contact;
             EncounterDef enc = root.Session.Content.Encounter(foe.EncounterId);
-            Rect r = Question(enc.Name);
+            string goal = enc.GoalText;
+            Rect r = Question(enc.Name, goal != null ? 56 : 0);
             var parts = new List<string>();
             foreach (EnemyStackDef s in enc.Enemies) parts.Add(root.Session.Content.Unit(s.UnitId).NamePlural + " ×" + s.Count);
             double threat = w.Threat(foe);
             int share = w.IsDefeated(foe) ? 2 : 1; // новая стая на месте разбитой
             string text = Ui.Colored(string.Join(", ", parts.ToArray()), Ui.Bad) + "\nПо силе: " + ThreatText(threat) +
                           "\nНаграда: " + enc.RewardGold / share + " золота" + (enc.RewardProvisions / share > 0 ? ", " + enc.RewardProvisions / share + " провизии" : "");
-            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110), text, Ui.Center);
+            if (goal != null) text += "\n" + Ui.Colored(goal, Ui.Accent);
+            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, r.height - 148), text, Ui.Center);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 200, 54), "В бой!", root.Session.CanFight, Ui.BigButton))
             {
                 view.Contact = null;
@@ -294,10 +296,10 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(r.xMax - 310, r.yMax - 76, 270, 54), "Остаться", true, Ui.BigButton)) _exit = null;
         }
 
-        private static Rect Question(string title)
+        private static Rect Question(string title, float extra = 0f)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.35f));
-            var r = new Rect(Ui.Width / 2 - 340, Ui.Height / 2 - 140, 680, 270);
+            var r = new Rect(Ui.Width / 2 - 340, Ui.Height / 2 - 140, 680, 270 + extra);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 42), title, new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             return r;

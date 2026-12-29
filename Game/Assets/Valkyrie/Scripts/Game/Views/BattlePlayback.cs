@@ -342,6 +342,11 @@ namespace Valkyrie.Game.Views
                     GameAudio.Play(t != null ? Sfx.Horn : Sfx.Swing, 0.5f);
                     _pause = 0.45f;
                     break;
+                case BattleEventType.Captives:
+                    AddPopup(a.At, "Пленные свободны!", Ui.Good);
+                    GameAudio.Play(Sfx.Horn, 0.7f);
+                    _pause = 0.4f;
+                    break;
                 case BattleEventType.Wait:
                     AddPopup(a.At, "Ждут", Ui.Muted);
                     _pause = 0.1f;

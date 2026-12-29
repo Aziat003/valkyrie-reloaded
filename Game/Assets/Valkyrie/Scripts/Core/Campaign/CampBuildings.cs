@@ -40,7 +40,7 @@ namespace Valkyrie.Core.Campaign
                 .Add(StructureKind.StandingStone, 0f, 3.4f, 180f, 0.8f, 0.8f).Add(StructureKind.StandingStone, 3.2f, 1f, 252f, 0.8f, 0.7f)
                 .Add(StructureKind.StandingStone, 2f, -2.8f, 324f, 0.8f, 0.75f).Add(StructureKind.StandingStone, -2f, -2.8f, 36f, 0.8f, 0.7f)
                 .Add(StructureKind.StandingStone, -3.2f, 1f, 108f, 0.8f, 0.75f).Add(StructureKind.Campfire, 0f, 0f, 0f, 0.9f),
-            new CampBuildingDef { Id = Watch, Site = 1, Name = "Сторожевая вышка", Rule = "Врага видно заранее: в первом раунде все ваши отряды ходят раньше чужих." }
+            new CampBuildingDef { Id = Watch, Site = 1, Name = "Сторожевая вышка", Rule = "Врага видно заранее: в первом раунде все ваши отряды ходят раньше чужих и на клетку дальше." }
                 .Add(StructureKind.Watchtower, 0f, 0f, 60f, 2f),
             new CampBuildingDef { Id = Stable, Site = 2, Name = "Конный двор", Rule = "Отступление из битвы больше не стоит жизней: отход прикрывают конные." }
                 .Add(StructureKind.HitchingPost, -2f, -2f, 0f, 0.9f).Add(StructureKind.HitchingPost, 2f, -2f, 0f, 0.9f)

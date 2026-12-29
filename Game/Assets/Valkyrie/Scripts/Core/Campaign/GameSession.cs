@@ -520,6 +520,8 @@ namespace Valkyrie.Core.Campaign
         /// <summary>Идёт бой со стаей, которая забрела на место уже разбитой: награда и опыт вдвое меньше.</summary>
         [NonSerialized] public bool RepeatFight;
 
+        public const int CaptivesMorale = 6; // войско радо, что своих отбили
+
         /// <summary>Перенести итоги боя в армию: потери, раненые, опыт, ветераны, мораль, награда.</summary>
         public BattleReport FinishBattle(Battle.Battle battle)
         {
@@ -617,6 +619,16 @@ namespace Valkyrie.Core.Campaign
                 UnlockRecruits(report.Messages);
                 string trophy = share == 1 ? TakeTrophy(enc, node.EncounterId == enc.Id) : null;
                 if (trophy != null) report.Messages.Add(trophy);
+                if (share == 1 && enc.Goal == BattleGoal.Captives)
+                {
+                    if (battle.CaptivesFreed || battle.CaptivesAt.HasValue) // дошли до них или перебили охрану раньше срока
+                    {
+                        AddRecruits(DefaultContent.Spearman, enc.Captives);
+                        moraleDelta += CaptivesMorale;
+                        report.Messages.Add("Пленные свободны: " + enc.Captives + ". Мораль +" + CaptivesMorale + ", а в стойбище их можно позвать в копейщики.");
+                    }
+                    else report.Messages.Add("Пленных увели. Спасти их не успели.");
+                }
                 if (share == 1) ApplyEffects(enc.OnVictory, report.Messages);
             }
             else

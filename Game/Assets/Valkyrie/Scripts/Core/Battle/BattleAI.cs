@@ -74,7 +74,7 @@ namespace Valkyrie.Core.Battle
             }
 
             HexCoord step;
-            if (TryApproach(battle, u, out step) && battle.MoveTo(step)) return;
+            if (!battle.LeaderStays(u) && TryApproach(battle, u, out step) && battle.MoveTo(step)) return;
 
             battle.Defend();
         }

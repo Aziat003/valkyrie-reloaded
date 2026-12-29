@@ -30,6 +30,8 @@ namespace Valkyrie.Tests
             RunCampaigns(true);
         }
 
+        private const int CampRuns = 100; // на двадцати прогонах разброс больше самой разницы между постройками
+
         /// <summary>С постройками легче, но ни один набор не должен решать кампанию за игрока.</summary>
         [Test]
         public void Bot_WithCampBuildings_IsNotWorse_ButStillPaysInBlood()
@@ -40,17 +42,17 @@ namespace Valkyrie.Tests
             var killed = new int[sets.Length];
             for (int i = 0; i < sets.Length; i++)
             {
-                for (uint seed = 1; seed <= 20; seed++)
+                for (uint seed = 1; seed <= CampRuns; seed++)
                 {
                     string summary;
                     if (PlayCampaign(content, seed, out summary, false, sets[i])) wins[i]++;
                     killed[i] += int.Parse(summary.Split(new[] { "погибло воинов " }, System.StringSplitOptions.None)[1].Split(',')[0]);
                 }
-                TestContext.WriteLine((sets[i] == null ? "без построек" : string.Join("+", sets[i])) + ": побед " + wins[i] + "/20, погибло в среднем " + killed[i] / 20);
+                TestContext.WriteLine((sets[i] == null ? "без построек" : string.Join("+", sets[i])) + ": побед " + wins[i] + "/" + CampRuns + ", погибло в среднем " + killed[i] / CampRuns);
             }
             for (int i = 1; i < sets.Length; i++)
             {
-                Assert.GreaterOrEqual(wins[i], wins[0] - 1);
+                Assert.GreaterOrEqual(wins[i], wins[0] - CampRuns / 20);
                 Assert.Greater(killed[i], killed[0] / 3, "Набор построек почти убирает потери: игра станет пустой");
             }
         }

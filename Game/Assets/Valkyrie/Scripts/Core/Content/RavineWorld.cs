@@ -24,6 +24,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("v_scouts", "Конный разъезд Регулов", 255, 6, 3, S(DefaultContent.RegulRider, 13), S(DefaultContent.Regul, 28), S(DefaultContent.RegulShooter, 23), S(DefaultContent.RegulRider, 12)));
             c.Add(Enc("v_gully", "Мглистые псы в расщелине", 260, 0, 6, S(DefaultContent.MistHound, 18), S(DefaultContent.Haunt, 23), S(DefaultContent.RootBrute, 8), S(DefaultContent.MistHound, 17), S(DefaultContent.Haunt, 17)));
             c.Add(Enc("v_rear", "Заслон на восточной дороге", 265, 8, 4, S(DefaultContent.Regul, 32), S(DefaultContent.RegulWarden, 14), S(DefaultContent.RegulShield, 19), S(DefaultContent.RegulShooter, 26), S(DefaultContent.RegulMedic, 5)));
+            DefaultContent.Leader(c.Encounter("v_rear"), DefaultContent.RegulWarden);
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)

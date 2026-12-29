@@ -22,6 +22,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("g_embers", "Мракуны в золе", 135, 4, 5, S(DefaultContent.EmberImp, 14), S(DefaultContent.Darkling, 21), S(DefaultContent.EmberImp, 12)));
             c.Add(Enc("g_creek", "Блазни у тёмного ручья", 145, 0, 5, S(DefaultContent.Haunt, 14), S(DefaultContent.AshThrower, 12), S(DefaultContent.Darkling, 21), S(DefaultContent.RootBrute, 4)));
+            DefaultContent.Leader(c.Encounter("g_creek"), DefaultContent.RootBrute);
             c.Add(Enc("g_patrol", "Дозор Регулов на восточной дороге", 155, 5, 4, S(DefaultContent.Regul, 20), S(DefaultContent.RegulShooter, 15), S(DefaultContent.Regul, 18)));
         }
 

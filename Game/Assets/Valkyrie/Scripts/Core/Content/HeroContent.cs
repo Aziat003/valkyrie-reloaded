@@ -33,7 +33,7 @@ namespace Valkyrie.Core.Content
             // Трофеи: падают с врагов и меняют саму битву
             Trophy(c, "gear_hide", GearSlot.Armor, GearRarity.Rare, "Шкура мглистого пса", "Отступление проходит без потерь.", GearPower.SafeRetreat, DefaultContent.MistHound).Stamina = 0.15f;
             Trophy(c, "gear_root", GearSlot.Armor, GearRarity.Special, "Корневой нагрудник", "Рядом с ним страх не отнимает ход у войска.", GearPower.Fearless, DefaultContent.RootBrute).Health = 40;
-            Trophy(c, "gear_horn", GearSlot.Charm, GearRarity.Rare, "Рог дозорного", "В первом раунде всё войско ходит раньше врагов.", GearPower.FirstMove, DefaultContent.Regul, DefaultContent.RegulRider);
+            Trophy(c, "gear_horn", GearSlot.Charm, GearRarity.Rare, "Рог дозорного", "В первом раунде всё войско ходит раньше врагов и на клетку дальше.", GearPower.FirstMove, DefaultContent.Regul, DefaultContent.RegulRider);
             Trophy(c, "gear_coal", GearSlot.Charm, GearRarity.Rare, "Негаснущий уголь", "Молния вполсилы задевает и врагов рядом с целью.", GearPower.LightningSpreads, DefaultContent.EmberImp, DefaultContent.AshThrower);
             Trophy(c, "gear_tear", GearSlot.Charm, GearRarity.Rare, "Слеза топляка", "После победы больше павших оказываются ранеными, их можно вылечить.", GearPower.MoreWounded, DefaultContent.Drowned);
             Trophy(c, "gear_key", GearSlot.Charm, GearRarity.Special, "Ключ надсмотрщика", "Первое заклинание в каждой битве даром.", GearPower.FreeSpell, DefaultContent.RegulWarden);

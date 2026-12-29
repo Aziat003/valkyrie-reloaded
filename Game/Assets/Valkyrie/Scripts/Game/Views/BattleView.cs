@@ -325,6 +325,7 @@ namespace Valkyrie.Game.Views
                 if (_battle.Grid.IsBlocked(h)) c = rim = Color.clear;
                 if (Reachable.Contains(h)) c = new Color(0.36f, 0.58f, 0.86f, 0.30f);
                 if (Threat.Contains(h)) c = Reachable.Contains(h) ? new Color(0.76f, 0.74f, 0.42f, 0.42f) : new Color(0.88f, 0.66f, 0.12f, 0.30f);
+                if (_battle.CaptivesAt.HasValue && _battle.CaptivesAt.Value == h) c = new Color(0.20f, 0.85f, 0.70f, 0.40f + 0.12f * Mathf.Sin(Time.time * 3f)); // здесь держат пленных
                 if (_battle.IsMarked(h)) c = new Color(0.95f, 0.08f, 0.10f, 0.42f + 0.18f * Mathf.Sin(Time.time * 6f)); // сюда придётся удар с замаха
                 if (Targets.Contains(h)) c = new Color(0.86f, 0.20f, 0.15f, 0.45f);
                 if (FarTargets.Contains(h)) c = new Color(0.92f, 0.52f, 0.15f, 0.42f);
@@ -448,12 +449,19 @@ namespace Valkyrie.Game.Views
                 Ui.Fill(new Rect(countRect.x - 2, countRect.y - 2, countRect.width + 4, countRect.height + 4), (u.IsVeteran ? Ui.Accent : new Color(0.03f, 0.03f, 0.04f, 0.9f)) * new Color(1f, 1f, 1f, strong));
                 Ui.Fill(countRect, side);
                 GUI.Label(countRect, Ui.Colored(plate, new Color(1f, 1f, 1f, 0.3f + 0.7f * strong)), Ui.SmallCenter);
-                string mark = StatusMark(u);
+                string mark = (_battle.IsLeader(u) ? Ui.Colored("вожак ", Ui.Accent) : "") + StatusMark(u);
                 if (mark.Length == 0) continue;
                 float w = Ui.SmallCenter.CalcSize(new GUIContent(mark)).x + 8f;
                 var status = new Rect(g.x - w / 2f, g.y - 35, w, 20);
                 Ui.Fill(status, new Color(0, 0, 0, 0.75f));
                 GUI.Label(status, mark, Ui.SmallCenter);
+            }
+            if (_battle.CaptivesAt.HasValue)
+            {
+                Vector2 g = GuiOf(World(_battle.CaptivesAt.Value));
+                var held = new Rect(g.x - 42, g.y - 10, 84, 20);
+                Ui.Fill(held, new Color(0.03f, 0.22f, 0.18f, 0.9f));
+                GUI.Label(held, "Пленные", Ui.SmallCenter);
             }
             if (StrikeFrom.HasValue && Hovered.HasValue) DrawStrikeArrow(StrikeFrom.Value, Hovered.Value);
             // Свежие числа стоят у отряда, прежние поднимаются над ними и не ложатся друг на друга

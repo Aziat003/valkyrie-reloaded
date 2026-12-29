@@ -30,7 +30,8 @@ namespace Valkyrie.Core.Battle
         Defend,
         Panic,
         End,
-        WindUp
+        WindUp,
+        Captives
     }
 
     /// <summary>Событие боя для отрисовки: View читает новые события и показывает их.</summary>
@@ -199,10 +200,15 @@ namespace Valkyrie.Core.Battle
             return u.IsRanged && u.BlindRounds <= 0 && !HasAdjacentEnemy(u);
         }
 
+        public const int FirstMoveCells = 1;
+
+        /// <summary>Сколько клеток отряд пройдёт за ход. Кто застал врага врасплох, в первом раунде идёт дальше.</summary>
+        public int MoveOf(BattleUnit u) { return u.Def.Move + (PlayerFirst && Round == 1 && u.Side == BattleSide.Player ? FirstMoveCells : 0); }
+
         /// <summary>Клетки, куда активный отряд может дойти (без текущей).</summary>
         public Dictionary<HexCoord, int> ReachableFor(BattleUnit u)
         {
-            return Grid.Reachable(u.Position, u.RootedRounds > 0 ? 0 : u.Def.Move, h => h != u.Position && IsOccupied(h));
+            return Grid.Reachable(u.Position, u.RootedRounds > 0 ? 0 : MoveOf(u), h => h != u.Position && IsOccupied(h));
         }
 
         /// <summary>Все варианты ближней атаки: цель + клетка, с которой бить (включая текущую).</summary>
@@ -302,7 +308,9 @@ namespace Valkyrie.Core.Battle
 
         private void StartRound()
         {
+            if (HeldOut()) return;
             Round++;
+            LoseCaptives();
             HeroCastThisRound = false;
             foreach (BattleUnit u in Units)
             {
@@ -416,6 +424,7 @@ namespace Valkyrie.Core.Battle
             {
                 BattleUnit a = Get(_queue[0]);
                 if (a != null) a.HasActed = true;
+                FreeCaptives(a);
                 _queue.RemoveAt(0);
             }
             BeginTurn();
@@ -424,7 +433,7 @@ namespace Valkyrie.Core.Battle
         private bool CheckEnd()
         {
             if (Outcome != BattleOutcome.InProgress) return true;
-            if (CountAlive(BattleSide.Enemy) == 0) Finish(BattleOutcome.PlayerWon);
+            if (CountAlive(BattleSide.Enemy) == 0 || LeaderSlain()) Finish(BattleOutcome.PlayerWon);
             else if (CountAlive(BattleSide.Player) == 0) Finish(BattleOutcome.PlayerLost);
             return Outcome != BattleOutcome.InProgress;
         }

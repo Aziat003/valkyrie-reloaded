@@ -32,6 +32,8 @@ namespace Valkyrie.Core.Battle
                 Fearless = state.Settlement.Buildings.Contains(CampBuildings.Memory) || GameSession.Wears(content, state, GearPower.Fearless),
                 LightningSpreads = GameSession.Wears(content, state, GearPower.LightningSpreads)
             };
+            battle.Goal = encounter.Goal;
+            battle.GoalRounds = encounter.GoalRounds;
             battle.HeroIsDown = skirmish != null && skirmish.Outcome == SkirmishOutcome.Fallen && string.IsNullOrEmpty(skirmish.ChampionId);
             foreach (string spellId in state.Hero.Spells)
             {
@@ -120,7 +122,9 @@ namespace Valkyrie.Core.Battle
                     battle.SkirmishExperience += skirmish.LossesByStack[i] * def.ExperienceValue;
                 }
                 if (count <= 0) continue;
-                int col = def.IsRanged || def.Has(UnitTags.Boss) ? Columns - 1 : Columns - 2;
+                bool leader = encounter.Goal == BattleGoal.SlayLeader && e.UnitId == encounter.LeaderId;
+                if (leader) battle.LeaderUnitId = nextId;
+                int col = leader || def.IsRanged || def.Has(UnitTags.Boss) ? Columns - 1 : Columns - 2;
                 battle.Units.Add(new BattleUnit
                 {
                     Id = nextId++,
@@ -140,6 +144,8 @@ namespace Valkyrie.Core.Battle
 
             PlaceObstacles(battle, encounter.Obstacles, rng);
             PlaceTerrain(battle, new GameRandom(rng.State ^ 0x5bd1e995u));
+            if (battle.LeaderUnitId < 0 && battle.Goal == BattleGoal.SlayLeader) battle.Goal = BattleGoal.Rout; // вожака сразили ещё в личном бою
+            if (battle.Goal == BattleGoal.Captives) PlaceCaptives(battle, new GameRandom(rng.State ^ 0x27d4eb2du));
             return battle;
         }
 
@@ -193,6 +199,18 @@ namespace Valkyrie.Core.Battle
                 battle.Terrain[h] = placed < Hills ? BattleTerrain.Hill : BattleTerrain.Thicket;
                 placed++;
             }
+        }
+
+        /// <summary>Пленных держат у дальнего края, за спинами врагов.</summary>
+        private static void PlaceCaptives(Battle battle, GameRandom rng)
+        {
+            var free = new List<HexCoord>();
+            for (int row = 0; row < Rows; row++)
+            {
+                HexCoord h = HexCoord.FromOffset(Columns - 1, row);
+                if (!battle.Grid.IsBlocked(h) && !battle.IsOccupied(h)) free.Add(h);
+            }
+            if (free.Count > 0) battle.CaptivesAt = free[rng.Range(0, free.Count - 1)];
         }
 
         /// <summary>Препятствия не должны отрезать отряды друг от друга.</summary>

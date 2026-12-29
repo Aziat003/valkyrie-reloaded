@@ -23,8 +23,10 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("l_pickets", "Дозор на подходе к лагерю", 270, 8, 4, S(DefaultContent.Regul, 39), S(DefaultContent.RegulWarden, 17), S(DefaultContent.RegulShield, 22), S(DefaultContent.RegulShooter, 29), S(DefaultContent.RegulRider, 16)));
             c.Add(Enc("l_hounds", "Стая из тумана", 275, 0, 5, S(DefaultContent.MistHound, 27), S(DefaultContent.Haunt, 31), S(DefaultContent.RootBrute, 12), S(DefaultContent.MistHound, 26), S(DefaultContent.AshThrower, 20)));
+            DefaultContent.HoldOut(c.Encounter("l_hounds"), 6);
             c.Add(Enc("l_drowned", "Топляки у большой воды", 280, 6, 5, S(DefaultContent.Drowned, 23), S(DefaultContent.Darkling, 44), S(DefaultContent.Haunt, 29), S(DefaultContent.Drowned, 22)));
             c.Add(Enc("l_dock", "Охрана причала", 285, 10, 4, S(DefaultContent.RegulWarden, 20), S(DefaultContent.Regul, 44), S(DefaultContent.RegulShield, 24), S(DefaultContent.RegulShooter, 33), S(DefaultContent.RegulMedic, 9)));
+            DefaultContent.Leader(c.Encounter("l_dock"), DefaultContent.RegulWarden);
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)
