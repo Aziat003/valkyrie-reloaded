@@ -238,6 +238,9 @@ namespace Valkyrie.Game.World
         private Transform _leftHand;
         /// <summary>Кисть, в которой повод. Пусто, если всадника не видно или в левой руке лук.</summary>
         public Transform ReinHand { get { return Seated && !_plainShown && !(_drawn && WeaponKind == WeaponKind.Bow) ? _leftHand : null; } }
+        private readonly Transform[] _tread = new Transform[2];
+        /// <summary>Подушечка стопы верхом, 0 левая: сюда приходит стремя. Пусто, если у модели такой точки нет.</summary>
+        public Transform Tread(int side) { return Seated && !_plainShown ? _tread[side] : null; }
         /// <summary>У модели свой топор, рисовать его из кода не нужно.</summary>
         public bool HasOwnAxe { get { return _ownAxe != null; } }
         /// <summary>Как повернуть инструмент из кода в этой кисти: у некоторых моделей рукоять смотрит в обратную сторону, судим по их собственному топору.</summary>
@@ -272,6 +275,8 @@ namespace Valkyrie.Game.World
             }
             foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
                 if (t.name == "ReinHand" || t.name == "LeftHand" && _leftHand == null) _leftHand = t; // своя точка хвата точнее запястья
+                else if (t.name == "TreadL") _tread[0] = t;
+                else if (t.name == "TreadR") _tread[1] = t;
             if (_canChop)
                 foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
                 {

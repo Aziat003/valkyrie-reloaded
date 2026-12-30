@@ -27,6 +27,8 @@ namespace Valkyrie.Game.World
             {
                 if (t.name == "Saddle") at = t;
                 if (t.name == "ReinGrip") { _rein = t; _reinRest = t.localPosition; }
+                int side = t.name == "StirrupL" ? 0 : t.name == "StirrupR" ? 1 : -1;
+                if (side >= 0) { _stirrup[side] = t; _stirrupRest[side] = t.localPosition; }
             }
             Saddle.SetPositionAndRotation(at.position, transform.rotation);
             Saddle.SetParent(at, true); // с прежним поворотом и размером, как бы ни была повёрнута кость
@@ -36,20 +38,30 @@ namespace Valkyrie.Game.World
         // Поводья: у готового коня это кость ReinGrip, где сходятся концы. Пока всадник держит повод, она в его левой кисти, иначе лежит на луке седла
         private Transform _rein;
         private Vector3 _reinRest;
+        // Стремена StirrupL и StirrupR поднимаются к стопам всадника: конь один, а ноги у всех разной длины
+        private readonly Transform[] _stirrup = new Transform[2];
+        private readonly Vector3[] _stirrupRest = new Vector3[2];
         private HeroFigure _rider;
         private int _seated = -1;
 
         private void LateUpdate()
         {
-            if (_rein == null) return;
+            if (_rein == null && _stirrup[0] == null && _stirrup[1] == null) return;
             if (_seated != Saddle.childCount)
             {
                 _seated = Saddle.childCount;
                 _rider = Saddle.GetComponentInChildren<HeroFigure>();
             }
-            Transform hand = _rider != null ? _rider.ReinHand : null;
-            if (hand != null) _rein.position = hand.position;
-            else _rein.localPosition = _reinRest;
+            Hold(_rein, _rider != null ? _rider.ReinHand : null, _reinRest);
+            for (int i = 0; i < 2; i++) Hold(_stirrup[i], _rider != null ? _rider.Tread(i) : null, _stirrupRest[i]);
+        }
+
+        /// <summary>Только по положению: поворот остаётся от седла.</summary>
+        private static void Hold(Transform part, Transform at, Vector3 rest)
+        {
+            if (part == null) return;
+            if (at != null) part.position = at.position;
+            else part.localPosition = rest;
         }
 
         /// <summary>speed — метры в секунду.</summary>
