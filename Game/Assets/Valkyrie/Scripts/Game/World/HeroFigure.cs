@@ -252,6 +252,7 @@ namespace Valkyrie.Game.World
             _plain = PlainParts();
             _model = Instantiate(prefab, transform, false).transform;
             _model.gameObject.AddComponent<ReadyModel>();
+            Blinker.Attach(_model);
             _animator = _model.GetComponentInChildren<Animator>();
             if (_animator != null)
             {
