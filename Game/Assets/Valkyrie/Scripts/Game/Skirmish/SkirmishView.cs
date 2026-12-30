@@ -33,6 +33,7 @@ namespace Valkyrie.Game.Skirmishes
             public Renderer Eyes;      // null, если у модели нет светящихся глаз
             public FoeModel Model;     // готовая модель или null: тогда фигуру двигает код
             public WorldPoint From;    // где стоял в прошлом кадре
+            public Vector3 Flow;       // сглаженный ход, м/с
             public float Side;         // скорость вбок, если идёт в основном вбок: минус влево
             public FoeAction Was;      // что делал в прошлом кадре
             public bool Struck;        // только что получил удар
@@ -662,7 +663,8 @@ namespace Valkyrie.Game.Skirmishes
                 // Наклоны и подскоки уже есть в движениях модели, от кода остаётся бросок вперёд
                 if (f.Action == FoeAction.Windup) forward = 0.9f * room * PoseModel(a);
                 else PoseModel(a);
-                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt, f.IsAlive && a.Arrive >= 1f, Sideways(a, facing));
+                Track(a, facing, dt);
+                a.Model.Move(a.Flow.magnitude, dt, f.IsAlive && a.Arrive >= 1f, a.Side);
                 a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
                 a.Root.localRotation = f.IsAlive ? facing : FoeModel.LieOn(Ground(f.Position), facing, _map.StandHeight, f.ActionTime, a.Root.lossyScale.y);
                 return;
@@ -672,16 +674,26 @@ namespace Valkyrie.Game.Skirmishes
             a.Root.localRotation = facing * Quaternion.Euler(pitch - a.Flinch * 14f, 0f, Mathf.Sin(a.Phase) * 3f);
         }
 
-        /// <summary>Скорость вбок, если враг сам идёт в основном вбок. Толчок от удара шагом не считается.</summary>
-        private static float Sideways(FoeActor a, Quaternion facing)
+        /// <summary>
+        /// Куда и как быстро враг идёт сам: толчок от удара шагом не считается. Ход сглажен, а вбок и прямо меняются с запасом,
+        /// иначе на краю круга, где враги то подходят, то обходят, ноги дёргались бы каждый кадр.
+        /// </summary>
+        private static void Track(FoeActor a, Quaternion facing, float dt)
         {
             SkirmishFoe f = a.Foe;
             var step = new Vector3(f.Position.X - a.From.X, 0f, f.Position.Z - a.From.Z);
             a.From = f.Position;
-            if (f.Action != FoeAction.Approach || f.Moving < 0.3f) return a.Side = 0f;
-            if (step.sqrMagnitude < 1e-8f) return a.Side; // время остановлено на сильном ударе
-            float across = Vector3.Dot(step.normalized, facing * Vector3.right);
-            return a.Side = Mathf.Abs(across) < 0.8f ? 0f : across * f.Moving;
+            if (f.Action != FoeAction.Approach || f.Moving < 0.3f)
+            {
+                a.Flow = Vector3.zero;
+                a.Side = 0f;
+                return;
+            }
+            if (dt <= 0f || step.sqrMagnitude < 1e-8f) return; // время остановлено на сильном ударе
+            Vector3 pace = Vector3.ClampMagnitude(step / dt, f.Moving);
+            a.Flow = a.Flow == Vector3.zero ? pace : Vector3.Lerp(a.Flow, pace, 1f - Mathf.Exp(-8f * dt)); // с места враг трогается сразу в полную скорость
+            float across = Vector3.Dot(a.Flow, facing * Vector3.right);
+            a.Side = Mathf.Abs(across) < (a.Side != 0f ? 0.55f : 0.8f) * a.Flow.magnitude ? 0f : across;
         }
 
         /// <summary>Запустить движение готовой модели, когда враг сменил действие. Возвращает, насколько начался бросок.</summary>

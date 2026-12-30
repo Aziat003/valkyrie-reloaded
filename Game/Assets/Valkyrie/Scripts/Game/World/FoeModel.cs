@@ -9,12 +9,13 @@ namespace Valkyrie.Game.World
     public class FoeModel : ReadyModel
     {
         /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
-        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, SideSpeed = 1.6f;
+        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.4f, SideSpeed = 1.6f;
         private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
         private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
+        private bool _runs;
         private bool _sidesteps; // умеет шагать боком: параметр Side, минус влево
 
         /// <summary>Модель Resources/Models/&lt;id&gt; под пустым объектом, чтобы размер фигуры задавали снаружи. null, если её нет.</summary>
@@ -47,10 +48,10 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Шаг или бег и во сколько раз быстрее играть клип, чтобы ступни не скользили. Возвращает значение для Speed.</summary>
-        public static float Gait(float speed, float scale, out float rate)
+        public static float Gait(float speed, float scale, out float rate, float runFrom = RunFrom)
         {
             speed /= Mathf.Max(0.01f, scale);
-            float clip = speed < RunFrom ? WalkSpeed : RunSpeed;
+            float clip = speed < runFrom ? WalkSpeed : RunSpeed;
             rate = speed < 0.3f ? 1f : speed / clip;
             return speed < 0.3f ? 0f : clip;
         }
@@ -67,7 +68,9 @@ namespace Valkyrie.Game.World
         public void Move(float speed, float dt, bool planted = true, float side = 0f)
         {
             if (_animator == null) return;
-            float pace, gait = Gait(speed, transform.lossyScale.y, out pace);
+            // Запас вокруг границы: на скорости около неё ноги не мечутся между шагом и бегом
+            float pace, gait = Gait(speed, transform.lossyScale.y, out pace, _runs ? RunFrom - RunSpare : RunFrom + RunSpare);
+            _runs = gait > WalkSpeed;
             if (_sidesteps)
             {
                 bool sideways = Mathf.Abs(side) > 0.3f;
