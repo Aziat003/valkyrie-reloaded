@@ -9,7 +9,7 @@ namespace Valkyrie.Game.World
     public class FoeModel : ReadyModel
     {
         /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
-        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.4f, SideSpeed = 1.6f;
+        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.7f, SideSpeed = 1.6f;
         private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
@@ -68,8 +68,8 @@ namespace Valkyrie.Game.World
         public void Move(float speed, float dt, bool planted = true, float side = 0f)
         {
             if (_animator == null) return;
-            // Запас вокруг границы: на скорости около неё ноги не мечутся между шагом и бегом
-            float pace, gait = Gait(speed, transform.lossyScale.y, out pace, _runs ? RunFrom - RunSpare : RunFrom + RunSpare);
+            // С бега на шаг переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
+            float pace, gait = Gait(speed, transform.lossyScale.y, out pace, _runs ? RunFrom - RunSpare : RunFrom);
             _runs = gait > WalkSpeed;
             if (_sidesteps)
             {
