@@ -82,6 +82,14 @@ namespace Valkyrie.Game.World
 
         private static readonly Dictionary<PropKind, GameObject[]> ReadyProps = new Dictionary<PropKind, GameObject[]>();
 
+        /// <summary>Наклон по земле под постройкой, не круче 12 градусов.</summary>
+        private static Quaternion LieOnGround(StructureDef s, WorldMap map)
+        {
+            float r = 2.8f * s.Scale, x = s.Position.X, z = s.Position.Z;
+            var up = new Vector3(map.GroundHeight(x - r, z) - map.GroundHeight(x + r, z), 2f * r, map.GroundHeight(x, z - r) - map.GroundHeight(x, z + r)).normalized;
+            return Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 12f);
+        }
+
         /// <summary>Готовые модели Resources/Models/World/&lt;Kind&gt;_1, _2 и дальше. Пустой список: рисуем из кода.</summary>
         private static GameObject[] Variants(PropKind kind)
         {
@@ -281,6 +289,7 @@ namespace Valkyrie.Game.World
             GameObject ready = Resources.Load<GameObject>("Models/World/" + s.Kind);
             if (ready != null)
             {
+                if (s.Kind == StructureKind.BurntYurt) root.localRotation = LieOnGround(s, map) * root.localRotation; // широкое пепелище лежит по склону
                 Object.Instantiate(ready, root, false).AddComponent<ReadyModel>();
                 if (s.Kind == StructureKind.Campfire) // в готовом очаге огня нет: низкое пламя под котлом рисуем сами
                 {

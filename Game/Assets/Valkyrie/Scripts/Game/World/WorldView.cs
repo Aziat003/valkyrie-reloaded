@@ -333,6 +333,7 @@ namespace Valkyrie.Game.World
             _raised.Clear();
             _walls.Clear();
             _wallRoots.Clear();
+            _wallVeils.Clear();
             _wallHidden.Clear();
             if (_mats == null) _mats = new WorldMaterials();
             _scene = new GameObject("Локация").transform;
@@ -1295,13 +1296,15 @@ namespace Valkyrie.Game.World
                 bool inside = _view.Cornered && _walls[i].Contains(eye.x, eye.y, eye.z);
                 if (inside == _wallHidden[i]) continue;
                 _wallHidden[i] = inside;
-                foreach (Renderer r in _wallRoots[i].GetComponentsInChildren<Renderer>()) r.shadowCastingMode = inside ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+                if (inside) _wallVeils[i].Hide(_wallRoots[i]);
+                else _wallVeils[i].Show();
             }
         }
 
         // Дома и шатры, которые заслоняют героя от камеры
         private readonly List<SightWall> _walls = new List<SightWall>();
         private readonly List<Transform> _wallRoots = new List<Transform>();
+        private readonly List<ShadowVeil> _wallVeils = new List<ShadowVeil>();
         private readonly List<bool> _wallHidden = new List<bool>();
 
         private void AddStructure(StructureDef s)
@@ -1320,6 +1323,7 @@ namespace Valkyrie.Game.World
             if (s.BlockRadius > 0f) radius = Mathf.Min(radius, s.BlockRadius);
             _walls.Add(new SightWall { X = s.Position.X, Z = s.Position.Z, Radius = radius, Top = root.position.y + height * s.Scale });
             _wallRoots.Add(root);
+            _wallVeils.Add(new ShadowVeil());
             _wallHidden.Add(false);
         }
 
