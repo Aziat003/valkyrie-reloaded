@@ -103,6 +103,14 @@ namespace Valkyrie.Core.World
         public int Day;
     }
 
+    /// <summary>День, когда бродячую стаю разбили в последний раз.</summary>
+    [Serializable]
+    public class FoeRest
+    {
+        public string Id = "";
+        public int Day;
+    }
+
     public enum PropKind { Larch, Birch, Bush, Rock, DeadTree, CharredTree }
 
     /// <summary>Дерево, камень или куст. BlockRadius больше нуля — сквозь него не пройти.</summary>
@@ -115,7 +123,7 @@ namespace Valkyrie.Core.World
         public float BlockRadius;
     }
 
-    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone, CagedCart, Cage, Cairn, StoneWolf, Boulder }
+    public enum StructureKind { Yurt, Campfire, Banner, StandingStone, Mound, Pier, Boat, Cart, Monolith, BurntYurt, Grave, EmberLog, Tent, Palisade, RegulBanner, WhiteStone, CagedCart, Cage, Cairn, StoneWolf, Boulder, Fence, LogHouse, Watchtower, HitchingPost }
 
     /// <summary>Постройка или сооружение. Модель выбирает Unity-слой, проходимость считает WorldMap.</summary>
     public class StructureDef
@@ -166,6 +174,7 @@ namespace Valkyrie.Core.World
         public readonly List<FoePackDef> Foes = new List<FoePackDef>();
         public readonly List<LootDef> Loot = new List<LootDef>();
         public readonly List<StructureDef> Structures = new List<StructureDef>();
+        public readonly List<BlockDef> Sites = new List<BlockDef>(); // места под будущие постройки: деревья там не растут
         public readonly List<BlockDef> Blocks = new List<BlockDef>();
         public readonly List<WorldPoint[]> Roads = new List<WorldPoint[]>();
         public WorldPoint[] River;
@@ -216,6 +225,7 @@ namespace Valkyrie.Core.World
         public List<string> Found = new List<string>();        // найденные места
         public List<string> Collected = new List<string>();    // подобранные находки
         public List<string> DefeatedFoes = new List<string>(); // побеждённые стаи
+        public List<FoeRest> FoeRests = new List<FoeRest>();   // когда их разбили: со временем приходят новые
         public bool StonesUsed;
         public int SpringReadyDay; // с какого дня целебный ключ снова помогает
         public bool Mounted;      // герой в седле

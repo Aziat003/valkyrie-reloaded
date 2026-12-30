@@ -7,7 +7,7 @@ using Valkyrie.Game.UI;
 
 namespace Valkyrie.Game.Screens
 {
-    /// <summary>Герои отряда: слева список, справа дерево званий выбранного героя с выбором ветки.</summary>
+    /// <summary>Герои отряда: слева список, справа его звания или умения.</summary>
     public class ChampionScreen
     {
         private const float ListWidth = 360f;
@@ -16,13 +16,16 @@ namespace Valkyrie.Game.Screens
 
         private string _selected;
         private ChampionRankDef _confirm;
+        private bool _skills; // справа умения, а не звания
 
         /// <summary>Вызывать при открытии: сначала показываем героя, которому пора выбрать звание.</summary>
         public void Open(GameSession s)
         {
             _confirm = null;
             foreach (ChampionState ch in s.State.Champions)
-                if (s.AvailablePromotions(ch).Count > 0) { _selected = ch.Id; return; }
+                if (s.AvailablePromotions(ch).Count > 0) { _selected = ch.Id; _skills = false; return; }
+            foreach (ChampionState ch in s.State.Champions)
+                if (s.SkillPoints(ch) > 0) { _selected = ch.Id; _skills = true; return; }
             if (_selected != null && s.ChampionMet(s.Content.Champion(_selected))) return;
             ChampionDef met = s.Content.Champions.Find(s.ChampionMet);
             _selected = met != null ? met.Id : null;
@@ -105,9 +108,11 @@ namespace Valkyrie.Game.Screens
         {
             if (ch == null) return Ui.Colored("Ждёт в стойбище", Ui.Accent);
             if (s.AvailablePromotions(ch).Count > 0) return Ui.Colored("Доступно новое звание!", Ui.Accent);
+            if (s.SkillPoints(ch) > 0) return Ui.Colored("Новое умение! Очков: " + s.SkillPoints(ch), Ui.Accent);
             if (s.State.IsGovernor(ch)) return Ui.Colored("Управляет стойбищем", Ui.Accent);
             if (ch.IsDown) return Ui.Colored("Нужно лечение", Ui.Bad);
-            return Ui.Colored("В строю", Ui.Good) + ", опыт " + ch.Experience;
+            if (ch.Injury != ChampionInjury.None) return Ui.Colored("Рана, ещё " + ch.InjuryDaysLeft + " дн.", Ui.Bad) + ", уровень " + s.ChampionLevel(ch);
+            return Ui.Colored("В строю", Ui.Good) + ", уровень " + s.ChampionLevel(ch);
         }
 
         // ------------------------------------------------------------------
@@ -119,8 +124,15 @@ namespace Valkyrie.Game.Screens
             ChampionState ch = s.FindChampion(def.Id);
             Ui.PanelBox(area);
             GUI.Label(new Rect(area.x + 14, area.y + 8, area.width - 380, 32), def.Name, Ui.Header);
-            GUI.Label(new Rect(area.x + 14, area.y + 44, area.width - 380, 44), def.Story, Ui.Body);
+            GUI.Label(new Rect(area.x + 14, area.y + 42, area.width - 380, 40), def.Story, Ui.Small);
             DrawAction(root, def, ch, new Rect(area.xMax - 354, area.y + 12, 340, 100));
+
+            if (ch != null)
+            {
+                Tab(new Rect(area.x + 14, area.y + 88, 180, 30), "Звания", false);
+                Tab(new Rect(area.x + 202, area.y + 88, 180, 30), s.SkillPoints(ch) > 0 ? Ui.Colored("Умения: очков " + s.SkillPoints(ch), Ui.Accent) : "Умения", true);
+                if (_skills) { DrawSkills(root, ch, new Rect(area.x + 14, area.y + 130, area.width - 28, area.height - 144)); return; }
+            }
 
             // Слева портрет и начальное звание, ветки — строками: второе звание посередине, высшее справа
             float treeTop = area.y + 122;
@@ -148,6 +160,54 @@ namespace Valkyrie.Game.Screens
             }
             if (taken.HasValue) Connect(rootCard, taken.Value, ChampionRankStatus.Passed);
             DrawCard(root, def, ch, rootRank, rootCard);
+        }
+
+        private void Tab(Rect r, string label, bool skills)
+        {
+            if (Ui.Btn(r, label)) _skills = skills;
+            if (_skills == skills) Ui.Fill(new Rect(r.x, r.yMax, r.width, 3), Ui.Accent);
+        }
+
+        /// <summary>Умения героя: три ветки столбцами, ступени сверху вниз.</summary>
+        private static void DrawSkills(GameRoot root, ChampionState ch, Rect area)
+        {
+            GameSession s = root.Session;
+            int level = s.ChampionLevel(ch), from = s.ChampionXpForLevel(level), to = s.ChampionXpForLevel(level + 1);
+            GUI.Label(new Rect(area.x, area.y, 520, 26), "Уровень " + level + "   до следующего: " + (to - ch.Experience) + " опыта   очков: " + s.SkillPoints(ch), Ui.Label);
+            var bar = new Rect(area.x, area.y + 30, area.width, 8);
+            Ui.Fill(bar, Ui.Background);
+            Ui.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01((ch.Experience - from) / (float)(to - from)), bar.height), Ui.Accent);
+
+            const float gap = 14f;
+            float width = (area.width - gap * 2) / 3f, top = area.y + 84, height = (area.yMax - top - gap * 3) / 4f;
+            var branches = new List<string>();
+            foreach (ChampionSkillDef k in s.SkillsOf(ch.Id))
+            {
+                int column = branches.IndexOf(k.Branch);
+                if (column < 0)
+                {
+                    column = branches.Count;
+                    branches.Add(k.Branch);
+                    GUI.Label(new Rect(area.x + column * (width + gap), area.y + 46, width, 32), k.Branch, Ui.Header);
+                }
+                DrawSkill(root, ch, k, new Rect(area.x + column * (width + gap), top + (k.Tier - 1) * (height + gap), width, height));
+            }
+        }
+
+        private static void DrawSkill(GameRoot root, ChampionState ch, ChampionSkillDef skill, Rect r)
+        {
+            string reason, msg;
+            bool can = root.Session.CanLearnSkill(ch, skill, out reason), known = ch.Skills.Contains(skill.Id);
+            if (known || can) Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), known ? Ui.Accent : Ui.Good);
+            Ui.Fill(r, new Color(Ui.PanelLight.r, Ui.PanelLight.g, Ui.PanelLight.b, 1f));
+            GUI.Label(new Rect(r.x + 12, r.y + 6, r.width - 24, 28), Ui.Colored(skill.Tier + ". " + skill.Name, known || can ? Ui.Accent : Ui.Muted), Ui.Label);
+            GUI.Label(new Rect(r.x + 12, r.y + 34, r.width - 24, r.height - 76), skill.Text(), Ui.Small);
+            var bottom = new Rect(r.x + 12, r.yMax - 40, r.width - 24, 32);
+            if (!can) { GUI.Label(bottom, Ui.Colored(reason, known ? Ui.Good : Ui.Muted), Ui.LabelMiddle); return; }
+            if (!Ui.Btn(bottom, "Изучить")) return;
+            root.Session.LearnSkill(ch, skill.Id, out msg);
+            root.Toast(msg);
+            root.Save();
         }
 
         private static void Connect(Rect from, Rect to, ChampionRankStatus status)
@@ -196,11 +256,11 @@ namespace Valkyrie.Game.Screens
             }
             WeaponDef weapon = s.ChampionWeapon(ch);
             GUI.Label(new Rect(r.x, r.y + 76, r.width, 24), "Оружие: " + (weapon != null ? Ui.Colored(weapon.Name, Ui.Accent) : "обычное, лучшее делают в мастерской"), Ui.Small);
-            GUI.Label(new Rect(r.x, r.y, r.width, 26), "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, Ui.Label);
+            GUI.Label(new Rect(r.x, r.y, r.width, 26), ch.Injury != ChampionInjury.None ? Ui.Colored("Рана: " + GameSession.InjuryText(ch.Injury), Ui.Bad) : "Опыт: " + ch.Experience + "   Убито врагов: " + ch.Kills, ch.Injury != ChampionInjury.None ? Ui.Small : Ui.Label); // сколько дней осталось, видно в списке
             List<string> next = s.Content.Rank(ch.RankId).Next;
             if (next.Count == 0)
             {
-                GUI.Label(new Rect(r.x, r.y + 30, r.width, 24), "Высшее звание получено.", Ui.Small);
+                GUI.Label(new Rect(r.x, r.y + 30, r.width, 24), "Высшее звание получено. Дальше растут умения.", Ui.Small);
                 return;
             }
             int need = s.Content.Rank(next[0]).ExperienceRequired;

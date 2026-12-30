@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
+using Valkyrie.Game.Audio;
 using UnityEngine.Rendering;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
@@ -61,7 +63,9 @@ namespace Valkyrie.Game.World
         private WorldPoint _heroPos;
         private bool _cameraReady;
         private float _shownY;            // высота фигуры, сглаженная на кочках
+        private const float GatherTime = 1.2f; // рука у земли в середине
         private float _gather;            // сколько ещё длится сбор травы
+        private int _picking = -1;        // эта трава ещё видна, пока до неё не дотянулись
         private float _chop;              // сколько ещё длится добыча
         private int _chopping = -1;       // что именно добывает
         private string _minedText;        // готовое сообщение о добыче
@@ -99,6 +103,7 @@ namespace Valkyrie.Game.World
             public FoePackDef Def;
             public Transform Root;
             public readonly List<Transform> Members = new List<Transform>();
+            public readonly List<FoeModel> Models = new List<FoeModel>(); // по одному на каждого в стае, null у фигур из кода
             public bool Floats;
             public WorldPoint Position;
             public WorldPoint Target;
@@ -106,7 +111,9 @@ namespace Valkyrie.Game.World
             public float Calm;       // сколько секунд ещё не нападает
             public bool Chasing;
             public float Speed;
+            public float Pace;       // набранная скорость: с места не срываются за один кадр
             public float Heading;
+            public readonly List<Vector3> Were = new List<Vector3>(); // где каждый стоял кадр назад: X, Z и сглаженная скорость в Y
         }
 
         // ==================================================================
@@ -120,6 +127,7 @@ namespace Valkyrie.Game.World
             World = world;
             _camera = cam;
             if (!sameMap) BuildScene();
+            RaiseCamp();
             if (_motor == null || !sameMap) _motor = new HeroMotor(world.Map) { Heading = 200f };
             BuildActors();
             SyncHero();
@@ -188,8 +196,19 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(s, leader);
             _hero = HeroFigure.Create(_actors, _mats, look);
             HeroOutfit.LightArmor(_hero, _mats, look);
+            _hero.UseModel(look.ModelId, World.Map.StandHeight);
+            _hero.Dress(look.Weapon, look.Plate);
             _axe = WorldModels.Tool(MaterialKind.Wood, _hero.Hand[1], _mats);
             _pick = WorldModels.Tool(MaterialKind.Stone, _hero.Hand[1], _mats);
+            if (_hero.ToolHand != null)
+                foreach (Transform tool in new[] { _axe, _pick })
+                {
+                    tool.SetParent(_hero.ToolHand, false);
+                    float unit = 1f / _hero.ToolHand.lossyScale.x;
+                    tool.localScale = Vector3.one * unit;
+                    tool.localRotation = _hero.ToolTurn;
+                    tool.localPosition = new Vector3(0f, 0.06f * unit, 0f); // хват в начале координат кисти
+                }
             if (leader != null) AddCompanion(null, old);
             foreach (ChampionState ch in s.State.MarchingChampions()) if (ch != leader && !ch.IsDown) AddCompanion(ch, old);
         }
@@ -199,15 +218,17 @@ namespace Valkyrie.Game.World
             HeroLook look = HeroLook.For(World.Game, ch);
             var c = new Companion { Id = ch != null ? ch.Id : "", Name = look.Name, Figure = HeroFigure.Create(_actors, _mats, look), Horse = WorldModels.Horse(_actors, _mats), Heading = _motor.Heading };
             HeroOutfit.LightArmor(c.Figure, _mats, look);
+            c.Figure.UseModel(look.ModelId, World.Map.StandHeight);
+            c.Figure.Dress(look.Weapon, look.Plate);
             WorldPoint p;
             c.Position = old.TryGetValue(c.Id, out p) ? p : World.Map.NearestStand(PartySlot(_party.Count));
             _party.Add(c);
         }
 
-        /// <summary>Место спутника за спиной ведущего, полукругом.</summary>
+        /// <summary>Место спутника за плечом ведущего, в стороне от взгляда камеры. Второй ряд ближе к середине и дальше.</summary>
         private WorldPoint PartySlot(int index)
         {
-            float a = (_motor.Heading + 180f + (index % 2 == 0 ? 38f : -38f) * (1 + index / 2) - (index % 2 == 0 ? 0f : 4f)) * Mathf.Deg2Rad;
+            float a = (_motor.Heading + 180f + (index % 2 == 0 ? 60f : -64f) * (index / 2 % 2 == 0 ? 1f : 0.6f)) * Mathf.Deg2Rad;
             float d = (_motor.Mounted ? 5.5f : 2.8f) + index / 2 * 1.4f; // второй ряд дальше, чтобы не стоять вплотную
             return new WorldPoint(_heroPos.X + Mathf.Sin(a) * d, _heroPos.Z + Mathf.Cos(a) * d);
         }
@@ -259,7 +280,18 @@ namespace Valkyrie.Game.World
                 t.localRotation = turn;
                 c.Figure.Seated = rides;
                 c.Figure.Animate(c.Speed, false, dt);
+                c.Figure.Veil(InTheWay(c.Figure));
             }
+        }
+
+        /// <summary>Стоит ли фигура на пути от камеры к ведущему. Порог на выход больше, чтобы она не мигала.</summary>
+        private bool InTheWay(HeroFigure figure)
+        {
+            Vector3 eye = _camera.transform.position, look = _hero.Hips.position - eye, at = figure.Hips.position - eye;
+            look.y = at.y = 0f;
+            float far = look.magnitude, along = Vector3.Dot(at, look) / Mathf.Max(0.01f, far), spare = figure.Veiled ? 0.3f : 0f;
+            if (at.magnitude < 1.7f + spare) return true;
+            return along > 0f && along < far - 0.7f + spare && (at - look * (along / Mathf.Max(0.01f, far))).magnitude < 0.55f + spare;
         }
 
         /// <summary>Спутники и точки над их головами — для подписей.</summary>
@@ -282,13 +314,29 @@ namespace Valkyrie.Game.World
         private static void Discard(Transform root)
         {
             if (root == null) return;
-            foreach (MeshFilter m in root.GetComponentsInChildren<MeshFilter>(true)) Destroy(m.sharedMesh);
+            WorldModels.FreeMeshes(root);
             Destroy(root.gameObject);
+        }
+
+        private readonly HashSet<string> _raised = new HashSet<string>();
+
+        /// <summary>Показать постройки стойбища, поставленные игроком.</summary>
+        public void RaiseCamp()
+        {
+            World.RaiseCamp();
+            foreach (string id in World.Map.Raised)
+                if (_raised.Add(id))
+                    foreach (StructureDef s in World.CampStructures(CampBuildings.Find(id))) AddStructure(s);
         }
 
         private void BuildScene()
         {
             Discard(_scene);
+            _raised.Clear();
+            _walls.Clear();
+            _wallRoots.Clear();
+            _wallVeils.Clear();
+            _wallHidden.Clear();
             if (_mats == null) _mats = new WorldMaterials();
             _scene = new GameObject("Локация").transform;
             _scene.SetParent(transform, false);
@@ -299,8 +347,8 @@ namespace Valkyrie.Game.World
             sunGo.transform.rotation = Quaternion.Euler(36f, 38f, 0f); // светит с юго-запада, из-за озера
             _sun = sunGo.AddComponent<Light>();
             _sun.type = LightType.Directional;
-            _sun.color = new Color(1f, 0.88f, 0.70f);
-            _sun.intensity = 1.15f;
+            _sun.color = new Color(1f, 0.87f, 0.72f);
+            _sun.intensity = 1.1f;
             _sun.shadows = LightShadows.Soft;
             _sun.shadowStrength = 0.75f;
             _mats.Sky.SetVector("_SunDir", -sunGo.transform.forward);
@@ -310,7 +358,7 @@ namespace Valkyrie.Game.World
             BuildProps(map);
             BuildGrass(map);
             BuildMist(map);
-            foreach (StructureDef s in map.Def.Structures) WorldModels.AddStructure(s, map, _scene, _mats);
+            foreach (StructureDef s in map.Def.Structures) AddStructure(s);
             if (map.Def.HasBridge) WorldModels.AddBridge(map, _scene, _mats);
             BuildMapTexture(map);
         }
@@ -330,7 +378,7 @@ namespace Valkyrie.Game.World
             var sand = new Color(0.78f, 0.69f, 0.50f);
             // В пади сыро и тенисто: трава зеленее, чем у озера
             bool damp = map.Def.Valleys.Count > 0;
-            var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.62f, 0.55f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
+            var steppe = Color.Lerp(damp ? new Color(0.45f, 0.48f, 0.27f) : new Color(0.52f, 0.47f, 0.28f), damp ? new Color(0.33f, 0.42f, 0.24f) : new Color(0.46f, 0.49f, 0.25f), WorldNoise.Fractal(x * 0.03f, z * 0.03f, 21, 2));
             var forest = new Color(0.34f, 0.37f, 0.20f);
             var rock = new Color(0.50f, 0.47f, 0.45f);
             var dirt = new Color(0.60f, 0.48f, 0.33f);
@@ -342,7 +390,7 @@ namespace Valkyrie.Game.World
                 // В ущелье голая каменная осыпь, в открытой низине трава остаётся травой
                 c = map.Def.Valleys.Count > 0 ? Color.Lerp(c, new Color(0.33f, 0.31f, 0.31f), 0.8f) : Color.Lerp(c, new Color(0.27f, 0.30f, 0.28f), 0.6f);
                 rock = new Color(0.27f, 0.27f, 0.31f);
-                dirt = new Color(0.42f, 0.37f, 0.32f);
+                dirt = new Color(0.54f, 0.46f, 0.37f); // тропа заметна и в тени скал
             }
             float burnt = map.Burnt(x, z);
             if (burnt > 0f)
@@ -366,24 +414,48 @@ namespace Valkyrie.Game.World
             return c * (0.93f + 0.14f * n);
         }
 
+        /// <summary>Гладкая земля: вершины общие у соседних треугольников, поэтому граней не видно, а сетка легче прежней.</summary>
         private void BuildGround(WorldMap map)
         {
             const int block = 37; // клеток в стороне куска
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var tangents = new List<Vector4>();
+            var colors = new List<Color>();
+            var tris = new List<int>();
             for (int bz = 0; bz < WorldMap.CountZ - 1; bz += block)
                 for (int bx = 0; bx < WorldMap.CountX - 1; bx += block)
                 {
-                    var b = new LowPolyBuilder();
-                    for (int iz = bz; iz < Mathf.Min(bz + block, WorldMap.CountZ - 1); iz++)
-                        for (int ix = bx; ix < Mathf.Min(bx + block, WorldMap.CountX - 1); ix++)
+                    int nx = Mathf.Min(block, WorldMap.CountX - 1 - bx) + 1, nz = Mathf.Min(block, WorldMap.CountZ - 1 - bz) + 1;
+                    verts.Clear(); normals.Clear(); tangents.Clear(); colors.Clear(); tris.Clear();
+                    for (int j = 0; j < nz; j++)
+                        for (int i = 0; i < nx; i++)
                         {
-                            Vector3 p00 = Vertex(map, ix, iz), p10 = Vertex(map, ix + 1, iz);
-                            Vector3 p01 = Vertex(map, ix, iz + 1), p11 = Vertex(map, ix + 1, iz + 1);
-                            if (p00.y < -4f && p10.y < -4f && p01.y < -4f && p11.y < -4f) continue; // дна не видно
-                            Vector3 a = (p00 + p01 + p10) / 3f, c = (p10 + p01 + p11) / 3f;
-                            b.Triangle(p00, p01, p10, GroundColor(map, a.x, a.z));
-                            b.Triangle(p10, p01, p11, GroundColor(map, c.x, c.z));
+                            int ix = bx + i, iz = bz + j, k = j * nx + i;
+                            Vector3 p = Vertex(map, ix, iz);
+                            var normal = new Vector3(map.VertexHeight(ix - 1, iz) - map.VertexHeight(ix + 1, iz), 2f * WorldMap.Cell,
+                                                     map.VertexHeight(ix, iz - 1) - map.VertexHeight(ix, iz + 1)).normalized;
+                            Vector3 along = Vector3.Cross(normal, Vector3.forward).normalized;
+                            verts.Add(p);
+                            normals.Add(normal);
+                            tangents.Add(new Vector4(along.x, along.y, along.z, -1f));
+                            colors.Add(GroundColor(map, p.x, p.z));
+                            if (i == nx - 1 || j == nz - 1) continue;
+                            if (p.y < -4f && map.VertexHeight(ix + 1, iz) < -4f && map.VertexHeight(ix, iz + 1) < -4f && map.VertexHeight(ix + 1, iz + 1) < -4f) continue; // дна не видно
+                            tris.Add(k); tris.Add(k + nx); tris.Add(k + 1);
+                            tris.Add(k + 1); tris.Add(k + nx); tris.Add(k + nx + 1);
                         }
-                    if (b.VertexCount > 0) b.ToObject("Земля", _scene, _mats.Lit);
+                    if (tris.Count == 0) continue;
+                    var mesh = new Mesh { name = "Земля" };
+                    mesh.SetVertices(verts);
+                    mesh.SetNormals(normals);
+                    mesh.SetTangents(tangents);
+                    mesh.SetColors(colors);
+                    mesh.SetTriangles(tris, 0);
+                    mesh.RecalculateBounds();
+                    MeshRenderer r = AddMesh("Земля", mesh, Views.BattleGround.Ground);
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    r.receiveShadows = true;
                 }
         }
 
@@ -448,7 +520,7 @@ namespace Valkyrie.Game.World
             tris.AddRange(new[] { i, i + 2, i + 1, i + 1, i + 2, i + 3 });
         }
 
-        private void AddMesh(string objectName, Mesh mesh, Material material)
+        private MeshRenderer AddMesh(string objectName, Mesh mesh, Material material)
         {
             var go = new GameObject(objectName);
             go.transform.SetParent(_scene, false);
@@ -457,6 +529,7 @@ namespace Valkyrie.Game.World
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            return r;
         }
 
         private static LowPolyBuilder Chunk(Dictionary<Vector2Int, LowPolyBuilder> chunks, float x, float z)
@@ -471,9 +544,15 @@ namespace Valkyrie.Game.World
         {
             var chunks = new Dictionary<Vector2Int, LowPolyBuilder>();
             foreach (Prop p in map.Props)
-                WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, map.GroundHeight(p.Position.X, p.Position.Z), map.Def.Gloomy, Snow(map, p.Position.X, p.Position.Z));
+            {
+                float y = map.GroundHeight(p.Position.X, p.Position.Z), snow = Snow(map, p.Position.X, p.Position.Z);
+                if (!WorldModels.AddReadyProp(p, y, _scene, map.Def.Gloomy, snow))
+                    WorldModels.AddProp(Chunk(chunks, p.Position.X, p.Position.Z), p, y, map.Def.Gloomy, snow);
+            }
             foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Лес", _scene, _mats.Forest);
         }
+
+        private Transform _grass; // прячется при низкой графике
 
         private void BuildGrass(WorldMap map)
         {
@@ -496,19 +575,21 @@ namespace Valkyrie.Game.World
                         if (map.Def.Camp != null && map.Def.Camp.Position.DistanceTo(new WorldPoint(x, z)) < 13f) continue;
                     }
                     Color foot = GroundColor(map, x, z) * 0.92f;
-                    Color top = reeds ? new Color(0.72f, 0.66f, 0.38f) : Color.Lerp(foot * 1.25f, new Color(0.80f, 0.70f, 0.38f), 0.45f);
-                    float height = reeds ? 1.5f + size : size;
+                    Color top = reeds ? new Color(0.72f, 0.66f, 0.38f) : Color.Lerp(foot * 1.25f, new Color(0.64f, 0.57f, 0.36f), 0.4f);
+                    float height = reeds ? 1.5f + size : size * 0.72f;
                     LowPolyBuilder b = Chunk(chunks, x, z);
-                    for (int i = 0; i < 3; i++)
+                    for (int i = 0; i < 5; i++)
                     {
-                        float a = turn + i * 1.05f;
-                        var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (reeds ? 0.06f : 0.09f);
+                        float a = turn + i * 1.26f;
+                        var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (reeds ? 0.045f : 0.035f);
                         var at = new Vector3(x + Mathf.Cos(a * 2.3f) * 0.22f, h - 0.05f, z + Mathf.Sin(a * 2.3f) * 0.22f);
                         var lean = new Vector3(Mathf.Cos(a * 3.1f), 0f, Mathf.Sin(a * 3.1f)) * 0.18f;
                         b.Blade(at - side, at + side, at + lean + Vector3.up * height, foot, top, 0.8f);
                     }
                 }
-            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Трава", _scene, _mats.Foliage, false);
+            _grass = new GameObject("Трава").transform;
+            _grass.SetParent(_scene, false);
+            foreach (LowPolyBuilder b in chunks.Values) b.ToObject("Трава", _grass, _mats.Grass, false);
         }
 
         private void BuildMist(WorldMap map)
@@ -587,6 +668,7 @@ namespace Valkyrie.Game.World
                     float shade = Mathf.Clamp((map.GroundHeight(wx - 2f, wz - 2f) - h) * -0.12f, -0.25f, 0.25f);
                     if (h > 0f) c *= 1f - shade;
                     if (map.OnBridge(wx, wz)) c = new Color(0.45f, 0.32f, 0.2f);
+                    c = Color.Lerp(c, new Color(c.grayscale, c.grayscale, c.grayscale), 0.4f) * 0.72f; // в тон приглушённому миру
                     c.a = 1f;
                     pixels[y * n + x] = c;
                 }
@@ -688,8 +770,12 @@ namespace Valkyrie.Game.World
                         float a = slot * 2.4f, r = 0.4f + 0.95f * Mathf.Sqrt(slot);
                         if (slot > 0 && enc.Enemies[0].UnitId == DefaultContent.Boss) r += 2.4f; // свита держится поодаль
                         m.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                        m.localScale = Vector3.one * (1.05f + 0.3f * rnd);
+                        var model = m.GetComponent<FoeModel>();
+                        m.localScale = Vector3.one * (model != null ? 0.95f + 0.2f * rnd : 1.05f + 0.3f * rnd); // готовые модели уже в рост
                         f.Members.Add(m);
+                        f.Models.Add(model);
+                        f.Were.Add(new Vector3(0f, -1f, 0f));
+                        if (model != null) model.StandOn((x, z) => Mathf.Max(-0.3f, map.GroundHeight(x, z)));
                         slot++;
                     }
                 for (int i = 0; i < def.Captives; i++) // пленных ведут вереницей позади
@@ -699,6 +785,7 @@ namespace Valkyrie.Game.World
                     f.Members.Add(m);
                 }
                 f.Heading = def.Home.Z * 7f;
+                f.Root.gameObject.SetActive(!World.IsGone(def));
                 _foes.Add(f);
             }
         }
@@ -718,12 +805,13 @@ namespace Valkyrie.Game.World
             {
                 _oldSkybox = RenderSettings.skybox;
                 _oldShadowDistance = QualitySettings.shadowDistance;
-                QualitySettings.shadowDistance = 110f;
+                QualitySettings.shadowDistance = GameSettings.ShadowDistance;
                 RenderSettings.skybox = _mats.Sky;
                 RenderSettings.ambientMode = AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = new Color(0.52f, 0.56f, 0.66f);
-                RenderSettings.ambientEquatorColor = new Color(0.46f, 0.43f, 0.43f);
-                RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.22f);
+                RenderSettings.ambientSkyColor = new Color(0.42f, 0.47f, 0.58f);
+                RenderSettings.ambientEquatorColor = new Color(0.36f, 0.35f, 0.38f);
+                RenderSettings.ambientGroundColor = new Color(0.21f, 0.19f, 0.18f);
+                Shader.SetGlobalVector("_ValkGrade", new Vector4(0.34f, 0.14f, 0.6f, 0f));
                 _camera.orthographic = false;
                 _camera.fieldOfView = 52f;
                 _camera.nearClipPlane = 0.3f;
@@ -744,6 +832,7 @@ namespace Valkyrie.Game.World
 
         private void RestoreSettings()
         {
+            Shader.SetGlobalVector("_ValkGrade", Vector4.zero); // у битвы свои краски
             RenderSettings.skybox = _oldSkybox;
             QualitySettings.shadowDistance = _oldShadowDistance;
         }
@@ -772,6 +861,7 @@ namespace Valkyrie.Game.World
             if (Paused)
             {
                 _motor.Stop();
+                foreach (FoeActor f in _foes) f.Speed = f.Pace = 0f;
             }
             else
             {
@@ -799,6 +889,18 @@ namespace Valkyrie.Game.World
             if (Cursor.visible == locked) Cursor.visible = !locked;
         }
 
+        private float _stride;
+
+        /// <summary>Шаги и копыта: чем быстрее, тем чаще.</summary>
+        private void Footsteps(float dt)
+        {
+            if (!_motor.Grounded || _motor.Speed < 1f) { _stride = 0.7f; return; }
+            _stride += dt * (_motor.Mounted ? 1.2f + _motor.Speed * 0.19f : 0.9f + _motor.Speed * 0.33f);
+            if (_stride < 1f) return;
+            _stride -= 1f;
+            GameAudio.Play(_motor.Mounted ? Sfx.HorseStep : Sfx.Step, 0.7f, 0.12f);
+        }
+
         private void MoveHero(float dt)
         {
             HeroInput input = InputSource();
@@ -806,6 +908,7 @@ namespace Valkyrie.Game.World
             TickChop(dt);
             if (_gather > 0f || _chop > 0f) input = default(HeroInput);
             if (input.Jump) _motor.Jump();
+            Footsteps(dt);
             Vector3 dir = _view.ToWorld(input.Right, input.Forward);
             _motor.Step(dir.x, dir.z, input.Sprint, dt);
             _heroPos = _motor.Position;
@@ -913,12 +1016,15 @@ namespace Valkyrie.Game.World
         public string GatherHerb()
         {
             if (HerbInReach < 0 || _gather > 0f || !_motor.Grounded) return null;
-            WorldPoint p = World.Map.Herbs[HerbInReach].Position;
+            int picked = HerbInReach;
+            WorldPoint p = World.Map.Herbs[picked].Position;
             DismountTowards(p);
             string message;
-            if (World.Gather(HerbInReach, out message))
+            if (World.Gather(picked, out message))
             {
-                _gather = 0.7f;
+                _gather = GatherTime;
+                _picking = picked;
+                GameAudio.Play(Sfx.Gather);
                 _motor.Stop();
                 _motor.Heading = Mathf.Atan2(p.X - _heroPos.X, p.Z - _heroPos.Z) * Mathf.Rad2Deg;
                 HerbInReach = -1;
@@ -961,7 +1067,11 @@ namespace Valkyrie.Game.World
         private void TickChop(float dt)
         {
             if (_chop <= 0f) return;
+            // Топор опускается на 0,73 каждого из трёх взмахов (см. ShowChop), у готовых моделей чуть позже
+            float was = Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.22f);
             _chop -= dt;
+            if (Mathf.Floor((ChopTime - _chop) / ChopTime * 3f + 0.22f) > was && _chop > 0f)
+                GameAudio.Play(World.Deposits[_chopping].Material == MaterialKind.Stone ? Sfx.Mine : Sfx.Chop);
             if (_chop > 0f) return;
             _minedText = World.Mine(_chopping);
             _chopping = -1;
@@ -980,7 +1090,7 @@ namespace Valkyrie.Game.World
         {
             bool work = _chop > 0f;
             bool wood = work && World.Deposits[_chopping].Material == MaterialKind.Wood;
-            if (_axe.gameObject.activeSelf != wood) _axe.gameObject.SetActive(wood);
+            if (_axe.gameObject.activeSelf != (wood && !_hero.HasOwnAxe)) _axe.gameObject.SetActive(wood && !_hero.HasOwnAxe);
             if (_pick.gameObject.activeSelf != (work && !wood)) _pick.gameObject.SetActive(work && !wood);
             if (!work) return;
             float u = Mathf.Repeat((ChopTime - _chop) / ChopTime * 3f, 1f);
@@ -996,8 +1106,9 @@ namespace Valkyrie.Game.World
 
         private void MoveFoe(FoeActor f, float dt)
         {
-            f.Speed = 0f;
-            if (World.IsDefeated(f.Def)) return;
+            float pace = f.Pace;
+            f.Speed = f.Pace = 0f;
+            if (World.IsGone(f.Def) || !f.Root.gameObject.activeSelf) return;
             f.Calm = Mathf.Max(0f, f.Calm - dt);
             float toHero = f.Position.DistanceTo(_heroPos);
             float heroFromHome = f.Def.Home.DistanceTo(_heroPos);
@@ -1034,9 +1145,10 @@ namespace Valkyrie.Game.World
             }
             float d = f.Position.DistanceTo(goal);
             if (d < 0.3f) return;
+            speed = f.Pace = Mathf.MoveTowards(pace, speed, 14f * dt);
             WorldPoint next = World.Map.Move(f.Position, (goal.X - f.Position.X) / d * speed * dt, (goal.Z - f.Position.Z) / d * speed * dt);
             f.Speed = next.DistanceTo(f.Position) / Mathf.Max(dt, 0.0001f);
-            f.Heading = Mathf.LerpAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-6f * dt));
+            f.Heading = Mathf.LerpAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp((f.Chasing ? -6f : -2.5f) * dt)); // на прогулке стая разворачивается не спеша
             f.Position = next;
         }
 
@@ -1069,7 +1181,9 @@ namespace Valkyrie.Game.World
             Transform home = mounted ? _horse.Saddle : _actors;
             if (h.parent != home) h.SetParent(home, false);
             _hero.Seated = mounted;
-            _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / 0.7f) * Mathf.PI) : 0f;
+            _hero.Working = _chop > 0f;
+            _hero.WithPick = _hero.Working && World.Deposits[_chopping].Material != MaterialKind.Wood;
+            _hero.Crouch = _gather > 0f ? Mathf.Sin(Mathf.Clamp01(_gather / GatherTime) * Mathf.PI) : 0f;
             if (mounted)
             {
                 h.localPosition = Vector3.zero;
@@ -1098,7 +1212,7 @@ namespace Valkyrie.Game.World
 
             foreach (KeyValuePair<int, Transform> herb in _herbs)
             {
-                bool grown = World.IsGrown(herb.Key);
+                bool grown = World.IsGrown(herb.Key) || herb.Key == _picking && _gather > GatherTime * 0.5f;
                 if (herb.Value.gameObject.activeSelf != grown) herb.Value.gameObject.SetActive(grown);
             }
 
@@ -1110,7 +1224,13 @@ namespace Valkyrie.Game.World
 
             foreach (FoeActor foe in _foes)
             {
-                bool alive = !World.IsDefeated(foe.Def);
+                bool shown = foe.Root.gameObject.activeSelf, alive = !World.IsGone(foe.Def);
+                if (alive && !shown)
+                {
+                    if (foe.Def.Home.DistanceTo(_heroPos) < 60f) continue; // новая стая приходит не на глазах
+                    foe.Position = foe.Target = foe.Def.Home;
+                    foe.Chasing = false;
+                }
                 if (foe.Root.gameObject.activeSelf != alive) foe.Root.gameObject.SetActive(alive);
                 if (!alive) continue;
                 foe.Root.localPosition = new Vector3(foe.Position.X, 0f, foe.Position.Z);
@@ -1120,6 +1240,23 @@ namespace Valkyrie.Game.World
                     Transform m = foe.Members[i];
                     Vector3 w = foe.Root.TransformPoint(new Vector3(m.localPosition.x, 0f, m.localPosition.z));
                     float ground = Mathf.Max(-0.3f, map.GroundHeight(w.x, w.z));
+                    FoeModel model = i < foe.Models.Count ? foe.Models[i] : null;
+                    if (model != null)
+                    {
+                        // Стая поворачивает целиком, и крайние идут быстрее средних: у каждого своя скорость, и смотрит он туда, куда идёт
+                        Vector3 was = foe.Were[i];
+                        var went = new Vector3(w.x - was.x, 0f, w.z - was.z);
+                        float own = dt > 0f ? went.magnitude / dt : 0f;
+                        if (was.y < 0f || own > 25f) { own = 0f; was.y = 0f; } // только что появился
+                        own = Mathf.Lerp(was.y, own, 1f - Mathf.Exp(-12f * dt));
+                        foe.Were[i] = new Vector3(w.x, own, w.z);
+                        model.Move(own, dt);
+                        m.localPosition = new Vector3(m.localPosition.x, ground, m.localPosition.z);
+                        Quaternion look = own > 0.5f && went.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(went)
+                            : Quaternion.Euler(0f, foe.Heading + Mathf.Sin(Time.time * 0.6f + i * 2f) * 18f, 0f);
+                        m.rotation = Quaternion.Slerp(m.rotation, look, 1f - Mathf.Exp((own > 0.5f ? -8f : -2f) * dt));
+                        continue;
+                    }
                     float phase = Time.time * (foe.Speed > 3f ? 11f : foe.Speed > 0.2f ? 6f : 1.6f) + i * 1.7f;
                     float bob = foe.Floats ? 0.15f + 0.15f * Mathf.Sin(Time.time * 1.8f + i) : Mathf.Abs(Mathf.Sin(phase)) * (foe.Speed > 0.2f ? 0.18f : 0.03f);
                     m.localPosition = new Vector3(m.localPosition.x, ground + bob, m.localPosition.z);
@@ -1151,11 +1288,13 @@ namespace Valkyrie.Game.World
             Shader.SetGlobalColor("_ValkFogColor", new Color(haze.r, haze.g, haze.b, 0.96f));
             Shader.SetGlobalVector("_ValkFogRange", new Vector4(55f, Mathf.Lerp(620f, 380f, _shownFog), 0f, 0f));
             _mats.Sky.SetColor("_Horizon", haze);
+            _mats.Sky.SetColor("_Top", new Color(0.25f, 0.33f, 0.46f));
             _mats.Water.SetColor("_SkyTint", Color.Lerp(haze, new Color(0.62f, 0.70f, 0.82f), 0.35f));
         }
 
         private void PlaceCamera(float dt)
         {
+            if (_grass.gameObject.activeSelf != GameSettings.Grass) _grass.gameObject.SetActive(GameSettings.Grass);
             if (!_cameraReady)
             {
                 _view.Snap(_motor.Mounted);
@@ -1163,7 +1302,45 @@ namespace Valkyrie.Game.World
             }
             _view.Follow(_motor.Mounted, _motor.Speed, dt);
             var focus = new Vector3(_heroPos.X, _shownY + (_motor.Mounted ? 2.5f : 1.45f), _heroPos.Z);
-            _view.Place(_camera, focus, World.Map.GroundHeight, dt);
+            _view.Place(_camera, focus, World.Map.GroundHeight, dt, _walls);
+
+            // Герой прижался спиной к стене: камере некуда деться, и дом на это время остаётся только тенью
+            Vector3 eye = _camera.transform.position;
+            for (int i = 0; i < _walls.Count; i++)
+            {
+                bool inside = _view.Cornered && _walls[i].Contains(eye.x, eye.y, eye.z);
+                if (inside == _wallHidden[i]) continue;
+                _wallHidden[i] = inside;
+                if (inside) _wallVeils[i].Hide(_wallRoots[i]);
+                else _wallVeils[i].Show();
+            }
+        }
+
+        // Дома и шатры, которые заслоняют героя от камеры
+        private readonly List<SightWall> _walls = new List<SightWall>();
+        private readonly List<Transform> _wallRoots = new List<Transform>();
+        private readonly List<ShadowVeil> _wallVeils = new List<ShadowVeil>();
+        private readonly List<bool> _wallHidden = new List<bool>();
+
+        private void AddStructure(StructureDef s)
+        {
+            Transform root = WorldModels.AddStructure(s, World.Map, _scene, _mats);
+            float radius, height;
+            switch (s.Kind)
+            {
+                case StructureKind.Yurt: radius = 3.2f; height = 3.4f; break;
+                case StructureKind.LogHouse: radius = 3.1f; height = 4.1f; break;
+                case StructureKind.Tent: radius = 1.8f; height = 2.3f; break;
+                case StructureKind.BurntYurt: radius = 3.2f; height = 2.5f; break; // вместе с жердями: ниже камера повисала внутри, и остатки кровли закрывали героя
+                default: return;
+            }
+            // Стена не шире круга, в который герой не может войти, иначе он сам окажется внутри
+            radius *= s.Scale;
+            if (s.BlockRadius > 0f) radius = Mathf.Min(radius, s.BlockRadius);
+            _walls.Add(new SightWall { X = s.Position.X, Z = s.Position.Z, Radius = radius, Top = root.position.y + height * s.Scale });
+            _wallRoots.Add(root);
+            _wallVeils.Add(new ShadowVeil());
+            _wallHidden.Add(false);
         }
 
         // ==================================================================
@@ -1182,7 +1359,7 @@ namespace Valkyrie.Game.World
         {
             foreach (FoeActor f in _foes)
             {
-                if (World.IsDefeated(f.Def)) continue;
+                if (World.IsGone(f.Def) || !f.Root.gameObject.activeSelf) continue;
                 yield return new FoeInfo
                 {
                     Def = f.Def, Position = f.Position, Chasing = f.Chasing,

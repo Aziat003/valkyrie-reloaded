@@ -54,7 +54,7 @@ namespace Valkyrie.Game.World
                 b.Box(new Vector3(0, 0.05f + i * 0.09f, 0.128f + (i == 1 ? 0.006f : i == 2 ? 0.008f : -0.008f)), new Vector3(0.022f, 0.022f, 0.02f), Brass);
             b.Transform = Matrix4x4.TRS(new Vector3(0, 0.23f, 0), Quaternion.Euler(0, 0, 38f), Vector3.one); // перевязь
             b.Box(new Vector3(0, 0, 0.137f), new Vector3(0.40f, 0.036f, 0.014f), DarkLeather);
-            b.Box(new Vector3(0, 0, -0.137f), new Vector3(0.40f, 0.036f, 0.014f), DarkLeather);
+            b.Box(new Vector3(0, 0, -0.128f), new Vector3(0.36f, 0.036f, 0.014f), DarkLeather);
             Wear(b, "Нагрудник", f.Torso, mats.Lit, parts);
 
             // Пояс, юбка, поясная сумка
@@ -129,7 +129,7 @@ namespace Valkyrie.Game.World
             Wear(b, "Лента", f.Head, mats.Lit, parts);
 
             // Короткая накидка
-            f.Cape = HeroFigure.Bone("Накидка", f.Torso, new Vector3(0f, 0.38f, -0.115f));
+            f.Cape = HeroFigure.Bone("Накидка", f.Torso, new Vector3(0f, 0.38f, -0.145f));
             parts.Add(f.Cape.gameObject);
             b = new LowPolyBuilder();
             const int strips = 4;

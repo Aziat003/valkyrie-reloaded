@@ -24,6 +24,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("r_bank", "Мракуны у воды", 170, 5, 4, S(DefaultContent.Drowned, 12), S(DefaultContent.Darkling, 25), S(DefaultContent.Drowned, 9)));
             c.Add(Enc("r_hills", "Блазни на холмах", 180, 0, 5, S(DefaultContent.Haunt, 17), S(DefaultContent.MistHound, 11), S(DefaultContent.Haunt, 15), S(DefaultContent.AshThrower, 7)));
             c.Add(Enc("r_riders", "Дозор Регулов на горной дороге", 195, 6, 4, S(DefaultContent.Regul, 21), S(DefaultContent.RegulShooter, 16), S(DefaultContent.RegulShield, 12), S(DefaultContent.RegulRider, 5)));
+            DefaultContent.Captives(c.Encounter("r_riders"), 8);
             c.Add(Enc("r_east", "Нечисть у восточной дороги", 190, 6, 5, S(DefaultContent.Drowned, 11), S(DefaultContent.Haunt, 17), S(DefaultContent.RootBrute, 7), S(DefaultContent.Darkling, 23)));
         }
 
@@ -147,6 +148,7 @@ namespace Valkyrie.Core.Content
                 w.Build(StructureKind.Palisade, 202f + i * 4f, 190f, 0f, 1.9f);
                 w.Build(StructureKind.Palisade, 202f + i * 4f, 142f, 0f, 1.9f);
             }
+            w.Build(StructureKind.Watchtower, 204.5f, 186f, 270f, 2f); // смотрит на брод
             w.Build(StructureKind.Tent, 210f, 184f, 180f, 2f);
             w.Build(StructureKind.Tent, 217f, 184f, 180f, 2f);
             w.Build(StructureKind.Tent, 209f, 149f, 0f, 2f);

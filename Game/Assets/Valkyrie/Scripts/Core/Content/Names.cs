@@ -35,7 +35,17 @@ namespace Valkyrie.Core.Content
         public const string NodeLair = "Лагерь Регулов";
 
         // --- Люди ---
-        public const string Hero = "Добдон";                        // главный герой, сын хана
+        public const string Hero = "Кэлдай";                        // главный герой, сын хана
+        public const string HeroGenitive = "Кэлдая";
+        public const string HeroDative = "Кэлдаю";
+
+        /// <summary>Прежнее имя героя в записях старых сохранений заменить нынешним, с тем же падежом.</summary>
+        public static string RenameHero(string text)
+        {
+            const string old = "Добдон";
+            return text == null ? null : text.Replace(old + "а", HeroGenitive).Replace(old + "у", HeroDative).Replace(old, Hero);
+        }
+
         public const string Father = "Дарган";                      // отец героя, хан малого племени Унари
         public const string FatherGenitive = "Даргана";
         public const string Grandmother = "Авая";                   // бабушка героя, шаманка рода Кэлтар
@@ -122,6 +132,11 @@ namespace Valkyrie.Core.Content
         public const string MistHound = "Мглистый пёс";             // урочище
         public const string MistHoundPl = "Мглистые псы";
 
+        // Клыкачи: серокожий народ с выгоревшей степи. Голод гонит их грабить стойбища, ни нечисти, ни Регулам они не служат
+        public const string Tuskers = "Клыкачи";
+        public const string OrcBlade = "Клыкач-рубака";
+        public const string OrcBladePl = "Клыкачи-рубаки";
+
         // Отряды, которые приходят в стойбище по мере побед
         public const string Shieldman = "Щитник";
         public const string ShieldmanPl = "Щитники";
@@ -164,6 +179,10 @@ namespace Valkyrie.Core.Content
         public const string SpellSkyWrath = "Гнев неба";
         public const string SpellAncestors = "Благословение предков";
         public const string SpellLivingWater = "Живая вода";
+        public const string SpellRoots = "Цепкие корни";
+        public const string SpellThunder = "Раскат грома";
+        public const string SpellBlindMist = "Слепой туман";
+        public const string SpellStoneStance = "Каменная стать";
 
         // --- Пути развития поселения ---
         public const string PathMilitary = "Военный путь";

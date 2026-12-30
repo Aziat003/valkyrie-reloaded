@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
@@ -10,7 +11,8 @@ namespace Valkyrie.Game.World
     {
         public readonly Material Lit;
         public readonly Material Forest;  // деревья: не заслоняют героя от камеры
-        public readonly Material Foliage; // двусторонний: трава, флажки
+        public readonly Material Foliage; // двусторонний: плащи, флажки, трава битвы
+        public readonly Material Grass;   // трава мира: у самой камеры не торчит клиньями
         public readonly Material Glow;    // светится: огонь, глаза, метки
         public readonly Material Water;
         public readonly Material Mist;
@@ -23,6 +25,9 @@ namespace Valkyrie.Game.World
             Forest.SetFloat("_SeeThrough", 1f);
             Foliage = Make("WorldLit");
             Foliage.SetFloat("_Cull", 0f);
+            Grass = Make("WorldLit");
+            Grass.SetFloat("_Cull", 0f);
+            Grass.SetFloat("_SeeThrough", 1f);
             Glow = Make("WorldLit");
             Glow.SetFloat("_Glow", 1f);
             Glow.SetFloat("_Cull", 0f);
@@ -75,6 +80,111 @@ namespace Valkyrie.Game.World
         private static readonly Color Snow = new Color(0.72f, 0.76f, 0.82f);
         private static readonly Color GloomLeaf = new Color(0.22f, 0.27f, 0.24f);
 
+        private static readonly Dictionary<PropKind, GameObject[]> ReadyProps = new Dictionary<PropKind, GameObject[]>();
+
+        /// <summary>Наклон по земле под постройкой, не круче 12 градусов.</summary>
+        private static Quaternion LieOnGround(StructureDef s, WorldMap map)
+        {
+            float r = 2.8f * s.Scale, x = s.Position.X, z = s.Position.Z;
+            var up = new Vector3(map.GroundHeight(x - r, z) - map.GroundHeight(x + r, z), 2f * r, map.GroundHeight(x, z - r) - map.GroundHeight(x, z + r)).normalized;
+            return Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, up), 12f);
+        }
+
+        /// <summary>Готовые модели Resources/Models/World/&lt;Kind&gt;_1, _2 и дальше. Пустой список: рисуем из кода.</summary>
+        private static GameObject[] Variants(PropKind kind)
+        {
+            GameObject[] found;
+            if (ReadyProps.TryGetValue(kind, out found) && (found.Length == 0 || found[0] != null)) return found;
+            var list = new List<GameObject>();
+            for (GameObject g; (g = Resources.Load<GameObject>("Models/World/" + kind + "_" + (list.Count + 1))) != null;) list.Add(g);
+            for (int i = 0; i < list.Count; i++) list[i] = Thrifty(list[i]);
+            return ReadyProps[kind] = list.ToArray();
+        }
+
+        /// <summary>
+        /// Заготовка дерева для леса из сотен штук. Тень бросает не сама подробная сетка, а следующая, более простая:
+        /// в карте теней разницы не видно, а рисовать приходится в разы меньше.
+        /// </summary>
+        private static GameObject Thrifty(GameObject prefab)
+        {
+            var store = new GameObject("Заготовка " + prefab.name);
+            store.SetActive(false); // внутри выключенного объекта заготовка не рисуется
+            Object.DontDestroyOnLoad(store);
+            GameObject go = Object.Instantiate(prefab, store.transform, false);
+            go.name = prefab.name;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+            var group = go.GetComponentInChildren<LODGroup>(true);
+            if (group == null) return go;
+            LOD[] lods = group.GetLODs();
+            var next = new Renderer[lods.Length][];
+            for (int i = 0; i < lods.Length; i++) next[i] = lods[i].renderers;
+            Vector3 k = group.transform.lossyScale;
+            float size = group.size * Mathf.Max(k.x, Mathf.Max(k.y, k.z));
+            float[] far = size > 3f ? new[] { 25f, 70f } : new[] { 15f, 45f }; // до скольки метров видна подробная модель и до скольки средняя
+            for (int i = 0; i + 1 < lods.Length; i++)
+            {
+                var all = new List<Renderer>();
+                foreach (Renderer r in next[i])
+                {
+                    if (r == null) continue;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    all.Add(r);
+                }
+                foreach (Renderer r in next[i + 1])
+                {
+                    var mesh = r != null ? r.GetComponent<MeshFilter>() : null;
+                    if (mesh == null) continue;
+                    var shadow = new GameObject("Тень", typeof(MeshFilter), typeof(MeshRenderer));
+                    shadow.transform.SetParent(r.transform.parent, false);
+                    shadow.transform.localPosition = r.transform.localPosition;
+                    shadow.transform.localRotation = r.transform.localRotation;
+                    shadow.transform.localScale = r.transform.localScale;
+                    shadow.GetComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                    var caster = shadow.GetComponent<MeshRenderer>();
+                    caster.sharedMaterials = r.sharedMaterials;
+                    caster.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                    caster.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                    caster.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                    all.Add(caster);
+                }
+                lods[i].renderers = all.ToArray();
+                // Порог считаем от метров: доля экрана зависит от роста модели, угла камеры и множителя из настроек проекта
+                float share = size * 0.5f / (Mathf.Tan(55f * 0.5f * Mathf.Deg2Rad) * far[Mathf.Min(i, far.Length - 1)]) * GameSettings.ProjectDetail;
+                lods[i].screenRelativeTransitionHeight = Mathf.Clamp(share, lods[lods.Length - 1].screenRelativeTransitionHeight + 0.001f * (lods.Length - i), 0.95f - 0.01f * i);
+            }
+            // Дальняя модель сама бросает ту же тень, что бросала за среднюю: на границе тень не пропадает
+            if (lods.Length > 1)
+                foreach (Renderer r in next[lods.Length - 1])
+                    if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            group.SetLODs(lods);
+            return go;
+        }
+
+        /// <summary>Поставить готовое дерево или валун. false, если такой модели нет.</summary>
+        public static bool AddReadyProp(Prop p, float y, Transform parent, bool gloomy, float snow)
+        {
+            GameObject[] variants = Variants(p.Kind);
+            if (variants.Length == 0) return false;
+            float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
+            GameObject prefab = variants[Mathf.Min((int)(rnd * variants.Length), variants.Length - 1)];
+            var go = Object.Instantiate(prefab, new Vector3(p.Position.X, y, p.Position.Z), Quaternion.Euler(0f, p.Rotation, 0f), parent);
+            go.transform.localScale = prefab.transform.localScale * p.Scale;
+            go.AddComponent<ReadyModel>();
+            // Осень ещё не дошла до всех: одни деревья зеленее, другие золотые
+            bool leafy = p.Kind == PropKind.Larch || p.Kind == PropKind.Birch;
+            Color tint = leafy ? Color.Lerp(new Color(0.94f, 1.07f, 0.96f), new Color(1.05f, 1.02f, 0.98f), Mathf.Repeat(rnd * 11f, 1f)) : Color.white;
+            tint = Vary(gloomy ? tint * new Color(0.62f, 0.68f, 0.68f) : tint, Mathf.Repeat(rnd * 7f, 1f), 0.25f);
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_Color", tint);
+            block.SetFloat("_Snow", snow);
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(block);
+            return true;
+        }
+
         public static void AddProp(LowPolyBuilder b, Prop p, float y, bool gloomy = false, float snow = 0f)
         {
             float rnd = Mathf.Repeat(p.Rotation * 0.137f, 1f);
@@ -86,13 +196,15 @@ namespace Valkyrie.Game.World
                     Color c = Vary(Color.Lerp(LarchB, LarchA, rnd), Mathf.Repeat(rnd * 7f, 1f), 0.25f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.65f);
                     c = Color.Lerp(c, Snow, 0.75f * snow);
-                    b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 5, Bark);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.26f, 0.12f, 3.4f, 7, Bark);
                     b.Sway = 0.35f;
                     b.SwayFrom = 1f;
-                    b.Cone(new Vector3(0, 1.7f, 0), 1.75f, 0.35f, 2.4f, 7, Vary(c, 0f, 0.2f));
-                    b.Cone(new Vector3(0, 3.5f, 0), 1.35f, 0.25f, 2.2f, 7, c, 0.4f);
-                    b.Sway = 0.7f;
-                    b.Cone(new Vector3(0, 5.2f, 0), 0.95f, 0f, 2.7f, 6, Vary(c, 1f, 0.2f), 0.9f);
+                    for (int i = 0; i < 5; i++) // ярусы хвои: нижние темнее, в глубине кроны мало света
+                    {
+                        if (i == 3) b.Sway = 0.7f;
+                        float wide = (1.7f - 0.3f * i) * (0.88f + 0.24f * Mathf.Repeat(rnd * 13f + i * 0.618f, 1f));
+                        b.Cone(new Vector3(0, 1.5f + 1.1f * i, 0), wide, i == 4 ? 0f : wide * 0.18f, i == 4 ? 2.0f : 1.7f, 8, c * (0.68f + 0.09f * i), i * 0.7f);
+                    }
                     break;
                 }
                 case PropKind.Birch:
@@ -100,13 +212,16 @@ namespace Valkyrie.Game.World
                     Color c = Vary(BirchLeaf, rnd, 0.35f);
                     if (gloomy) c = Color.Lerp(c, GloomLeaf, 0.45f);
                     c = Color.Lerp(c, Snow, 0.6f * snow);
-                    b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 5, BirchBark);
+                    b.Cone(new Vector3(0, -0.4f, 0), 0.17f, 0.09f, 4.6f, 7, BirchBark);
                     b.Box(new Vector3(0.02f, 1.1f, 0.12f), new Vector3(0.16f, 0.07f, 0.1f), Bark);
                     b.Box(new Vector3(-0.03f, 2.0f, 0.1f), new Vector3(0.14f, 0.06f, 0.1f), Bark);
                     b.Sway = 0.5f;
                     b.SwayFrom = 1f;
-                    b.Ball(new Vector3(0, 4.3f, 0), new Vector3(1.35f, 1.7f, 1.35f), c, 7, 4, 0.16f, (int)p.Rotation);
-                    b.Ball(new Vector3(0.7f, 3.4f, 0.3f), new Vector3(0.85f, 0.8f, 0.85f), Vary(c, 0f, 0.2f), 6, 3, 0.16f, 3);
+                    for (int i = 0; i < 6; i++) // крона из шести прядей, нижние темнее
+                    {
+                        float a = rnd * 6f + i * 2.1f, up = i * 0.42f, off = i == 5 ? 0.1f : 0.62f - 0.05f * i;
+                        b.Ball(new Vector3(Mathf.Cos(a) * off, 3.1f + up, Mathf.Sin(a) * off), new Vector3(0.82f - 0.05f * i, 0.95f, 0.82f - 0.05f * i), c * (0.72f + 0.07f * i), 9, 6, 0.10f, i + (int)p.Rotation);
+                    }
                     break;
                 }
                 case PropKind.DeadTree:
@@ -128,10 +243,10 @@ namespace Valkyrie.Game.World
                 case PropKind.Bush:
                     b.Sway = 0.12f;
                     b.SwayFrom = 0.3f;
-                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Color.Lerp(Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), Snow, 0.7f * snow), 6, 3, 0.2f, (int)p.Rotation);
+                    b.Ball(new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.8f), Color.Lerp(Vary(new Color(0.50f, 0.40f, 0.20f), rnd, 0.5f), Snow, 0.7f * snow), 8, 5, 0.2f, (int)p.Rotation);
                     break;
                 case PropKind.Rock:
-                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 6, 4, 0.2f, (int)p.Rotation);
+                    b.Ball(new Vector3(0, 0.25f, 0), new Vector3(1.05f, 0.85f, 0.9f), Vary(Stone, rnd, 0.3f), 9, 6, 0.14f, (int)p.Rotation);
                     break;
             }
             b.Sway = 0f;
@@ -143,14 +258,51 @@ namespace Valkyrie.Game.World
         // Постройки
         // ------------------------------------------------------------------
 
-        public static void AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
+        /// <summary>Убрать из памяти сетки, построенные кодом. Сами они не уходят, а сетки готовых моделей трогать нельзя.</summary>
+        public static void FreeMeshes(Transform root)
+        {
+            foreach (MeshFilter m in root.GetComponentsInChildren<MeshFilter>(true))
+                if (m.sharedMesh != null && !FigureBaker.InReadyModel(m)) Object.Destroy(m.sharedMesh);
+        }
+
+        /// <summary>Постройка. Сначала ищет готовую модель Resources/Models/World/&lt;Kind&gt;, например Yurt, иначе строит из кода.</summary>
+        public static Transform AddStructure(StructureDef s, WorldMap map, Transform parent, WorldMaterials mats)
         {
             var root = new GameObject(s.Kind.ToString()).transform;
             root.SetParent(parent, false);
             float ground = map.GroundHeight(s.Position.X, s.Position.Z);
+            if (s.Kind == StructureKind.LogHouse) // сруб садится по самому низкому углу
+                for (int i = 0; i < 4; i++)
+                    ground = Mathf.Min(ground, map.GroundHeight(s.Position.X + ((i & 1) == 0 ? -2.4f : 2.4f), s.Position.Z + ((i & 2) == 0 ? -2.4f : 2.4f)) + 0.15f);
+            float lean = 0f, stretch = 1f;
+            if (s.Kind == StructureKind.Fence) // звено идёт по склону: его концы сходятся с концами соседних
+            {
+                float half = 1.5f * s.Scale, turn = s.Rotation * Mathf.Deg2Rad, ex = Mathf.Cos(turn) * half, ez = -Mathf.Sin(turn) * half;
+                float left = map.GroundHeight(s.Position.X - ex, s.Position.Z - ez), right = map.GroundHeight(s.Position.X + ex, s.Position.Z + ez);
+                ground = (left + right) * 0.5f - 0.05f;
+                lean = Mathf.Atan2(right - left, 2f * half) * Mathf.Rad2Deg;
+                stretch = 1f / Mathf.Cos(lean * Mathf.Deg2Rad);
+            }
             root.localPosition = new Vector3(s.Position.X, ground, s.Position.Z);
-            root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f);
-            root.localScale = Vector3.one * s.Scale;
+            root.localRotation = Quaternion.Euler(0f, s.Rotation, 0f) * Quaternion.Euler(0f, 0f, lean);
+            root.localScale = new Vector3(s.Scale * stretch, s.Scale, s.Scale);
+            GameObject ready = Resources.Load<GameObject>("Models/World/" + s.Kind);
+            if (ready != null)
+            {
+                if (s.Kind == StructureKind.BurntYurt) root.localRotation = LieOnGround(s, map) * root.localRotation; // широкое пепелище лежит по склону
+                Object.Instantiate(ready, root, false).AddComponent<ReadyModel>();
+                if (s.Kind == StructureKind.Campfire) // в готовом очаге огня нет: низкое пламя под котлом рисуем сами
+                {
+                    var fire = new LowPolyBuilder();
+                    for (int i = 0; i < 7; i++) // узкие языки вразнобой, в середине светлее
+                    {
+                        float a = i * 2.4f, off = i == 0 ? 0f : 0.10f + 0.03f * i;
+                        fire.Cone(new Vector3(Mathf.Cos(a) * off, 0.15f, Mathf.Sin(a) * off), 0.09f, 0f, 0.25f - 0.02f * i, 6, Color.Lerp(new Color(1f, 0.80f, 0.35f), new Color(0.95f, 0.36f, 0.08f), i / 5f));
+                    }
+                    fire.ToObject("Свет", root, mats.Glow, false).AddComponent<FlameFlicker>();
+                }
+                return root;
+            }
             var b = new LowPolyBuilder();
             var cloth = new LowPolyBuilder();
             var glow = new LowPolyBuilder();
@@ -237,6 +389,80 @@ namespace Valkyrie.Game.World
                         b.Cone(new Vector3(-1.8f + i * 0.45f, 2.3f + 0.25f * Mathf.Repeat(i * 0.61f, 1f), 0), 0.20f, 0f, 0.45f, 6, new Color(0.62f, 0.49f, 0.34f));
                     b.Box(new Vector3(0, 1.6f, -0.24f), new Vector3(4f, 0.16f, 0.12f), Bark);
                     break;
+                case StructureKind.Fence: // звено 3 м вдоль X
+                    for (int side = -1; side <= 1; side += 2)
+                        b.Cone(new Vector3(side * 1.45f, -0.4f, 0), 0.10f, 0.07f, 1.55f, 7, Vary(Wood, side > 0 ? 0.2f : 0.7f, 0.4f));
+                    for (int i = 0; i < 3; i++) // жерди лежат неровно
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(-1.6f, 0.35f + i * 0.33f, i == 1 ? 0.09f : -0.08f), Quaternion.Euler(0f, 0f, -90f + (i - 1) * 2f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.06f, 0.045f, 3.2f, 6, Vary(Wood, i * 0.4f, 0.4f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.HitchingPost:
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        b.Cone(new Vector3(side * 1.1f, -0.5f, 0), 0.14f, 0.11f, 2.1f, 8, Bark);
+                        b.Cone(new Vector3(side * 1.1f, 1.05f, 0), 0.16f, 0.16f, 0.14f, 8, new Color(0.55f, 0.47f, 0.33f)); // верёвка
+                    }
+                    b.Transform = Matrix4x4.TRS(new Vector3(-1.4f, 1.25f, 0), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                    b.Cone(Vector3.zero, 0.09f, 0.08f, 2.8f, 7, Wood);
+                    b.Transform = Matrix4x4.identity;
+                    break;
+                case StructureKind.LogHouse:
+                {
+                    var log = new Color(0.27f, 0.21f, 0.16f);
+                    var sod = new Color(0.25f, 0.27f, 0.15f);
+                    b.Box(new Vector3(0, 1.0f, 0), new Vector3(4.6f, 2.8f, 3.8f), new Color(0.12f, 0.10f, 0.09f));
+                    for (int row = 0; row < 8; row++)
+                    {
+                        float at = -0.25f + row * 0.32f;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            Color c = Vary(log, Mathf.Repeat(row * 0.37f + side * 0.21f, 1f), 0.4f);
+                            b.Transform = Matrix4x4.TRS(new Vector3(-2.7f, at, side * 1.95f), Quaternion.Euler(0f, 0f, -90f), Vector3.one);
+                            b.Cone(Vector3.zero, 0.18f, 0.17f, 5.4f, 7, c);
+                            b.Transform = Matrix4x4.TRS(new Vector3(side * 2.35f, at + 0.16f, -2.3f), Quaternion.Euler(90f, 0f, 0f), Vector3.one);
+                            b.Cone(Vector3.zero, 0.18f, 0.17f, 4.6f, 7, c);
+                        }
+                    }
+                    for (int side = -1; side <= 1; side += 2) // дерновая крыша, конёк вдоль X
+                    {
+                        b.Transform = Matrix4x4.TRS(new Vector3(0f, 3.15f, side * 1.25f), Quaternion.Euler(side * 36f, 0f, 0f), Vector3.one);
+                        b.Box(Vector3.zero, new Vector3(5.8f, 0.28f, 3.3f), Vary(sod, side > 0 ? 1f : 0f, 0.3f));
+                    }
+                    for (int side = -1; side <= 1; side += 2) // фронтоны
+                    {
+                        b.Transform = Matrix4x4.identity;
+                        for (int i = 0; i < 4; i++) b.Box(new Vector3(side * 2.3f, 2.5f + i * 0.33f, 0f), new Vector3(0.2f, 0.34f, 3.3f - i * 0.9f), Vary(log, i * 0.3f, 0.4f));
+                    }
+                    b.Transform = Matrix4x4.identity;
+                    b.Box(new Vector3(-0.7f, 0.85f, 2.14f), new Vector3(1.05f, 1.8f, 0.12f), Wood);
+                    b.Box(new Vector3(1.2f, 1.25f, 2.14f), new Vector3(0.7f, 0.6f, 0.1f), Bark);
+                    b.Box(new Vector3(1.5f, 3.9f, -0.7f), new Vector3(0.7f, 1.8f, 0.7f), new Color(0.30f, 0.29f, 0.28f));
+                    break;
+                }
+                case StructureKind.Watchtower:
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float x = (i & 1) == 0 ? -1.3f : 1.3f, z = (i & 2) == 0 ? -1.3f : 1.3f;
+                        b.Cone(new Vector3(x, -0.6f, z), 0.17f, 0.13f, 7.2f, 7, Vary(Bark, i * 0.3f, 0.3f));
+                        // Раскосы: на каждой стороне по одному
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, i * 90f, 0f)) * Matrix4x4.TRS(new Vector3(-1.3f, 0.6f, 1.32f), Quaternion.Euler(0f, 0f, -40f), Vector3.one);
+                        b.Cone(Vector3.zero, 0.08f, 0.07f, 4.0f, 6, Wood);
+                        b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, i * 90f, 0f));
+                        b.Box(new Vector3(0f, 5.0f, 1.5f), new Vector3(3.2f, 0.75f, 0.1f), Vary(Wood, i * 0.25f, 0.35f)); // перила
+                        b.Transform = Matrix4x4.identity;
+                    }
+                    b.Box(new Vector3(0f, 4.3f, 0f), new Vector3(3.3f, 0.2f, 3.3f), Wood);
+                    b.Transform = Matrix4x4.Rotate(Quaternion.Euler(0f, 45f, 0f));
+                    b.Cone(new Vector3(0f, 6.4f, 0f), 2.7f, 0.15f, 1.3f, 4, new Color(0.34f, 0.28f, 0.22f), 0f);
+                    b.Transform = Matrix4x4.identity;
+                    for (int side = -1; side <= 1; side += 2) b.Box(new Vector3(side * 0.3f, 2.1f, 1.75f), new Vector3(0.08f, 4.8f, 0.08f), Bark);
+                    for (int i = 0; i < 9; i++) b.Box(new Vector3(0f, 0.3f + i * 0.48f, 1.75f), new Vector3(0.62f, 0.07f, 0.07f), Wood);
+                    break;
+                }
                 case StructureKind.Tent:
                 {
                     var canvas = new Color(0.58f, 0.56f, 0.52f);
@@ -426,6 +652,7 @@ namespace Valkyrie.Game.World
                 GameObject g = glow.ToObject("Свет", root, mats.Glow, false);
                 if (s.Kind == StructureKind.Campfire) g.AddComponent<FlameFlicker>();
             }
+            return root;
         }
 
         public static void AddBridge(WorldMap map, Transform parent, WorldMaterials mats)
@@ -461,7 +688,9 @@ namespace Valkyrie.Game.World
             root.SetParent(parent, false);
             var b = new LowPolyBuilder();
             var glow = new LowPolyBuilder();
-            if (l.Kind == LootKind.Gold)
+            GameObject sack = l.Kind == LootKind.Provisions ? Resources.Load<GameObject>("Models/World/Sack") : null;
+            if (sack != null) Object.Instantiate(sack, root, false).AddComponent<ReadyModel>();
+            else if (l.Kind == LootKind.Gold)
             {
                 b.Box(new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.6f, 0.75f), Wood);
                 b.Box(new Vector3(0, 0.72f, 0), new Vector3(1.16f, 0.2f, 0.8f), Vary(Wood, 0f, 0.4f));
@@ -475,7 +704,7 @@ namespace Valkyrie.Game.World
             }
             // Огонёк над находкой, чтобы её было видно издалека
             glow.Ball(new Vector3(0, 2.1f, 0), new Vector3(0.14f, 0.24f, 0.14f), new Color(1f, 0.86f, 0.45f), 4, 2);
-            b.ToObject("Модель", root, mats.Lit);
+            if (sack == null) b.ToObject("Модель", root, mats.Lit);
             glow.ToObject("Свет", root, mats.Glow, false);
             return root;
         }
@@ -497,6 +726,14 @@ namespace Valkyrie.Game.World
             var root = new GameObject("Конь").transform;
             root.SetParent(parent, false);
             var fig = root.gameObject.AddComponent<RiderFigure>();
+            GameObject ready = Resources.Load<GameObject>("Models/World/Horse");
+            if (ready != null)
+            {
+                Transform model = Object.Instantiate(ready, root, false).transform;
+                model.gameObject.AddComponent<ReadyModel>();
+                fig.UseModel(model);
+                return fig;
+            }
             var coat = new Color(0.52f, 0.33f, 0.20f);
             var mane = new Color(0.16f, 0.12f, 0.10f);
             var body = new GameObject("Корпус").transform;
@@ -504,10 +741,11 @@ namespace Valkyrie.Game.World
             fig.Body = body;
 
             var b = new LowPolyBuilder();
-            b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.46f, 0.95f), coat, 8, 6);
-            b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.40f, 0.44f, 0.45f), coat, 7, 4);
-            b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.62f, 0.14f, 0.8f), Red);
-            b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.90f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
+            b.Ball(new Vector3(0, 1.32f, 0), new Vector3(0.31f, 0.46f, 0.95f), coat, 8, 6);
+            b.Ball(new Vector3(0, 1.38f, -0.6f), new Vector3(0.31f, 0.44f, 0.45f), coat, 7, 4);
+            b.Ball(new Vector3(0, 1.36f, 0.62f), new Vector3(0.29f, 0.46f, 0.42f), coat, 9, 6); // грудь закрывает низ шеи
+            b.Box(new Vector3(0, 1.72f, -0.05f), new Vector3(0.44f, 0.14f, 0.8f), Red);
+            b.Box(new Vector3(0, 1.45f, -0.05f), new Vector3(0.64f, 0.55f, 0.6f), new Color(0.72f, 0.56f, 0.28f));
             Part("Конь", body, Vector3.zero, b, mats.Lit);
             fig.Saddle = new GameObject("Седло").transform;
             fig.Saddle.SetParent(body, false);
@@ -516,7 +754,7 @@ namespace Valkyrie.Game.World
             // Шея и голова коня
             var head = new LowPolyBuilder();
             head.Transform = Matrix4x4.TRS(Vector3.zero, Quaternion.Euler(38f, 0, 0), Vector3.one);
-            head.Cone(new Vector3(0, -0.15f, 0), 0.31f, 0.19f, 1.05f, 7, coat);
+            head.Cone(new Vector3(0, -0.15f, 0), 0.25f, 0.16f, 1.05f, 7, coat);
             head.Box(new Vector3(0, 0.45f, -0.22f), new Vector3(0.09f, 1.0f, 0.2f), mane);
             head.Transform = Matrix4x4.TRS(new Vector3(0, 0.72f, 0.72f), Quaternion.Euler(112f, 0, 0), Vector3.one);
             head.Cone(new Vector3(0, -0.22f, 0), 0.21f, 0.12f, 0.75f, 6, coat);
@@ -537,7 +775,7 @@ namespace Valkyrie.Game.World
                 leg.Cone(new Vector3(0, -0.62f, 0), 0.09f, 0.16f, 0.72f, 5, coat);
                 leg.Cone(new Vector3(0, -1.12f, 0), 0.07f, 0.09f, 0.54f, 5, Vary(coat, 0f, 0.4f));
                 leg.Cone(new Vector3(0, -1.2f, 0.02f), 0.11f, 0.08f, 0.13f, 5, mane);
-                fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.24f : 0.24f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
+                fig.Legs[i] = Part("Нога " + i, body, new Vector3(i % 2 == 0 ? -0.17f : 0.17f, 1.2f, i < 2 ? 0.62f : -0.68f), leg, mats.Lit);
             }
             return fig;
         }
@@ -572,6 +810,14 @@ namespace Valkyrie.Game.World
         /// <summary>Место добычи: поваленные стволы с пнём или россыпь камня с жилами.</summary>
         public static Transform Deposit(MaterialKind kind, Transform parent, WorldMaterials mats)
         {
+            GameObject ready = kind == MaterialKind.Stone ? Resources.Load<GameObject>("Models/World/StoneDeposit") : null;
+            if (ready != null)
+            {
+                Transform place = new GameObject("Годный камень").transform;
+                place.SetParent(parent, false);
+                Object.Instantiate(ready, place, false).AddComponent<ReadyModel>();
+                return place;
+            }
             var b = new LowPolyBuilder();
             if (kind == MaterialKind.Wood)
             {
@@ -647,6 +893,8 @@ namespace Valkyrie.Game.World
         /// <summary>Модель врага по id юнита. Кого не знаем, тот выглядит мракуном.</summary>
         public static Transform Foe(string unitId, Transform parent, WorldMaterials mats, float rnd)
         {
+            Transform ready = FoeModel.Create(unitId, parent, rnd);
+            if (ready != null) return ready;
             switch (unitId)
             {
                 case DefaultContent.Haunt: return Haunt(parent, mats, rnd);
@@ -663,7 +911,10 @@ namespace Valkyrie.Game.World
             root.SetParent(parent, false);
             Color steel = Vary(new Color(0.68f, 0.70f, 0.74f), rnd, 0.2f);
             var dark = new Color(0.31f, 0.32f, 0.37f);
-            var cloak = new Color(0.60f, 0.15f, 0.16f);
+            // Щитники в красном, стрелки в бурой коже с капюшоном: издали их не спутать
+            var red = new Color(0.60f, 0.15f, 0.16f);
+            Color cloak = shooter ? new Color(0.40f, 0.31f, 0.19f) : red;
+            if (shooter) steel = new Color(0.36f, 0.30f, 0.24f);
             var b = new LowPolyBuilder();
             for (int side = -1; side <= 1; side += 2)
             {
@@ -682,8 +933,11 @@ namespace Valkyrie.Game.World
             b.Cone(new Vector3(0, 1.74f, 0), 0.17f, 0.03f, 0.16f, 8, steel);
             if (shooter)
             {
+                b.Cone(new Vector3(0, 1.50f, -0.04f), 0.27f, 0.06f, 0.52f, 9, cloak); // капюшон
+                b.Box(new Vector3(0, 1.36f, 0.24f), new Vector3(0.44f, 0.09f, 0.05f), red);
+                b.Cone(new Vector3(-0.22f, 0.95f, -0.36f), 0.09f, 0.10f, 0.62f, 7, Bark); // колчан
                 b.Box(new Vector3(0.10f, 1.08f, 0.48f), new Vector3(0.07f, 0.07f, 0.62f), Wood);
-                b.Box(new Vector3(0.10f, 1.10f, 0.72f), new Vector3(0.66f, 0.04f, 0.05f), dark);
+                b.Box(new Vector3(0.10f, 1.10f, 0.72f), new Vector3(0.90f, 0.06f, 0.07f), dark);
             }
             else
             {

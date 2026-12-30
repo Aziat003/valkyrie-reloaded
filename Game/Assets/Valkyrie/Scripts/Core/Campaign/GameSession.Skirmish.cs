@@ -121,7 +121,7 @@ namespace Valkyrie.Core.Campaign
         private void SetChampion(Skirmish.Skirmish sk, ChampionState ch)
         {
             SkirmishSettings s = SkirmishSettings;
-            UnitDef def = Content.Unit(ch.RankId);
+            UnitDef def = ChampionUnit(ch);
             sk.ChampionId = ch.Id;
             sk.Take(ChampionArms(ch));
             sk.HeroMaxHealth = def.Health * s.ChampionHealthScale + s.HeroHealthPerDefense * State.Hero.DefenseBonus;
@@ -143,7 +143,7 @@ namespace Valkyrie.Core.Campaign
                 Def = def,
                 Health = def.Health * s.EnemyHealthScale,
                 MaxHealth = def.Health * s.EnemyHealthScale,
-                Damage = (def.DamageMin + def.DamageMax) / 2f * s.EnemyDamageScale,
+                Damage = (def.DamageMin + def.DamageMax) / 2f * s.EnemyDamageScale * Difficulty.DuelDamage,
                 Speed = 1.6f + def.Move * 0.65f,
                 Reach = heavy ? 2.6f : 2.1f,
                 WindupTime = heavy ? 1f : ghost ? 0.5f : 0.6f,
@@ -179,7 +179,8 @@ namespace Valkyrie.Core.Campaign
                     if (champion != null)
                     {
                         champion.IsDown = true;
-                        r.Messages.Add(name + ": свои вынесли без сознания. На поле не выйдет, пока не вылечат в стойбище.");
+                        Injure(champion);
+                        r.Messages.Add(name + ": свои вынесли без сознания. На поле не выйдет, пока не вылечат в стойбище. Рана: " + InjuryText(champion));
                         r.Messages.Add("Мораль " + s.MoraleFallen + ".");
                         break;
                     }

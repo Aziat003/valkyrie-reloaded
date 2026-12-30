@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Valkyrie.Core.Battle;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
+using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.World;
@@ -182,6 +183,74 @@ namespace Valkyrie.Tests
             for (int i = 0; i < 30; i++) k.Step(Dt, new SkirmishInput());
             foreach (SkirmishFoe f in k.Foes) Assert.Less(f.Health, f.MaxHealth);
             Assert.AreEqual(_s.State.Hero.Mana - _s.SkirmishSettings.WaveManaCost, k.Mana);
+        }
+
+        /// <summary>Один враг вплотную перед героем замахнулся, остальные не мешают.</summary>
+        private static SkirmishFoe Duel(Skirmish k)
+        {
+            SkirmishFoe f = k.Foes[0];
+            foreach (SkirmishFoe o in k.Foes) if (o != f) { o.Action = FoeAction.Stagger; o.StaggerTime = 999f; o.Position = new WorldPoint(k.HeroPosition.X, k.HeroPosition.Z - 12f - o.Id); }
+            f.Position = new WorldPoint(k.HeroPosition.X, k.HeroPosition.Z + 1.6f);
+            f.Heading = 180f;
+            f.Action = FoeAction.Windup;
+            f.ActionTime = 0f;
+            return f;
+        }
+
+        [Test]
+        public void BlockPressedByCue_Parries_WithHumanReaction()
+        {
+            foreach (WeaponStyle style in new[] { WeaponStyle.Spear, WeaponStyle.Sword, WeaponStyle.Axe })
+                foreach (float reaction in new[] { 0.13f, 0.2f, 0.27f })
+                {
+                    Skirmish k = Start();
+                    k.Style = style;
+                    SkirmishFoe f = Duel(k);
+                    float seen = -1f;
+                    for (int i = 0; i < 90 && f.Action == FoeAction.Windup; i++)
+                    {
+                        if (seen < 0f && k.ParryCue(f)) seen = k.Elapsed;
+                        k.Step(Dt, new SkirmishInput { AimZ = 1f, Block = seen >= 0f && k.Elapsed - seen >= reaction - 0.001f });
+                    }
+                    Assert.IsTrue(k.Events.Exists(e => e.Type == SkirmishEventType.Parried), style.Kind + ", реакция " + reaction);
+                    Assert.IsTrue(Skirmish.IsOpen(f));
+                }
+        }
+
+        [Test]
+        public void Block_CutsSwingAfterHit_ButDoesNotSpeedUpAttacks()
+        {
+            Skirmish k = Start();
+            SkirmishFoe f = Duel(k);
+            f.Health = f.MaxHealth = 100000f;
+            k.Step(Dt, new SkirmishInput { AimZ = 1f, Attack = true });
+            while (k.ActionTime < k.SwingHitAt + 0.1f && k.Action == HeroAction.Attack) k.Step(Dt, new SkirmishInput { AimZ = 1f, Block = true });
+            Assert.IsTrue(k.Blocking, "После попадания можно закрыться, не дожидаясь конца удара");
+
+            Func<bool, int> swings = guard =>
+            {
+                Skirmish s = Start();
+                Duel(s);
+                s.HeroHealth = s.HeroMaxHealth = 100000f;
+                foreach (SkirmishFoe o in s.Foes) { o.Health = 100000f; o.Action = FoeAction.Stagger; o.StaggerTime = 999f; }
+                for (int i = 0; i < 180; i++)
+                {
+                    s.HeroStamina = Skirmish.MaxStamina;
+                    s.Step(Dt, new SkirmishInput { AimZ = 1f, Attack = i % 3 == 0, Block = guard });
+                }
+                return s.Events.FindAll(e => e.Type == SkirmishEventType.HeroSwing).Count;
+            };
+            Assert.LessOrEqual(swings(true), swings(false));
+        }
+
+        [Test]
+        public void TiredHero_GetsEventInsteadOfSilence()
+        {
+            Skirmish k = Start();
+            k.HeroStamina = 1f;
+            k.Step(Dt, new SkirmishInput { AimZ = 1f, Attack = true });
+            Assert.AreEqual(HeroAction.Free, k.Action);
+            Assert.IsTrue(k.Events.Exists(e => e.Type == SkirmishEventType.Tired));
         }
 
         [Test]

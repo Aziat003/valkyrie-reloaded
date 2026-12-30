@@ -66,7 +66,7 @@ namespace Valkyrie.Game.Screens
                 y += 50;
                 if (i >= heroes.Count) { Empty(row); continue; }
                 ChampionState ch = heroes[i];
-                string status = ch.IsDown ? Ui.Colored("нужно лечение, в бой не выйдет", Ui.Bad) : Ui.Colored("в строю", Ui.Good) + ", здоровье " + s.Content.Unit(ch.RankId).Health;
+                string status = ch.IsDown ? Ui.Colored("нужно лечение, в бой не выйдет", Ui.Bad) : (ch.Injury != ChampionInjury.None ? Ui.Colored("рана, ещё " + ch.InjuryDaysLeft + " дн.", Ui.Bad) : Ui.Colored("в строю", Ui.Good)) + ", здоровье " + s.ChampionUnit(ch).Health;
                 if (Row(row, s.ChampionTitle(ch), status, _champion == ch.Id)) { Deselect(); if (!ch.IsDown) _champion = ch.Id; }
             }
 
@@ -119,7 +119,7 @@ namespace Valkyrie.Game.Screens
             if (trained != null) parts.Add(trained);
             if (sq.HasTips) parts.Add("наконечники");
             if (sq.HasShields) parts.Add("щиты");
-            if (!sq.IsVeteran) parts.Add("новобранцы, боёв " + sq.BattlesSurvived + " из " + s.Settings.BattlesToVeteran);
+            if (!sq.IsVeteran) parts.Add("новобранцы, боёв " + sq.BattlesSurvived + " из " + s.BattlesToVeteran);
             if (parts.Count == 0) parts.Add("боёв " + sq.BattlesSurvived);
             return string.Join(", ", parts.ToArray());
         }

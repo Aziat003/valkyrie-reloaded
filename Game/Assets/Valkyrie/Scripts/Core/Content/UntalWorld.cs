@@ -158,6 +158,27 @@ namespace Valkyrie.Core.Content
             w.Build(StructureKind.Banner, camp.X + 21f, camp.Z - 9f, 0f, 0.3f);
             w.Build(StructureKind.Banner, camp.X + 23f, camp.Z + 2f, 0f, 0.3f);
 
+            // Места, где вырастут постройки игрока: см. CampBuildings
+            w.Sites.Add(new BlockDef(74f, 181f, 8f));
+            w.Sites.Add(new BlockDef(116f, 134f, 8f));
+            w.Sites.Add(new BlockDef(122f, 164f, 8f));
+
+            // Зимние срубы за кругом юрт, коновязь у дороги и загон для скота
+            w.Build(StructureKind.LogHouse, 106f, 166f, 235f, 3.4f);
+            w.Build(StructureKind.LogHouse, 59f, 146f, 75f, 3.4f);
+            w.Build(StructureKind.HitchingPost, 104f, 153f, 12f, 0.9f);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = 50f + i * 3f;
+                w.Build(StructureKind.Fence, x, 175f, 0f, 1.5f);
+                if (i != 2) w.Build(StructureKind.Fence, x, 166f, 0f, 1.5f); // проём для ворот
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                w.Build(StructureKind.Fence, 48.5f, 167.5f + i * 3f, 90f, 1.5f);
+                w.Build(StructureKind.Fence, 60.5f, 167.5f + i * 3f, 90f, 1.5f);
+            }
+
             w.Build(StructureKind.BurntYurt, 83f, 123f, 40f, 3.5f); // крайняя, ближе всех к воде
             WorldPoint grave = w.Place(PlaceGrave).Position;
             w.OpeningView = grave;

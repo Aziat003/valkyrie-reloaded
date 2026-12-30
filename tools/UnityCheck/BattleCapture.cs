@@ -79,6 +79,7 @@ public class BattleCapture : MonoBehaviour
             // До хода, в котором отряд игрока может ударить вблизи с разных сторон
             for (int guard = 0; guard < 60 && b.Outcome == BattleOutcome.InProgress; guard++)
             {
+                if (R.BattleView.Busy) { guard--; yield return null; continue; }
                 if (b.IsPlayerTurn && !b.CanShoot(b.Active) && Best(b) != null) break;
                 if (b.IsPlayerTurn) BattleAI.TakeTurn(b);
                 yield return null;

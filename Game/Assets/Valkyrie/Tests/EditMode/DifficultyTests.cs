@@ -26,7 +26,7 @@ namespace Valkyrie.Tests
         {
             new[] { "w_cape", "w_grove", "w_road", "e_shore", "w_barrow" },
             new[] { "h_gate", "h_wagons", "e_hollow", "h_north" },
-            new[] { "g_embers", "g_creek", "g_patrol", "e_burnt" },
+            new[] { "g_embers", "g_creek", "g_raiders", "g_patrol", "e_burnt" },
             new[] { "r_bank", "r_hills", "r_riders", "r_east", "e_ford" },
             new[] { "v_west", "v_scouts", "v_gully", "v_rear", "e_ravine" },
             new[] { "l_pickets", "l_hounds", "l_drowned", "l_dock", "e_boss" }
@@ -37,7 +37,7 @@ namespace Valkyrie.Tests
         private static readonly string[][] SideLands =
         {
             new[] { "s_trail", "s_wind", "s_breakers", "s_guards" },
-            new[] { "u_road", "u_west", "u_patrol", "u_roots", "e_wolf" }
+            new[] { "u_road", "u_west", "u_patrol", "u_raiders", "u_roots", "e_wolf" }
         };
         private static readonly string[] SideNames = { "вершина", "урочище" };
         private const int SideAfter = 4; // после брода

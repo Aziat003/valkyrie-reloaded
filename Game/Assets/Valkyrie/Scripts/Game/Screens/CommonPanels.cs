@@ -48,7 +48,7 @@ namespace Valkyrie.Game.Screens
             HeroButtons(root, new Rect(area.x + 104, area.y + 9, area.width - 114, 32));
             float half = (area.width - 28) / 2f;
             if (Ui.Btn(new Rect(area.x + 10, area.y + 48, half, 40), "Расстановка  [V]")) root.OpenArmy();
-            string champions = s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : "Герои  [G]";
+            string champions = ChampionsLabel(s);
             if (Ui.Btn(new Rect(area.x + 18 + half, area.y + 48, half, 40), champions)) root.OpenChampions();
 
             // Семь отрядов и три героя с кнопками могут не поместиться, тогда список прокручивается
@@ -127,6 +127,12 @@ namespace Valkyrie.Game.Screens
                 if (Ui.Btn(new Rect(r.x + i * (w + 4), r.y, w, r.height), names[i], true, style)) root.OpenHero((HeroTab)i);
         }
 
+        /// <summary>Подпись кнопки «Герои»: зовёт, когда кому-то из них есть что выбрать.</summary>
+        public static string ChampionsLabel(GameSession s)
+        {
+            return s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : s.AnyChampionCanLearn ? Ui.Colored("Умение героя!  [G]", Ui.Accent) : "Герои  [G]";
+        }
+
         /// <summary>Герои отряда под списком отрядов.</summary>
         private static void Champions(GameRoot root, Rect area, float y)
         {
@@ -137,13 +143,13 @@ namespace Valkyrie.Game.Screens
             {
                 var row = new Rect(area.x + 10, y, area.width - 20, 56);
                 Ui.Fill(row, Ui.PanelLight);
-                UnitDef def = s.Content.Unit(ch.RankId);
+                UnitDef def = s.ChampionUnit(ch);
                 GUI.Label(new Rect(row.x + 8, row.y + 3, row.width - 16, 26), s.ChampionTitle(ch), Ui.Label);
                 WeaponDef w = s.ChampionWeapon(ch);
                 int attack = def.Attack + (w != null ? w.Attack : 0), defense = def.Defense + (w != null ? w.Defense : 0);
-                string status = s.State.IsGovernor(ch) ? Ui.Colored("Управляет стойбищем", Ui.Accent) : ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
+                string status = s.State.IsGovernor(ch) ? Ui.Colored("Управляет стойбищем", Ui.Accent) : ch.IsDown ? Ui.Colored("Нужно лечение", Ui.Bad) : ch.Injury != ChampionInjury.None ? Ui.Colored("Рана: " + ch.InjuryDaysLeft + " дн.", Ui.Bad) : Ui.Colored("В строю", Ui.Good);
                 GUI.Label(new Rect(row.x + 8, row.y + 30, row.width - 16, 22),
-                    status + "   " + Ui.Colored("опыт " + ch.Experience + "   атк " + attack + " / защ " + defense + " / зд " + def.Health + (w != null ? "   " + w.Name : ""), Ui.Muted), Ui.Small);
+                    status + "   " + Ui.Colored("ур. " + s.ChampionLevel(ch) + "   атк " + attack + " / защ " + defense + " / зд " + def.Health + (w != null ? "   " + w.Name : ""), Ui.Muted), Ui.Small);
                 y += 62;
             }
             if (s.State.Champions.Count == 0) GUI.Label(new Rect(area.x + 14, y - 4, area.width - 28, 30), "Пока никого.", Ui.Small);

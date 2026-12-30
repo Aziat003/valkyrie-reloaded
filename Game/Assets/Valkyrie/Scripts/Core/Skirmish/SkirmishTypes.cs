@@ -60,7 +60,8 @@ namespace Valkyrie.Core.Skirmish
         Dodged,
         Wave,
         BoltHit,
-        End
+        End,
+        Tired       // на удар или уклонение не хватило сил
     }
 
     /// <summary>Событие для отрисовки и звука: View читает новые и показывает.</summary>

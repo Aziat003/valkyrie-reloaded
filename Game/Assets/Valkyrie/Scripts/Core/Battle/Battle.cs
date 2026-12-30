@@ -29,7 +29,9 @@ namespace Valkyrie.Core.Battle
         Wait,
         Defend,
         Panic,
-        End
+        End,
+        WindUp,
+        Captives
     }
 
     /// <summary>Событие боя для отрисовки: View читает новые события и показывает их.</summary>
@@ -55,7 +57,7 @@ namespace Valkyrie.Core.Battle
     /// Тактический бой на гексах: состояние и правила. Не знает ничего про Unity.
     /// Ходы вражеских отрядов делает BattleAI; Battle только проверяет и применяет действия.
     /// </summary>
-    public class Battle
+    public partial class Battle
     {
         public readonly HexGrid Grid;
         public readonly List<BattleUnit> Units = new List<BattleUnit>();
@@ -63,8 +65,18 @@ namespace Valkyrie.Core.Battle
         public readonly List<string> Log = new List<string>();
         public readonly GameRandom Random;
 
+        /// <summary>Холмы и заросли. Клетки, которых здесь нет, ровные.</summary>
+        public readonly Dictionary<HexCoord, BattleTerrain> Terrain = new Dictionary<HexCoord, BattleTerrain>();
+
         public string EncounterId;
         public bool AllowRetreat = true;
+
+        // Что дают постройки стойбища
+        public bool FirstSpellFree;        // ещё не потраченное даровое заклинание
+        public bool PlayerFirst;           // в первом раунде свои ходят раньше врагов
+        public bool SafeRetreat;           // отступление без потерь
+        public bool Fearless;              // страх не отнимает ход
+        public bool LightningSpreads;      // молния героя вполсилы задевает врагов рядом с целью
         public int Round;
         public BattleOutcome Outcome = BattleOutcome.InProgress;
 
@@ -106,7 +118,7 @@ namespace Valkyrie.Core.Battle
         }
 
         public double CritChance { get { return Morale >= 75 ? 0.10 : (Morale >= 60 ? 0.05 : 0.0); } }
-        public double PanicChance { get { return Morale < 15 ? 0.20 : (Morale < 30 ? 0.10 : 0.0); } }
+        public double PanicChance { get { return Fearless ? 0.0 : Morale < 15 ? 0.20 : (Morale < 30 ? 0.10 : 0.0); } }
 
         // ------------------------------------------------------------------
         // Запросы
@@ -185,14 +197,22 @@ namespace Valkyrie.Core.Battle
 
         public bool CanShoot(BattleUnit u)
         {
-            return u.IsRanged && !HasAdjacentEnemy(u);
+            return u.IsRanged && u.BlindRounds <= 0 && !HasAdjacentEnemy(u);
         }
+
+        public const int FirstMoveCells = 1;
+
+        /// <summary>Сколько клеток отряд пройдёт за ход. Кто застал врага врасплох, в первом раунде идёт дальше.</summary>
+        public int MoveOf(BattleUnit u) { return u.Def.Move + (PlayerFirst && Round == 1 && u.Side == BattleSide.Player ? FirstMoveCells : 0); }
 
         /// <summary>Клетки, куда активный отряд может дойти (без текущей).</summary>
         public Dictionary<HexCoord, int> ReachableFor(BattleUnit u)
         {
-            Dictionary<HexCoord, int> r = Grid.Reachable(u.Position, u.Def.Move, h => h != u.Position && IsOccupied(h));
-            return r;
+            int move = u.RootedRounds > 0 ? 0 : MoveOf(u);
+            if (!u.Def.Has(UnitTags.Phasing)) return Grid.Reachable(u.Position, move, h => h != u.Position && IsOccupied(h));
+            Dictionary<HexCoord, int> through = Grid.Reachable(u.Position, move, null); // сквозь отряды, но встать можно только на свободную клетку
+            foreach (BattleUnit other in Units) if (other != u && other.IsAlive) through.Remove(other.Position);
+            return through;
         }
 
         /// <summary>Все варианты ближней атаки: цель + клетка, с которой бить (включая текущую).</summary>
@@ -292,7 +312,9 @@ namespace Valkyrie.Core.Battle
 
         private void StartRound()
         {
+            if (HeldOut()) return;
             Round++;
+            LoseCaptives();
             HeroCastThisRound = false;
             foreach (BattleUnit u in Units)
             {
@@ -305,12 +327,20 @@ namespace Valkyrie.Core.Battle
                     u.AttackBuffRounds--;
                     if (u.AttackBuffRounds == 0) u.AttackBuff = 0;
                 }
+                if (u.DefenseBuffRounds > 0)
+                {
+                    u.DefenseBuffRounds--;
+                    if (u.DefenseBuffRounds == 0) u.DefenseBuff = 0;
+                }
+                if (u.RootedRounds > 0) u.RootedRounds--;
+                if (u.BlindRounds > 0) u.BlindRounds--;
             }
             _queue.Clear();
             var alive = new List<BattleUnit>();
             foreach (BattleUnit u in Units) if (u.IsAlive) alive.Add(u);
             alive.Sort((a, b) =>
             {
+                if (PlayerFirst && Round == 1 && a.Side != b.Side) return a.Side == BattleSide.Player ? -1 : 1;
                 int s = EffectiveSpeed(b).CompareTo(EffectiveSpeed(a));
                 if (s != 0) return s;
                 if (a.Side != b.Side) return a.Side == BattleSide.Player ? -1 : 1;
@@ -398,6 +428,7 @@ namespace Valkyrie.Core.Battle
             {
                 BattleUnit a = Get(_queue[0]);
                 if (a != null) a.HasActed = true;
+                FreeCaptives(a);
                 _queue.RemoveAt(0);
             }
             BeginTurn();
@@ -406,7 +437,7 @@ namespace Valkyrie.Core.Battle
         private bool CheckEnd()
         {
             if (Outcome != BattleOutcome.InProgress) return true;
-            if (CountAlive(BattleSide.Enemy) == 0) Finish(BattleOutcome.PlayerWon);
+            if (CountAlive(BattleSide.Enemy) == 0 || LeaderSlain()) Finish(BattleOutcome.PlayerWon);
             else if (CountAlive(BattleSide.Player) == 0) Finish(BattleOutcome.PlayerLost);
             return Outcome != BattleOutcome.InProgress;
         }
@@ -442,7 +473,7 @@ namespace Valkyrie.Core.Battle
             Dictionary<HexCoord, int> reach = ReachableFor(u);
             int steps;
             if (!reach.TryGetValue(target, out steps)) return false;
-            List<HexCoord> path = Grid.FindPath(u.Position, target, h => IsOccupied(h));
+            List<HexCoord> path = Grid.FindPath(u.Position, target, h => !u.Def.Has(UnitTags.Phasing) && IsOccupied(h));
             u.Position = target;
             _movedThisTurn = steps;
             UpdateAuras();
@@ -521,9 +552,12 @@ namespace Valkyrie.Core.Battle
             return (spell.Description ?? "").Replace("{power}", SpellPower(spell).ToString());
         }
 
+        /// <summary>Сколько маны возьмёт заклинание сейчас.</summary>
+        public int SpellCost(SpellDef spell) { return FirstSpellFree ? 0 : spell.ManaCost; }
+
         public bool CanCast(SpellDef spell)
         {
-            return IsPlayerTurn && !HeroIsDown && !HeroCastThisRound && spell != null && HeroMana >= spell.ManaCost;
+            return IsPlayerTurn && !HeroIsDown && !HeroCastThisRound && spell != null && HeroMana >= SpellCost(spell);
         }
 
         /// <summary>Заклинание героя. Не тратит ход отряда, но только одно за раунд.</summary>
@@ -535,20 +569,37 @@ namespace Valkyrie.Core.Battle
             bool targetIsEnemy = target.Side == BattleSide.Enemy;
             if (spell.Target == SpellTarget.Enemy && !targetIsEnemy) return false;
             if (spell.Target == SpellTarget.Ally && targetIsEnemy) return false;
+            if (!SpellWorksOn(spell, target)) return false;
 
-            HeroMana -= spell.ManaCost;
+            HeroMana -= SpellCost(spell);
+            FirstSpellFree = false;
             HeroCastThisRound = true;
             int power = SpellPower(spell);
             switch (spell.Effect)
             {
                 case SpellEffect.Damage:
-                {
-                    int killed = target.TakeDamage(power);
-                    Log.Add(spell.Name + ": " + power + " урона, " + target.DisplayName + " теряют " + killed + ".");
-                    Emit(new BattleEvent { Type = BattleEventType.Spell, TargetId = target.Id, Amount = power, Killed = killed, Text = spell.Name });
-                    if (!target.IsAlive) Emit(new BattleEvent { Type = BattleEventType.Death, TargetId = target.Id });
+                case SpellEffect.Burst:
+                    SpellDamage(spell, target, power);
+                    if (spell.Effect == SpellEffect.Damage && !LightningSpreads) break;
+                    foreach (HexCoord n in target.Position.Neighbors())
+                    {
+                        BattleUnit near = UnitAt(n);
+                        if (near != null && near.Side == target.Side) SpellDamage(spell, near, power / 2);
+                    }
                     break;
-                }
+                case SpellEffect.BuffDefense:
+                    target.DefenseBuff = power;
+                    target.DefenseBuffRounds = spell.Duration + 1;
+                    SpellMark(spell, target, " +" + power + " к защите.");
+                    break;
+                case SpellEffect.Root:
+                    target.RootedRounds = spell.Duration + 1;
+                    SpellMark(spell, target, target.Def.IsSingle ? " не может сойти с места." : " не могут сойти с места.");
+                    break;
+                case SpellEffect.Blind:
+                    target.BlindRounds = spell.Duration + 1;
+                    SpellMark(spell, target, target.Def.IsSingle ? " не может стрелять." : " не могут стрелять.");
+                    break;
                 case SpellEffect.BuffAttack:
                     target.AttackBuff = power;
                     target.AttackBuffRounds = spell.Duration + 1; // текущий раунд + Duration
@@ -568,11 +619,33 @@ namespace Valkyrie.Core.Battle
             return true;
         }
 
+        /// <summary>Подействует ли заклинание на этот отряд: вожака не удержать, ослепить можно только стрелков.</summary>
+        public static bool SpellWorksOn(SpellDef spell, BattleUnit target)
+        {
+            if (spell.Effect == SpellEffect.Root) return !target.ResistsHexes;
+            if (spell.Effect == SpellEffect.Blind) return !target.ResistsHexes && target.IsRanged;
+            return true;
+        }
+
+        private void SpellDamage(SpellDef spell, BattleUnit target, int power)
+        {
+            int killed = target.TakeDamage(power);
+            Log.Add(spell.Name + ". " + target.DisplayName + ": " + power + " урона" + (target.Def.IsSingle ? "." : ", погибло " + killed + "."));
+            Emit(new BattleEvent { Type = BattleEventType.Spell, TargetId = target.Id, Amount = power, Killed = killed, Text = spell.Name });
+            if (!target.IsAlive) Emit(new BattleEvent { Type = BattleEventType.Death, TargetId = target.Id });
+        }
+
+        private void SpellMark(SpellDef spell, BattleUnit target, string what)
+        {
+            Log.Add(spell.Name + ". " + target.DisplayName + what);
+            Emit(new BattleEvent { Type = BattleEventType.Spell, TargetId = target.Id, Text = spell.Name });
+        }
+
         /// <summary>Отступление: арьергард теряет пятую часть каждого отряда.</summary>
         public bool Retreat()
         {
             if (!AllowRetreat || Outcome != BattleOutcome.InProgress) return false;
-            foreach (BattleUnit u in Alive(BattleSide.Player))
+            if (!SafeRetreat) foreach (BattleUnit u in Alive(BattleSide.Player))
             {
                 if (u.Def.IsChampion) continue; // герой прикрывает отход и уходит живым
                 int lost = Math.Max(1, u.Count / 5);
@@ -595,11 +668,25 @@ namespace Valkyrie.Core.Battle
             return Math.Max(0.3, 1.0 / (1.0 + 0.05 * -diff));
         }
 
+        /// <summary>На сколько процентов сильнее бьёт озверевший отряд.</summary>
+        public const int FuryPercent = 40;
+
+        /// <summary>Отряд озверел: от него осталась половина или меньше.</summary>
+        public static bool IsFurious(BattleUnit u) { return u.Def.Has(UnitTags.Fury) && u.Count > 0 && u.Count * 2 <= u.StartCount; }
+
+        private static double FuryMultiplier(BattleUnit u) { return IsFurious(u) ? 1.0 + FuryPercent / 100.0 : 1.0; }
+
         /// <summary>Ожидаемый (средний) урон без случайности — для ИИ и подсказок в интерфейсе.</summary>
         public int EstimateDamage(BattleUnit attacker, BattleUnit defender, bool ranged)
         {
+            return EstimateDamage(attacker, defender, ranged, attacker.Position);
+        }
+
+        /// <summary>То же для удара с клетки from, на которую отряд ещё только собирается встать.</summary>
+        public int EstimateDamage(BattleUnit attacker, BattleUnit defender, bool ranged, HexCoord from)
+        {
             double avg = (attacker.Def.DamageMin + attacker.Def.DamageMax) / 2.0 * attacker.Count;
-            double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
+            double mult = FuryMultiplier(attacker) * AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * TerrainMultiplier(from, defender.Position, ranged) * CoverMultiplier(defender, ranged);
             if (attacker.IsRanged && !ranged) mult *= 0.5;
             if (ranged && IsLongShot(attacker, defender)) mult *= LongRangeMultiplier;
             if (ranged && attacker.Def.Has(UnitTags.DoubleShot)) mult *= 2;
@@ -613,10 +700,12 @@ namespace Valkyrie.Core.Battle
             for (int i = 0; i < samples; i++) sum += Random.Range(attacker.Def.DamageMin, attacker.Def.DamageMax);
             double dmg = samples > 0 ? (double)sum * attacker.Count / samples : 0;
 
-            dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
+            dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * FuryMultiplier(attacker);
             if (attacker.IsRanged && kind != BattleEventType.Shoot) dmg *= 0.5;         // лучники в рукопашной слабы
             if (kind == BattleEventType.Shoot && IsLongShot(attacker, defender)) dmg *= LongRangeMultiplier; // дальний выстрел
             if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= RunUpCells) dmg *= RunUpMultiplier; // разбег
+
+            dmg *= TerrainMultiplier(attacker.Position, defender.Position, kind == BattleEventType.Shoot) * CoverMultiplier(defender, kind == BattleEventType.Shoot);
 
             crit = attacker.Side == BattleSide.Player && Random.Chance(CritChance);
             if (crit) dmg *= 1.5;
@@ -645,7 +734,7 @@ namespace Valkyrie.Core.Battle
         {
             bool crit;
             int dmg = RollDamage(attacker, defender, kind, out crit);
-            if (damageShare < 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
+            if (damageShare != 1.0) dmg = Math.Max(1, (int)Math.Round(dmg * damageShare));
             int killed = defender.TakeDamage(dmg);
             attacker.Kills += killed;
             string notes = (crit ? " (крит!)" : "") + (kind == BattleEventType.Shoot && IsLongShot(attacker, defender) ? " (далеко, урон вдвое меньше)" : "");
@@ -653,6 +742,7 @@ namespace Valkyrie.Core.Battle
             Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + ". " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
+            if (IsFurious(defender) && (defender.Count + killed) * 2 > defender.StartCount) Log.Add(defender.DisplayName + " звереют: теперь бьют сильнее.");
             if (!defender.IsAlive)
             {
                 Log.Add(defender.DisplayName + (defender.Def.IsChampion ? " падает без сил." : defender.Def.Has(UnitTags.Boss) ? " повержен." : " уничтожены."));

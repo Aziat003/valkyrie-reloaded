@@ -25,6 +25,9 @@ namespace Valkyrie.Core.Campaign
             }
             foreach (GearLevel g in h.WeaponLevels) KeepUpgrade(g);
             h.WeaponLevels.Clear();
+            // Прежние партии: заклинания за уже выученные умения и за дар или благосклонность хозяина места
+            foreach (string id in h.Perks) LearnSpell(Content.Perk(id).SpellId);
+            if (SpiritDefeated || HasFlag(Settings.BlessingFlag)) LearnSpell(DefaultContent.SpellStoneStance);
             if (!h.Gear.Contains(h.ArmorId ?? "")) h.ArmorId = HeroContent.TravelArmor;
             if (!string.IsNullOrEmpty(h.CharmId) && !h.Gear.Contains(h.CharmId)) h.CharmId = "";
         }
@@ -89,7 +92,16 @@ namespace Valkyrie.Core.Campaign
             h.MaxMana += perk.Mana;
             h.Mana += perk.Mana;
             message = "Новое умение: «" + perk.Name + "».";
+            if (LearnSpell(perk.SpellId)) message += " Новое заклинание: «" + Content.Spell(perk.SpellId).Name + "».";
             Log(h.Name + ". " + message);
+            return true;
+        }
+
+        /// <summary>true, если заклинание новое.</summary>
+        private bool LearnSpell(string id)
+        {
+            if (string.IsNullOrEmpty(id) || State.Hero.Spells.Contains(id)) return false;
+            State.Hero.Spells.Add(id);
             return true;
         }
 
@@ -129,7 +141,7 @@ namespace Valkyrie.Core.Campaign
             {
                 HeroState h = State.Hero;
                 return (SkirmishSettings.HeroDamage + SkirmishSettings.HeroDamagePerLevel * (h.Level - 1) + SkirmishSettings.HeroDamagePerAttack * h.AttackBonus)
-                       * (1f + SkirmishSettings.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f) * (1f + PerkSum(p => p.DamagePercent) / 100f);
+                       * (1f + SkirmishSettings.MilitaryDamagePercent * State.Settlement.MilitaryPoints / 100f) * (1f + (PerkSum(p => p.DamagePercent) + GearSum(g => g.DamagePercent)) / 100f);
             }
         }
 
@@ -188,6 +200,7 @@ namespace Valkyrie.Core.Campaign
         {
             reason = null;
             if (State.Hero.Gear.Contains(g.Id)) reason = "Уже есть";
+            else if (g.FoundOnly) reason = WhereFound(g);
             else if (State.BattlesWon < g.MinBattlesWon) reason = "Нужно побед: " + g.MinBattlesWon + ", сейчас " + State.BattlesWon;
             else if (!AtCamp) reason = "Продают в стойбище";
             else if (State.Gold < g.Price) reason = "Не хватает золота";

@@ -28,6 +28,7 @@ namespace Valkyrie.Core.Content
         public readonly List<GearDef> Gear = new List<GearDef>();
         public readonly List<PerkBranchDef> PerkBranches = new List<PerkBranchDef>();
         public readonly List<PerkDef> Perks = new List<PerkDef>();
+        public readonly List<ChampionSkillDef> ChampionSkills = new List<ChampionSkillDef>();
 
         public readonly List<ItemDef> Items = new List<ItemDef>();
         public readonly List<RecipeDef> Recipes = new List<RecipeDef>();
@@ -170,6 +171,8 @@ namespace Valkyrie.Core.Content
                 if (!Units.ContainsKey(s.UnitId)) errors.Add("Стартовая армия: нет юнита " + s.UnitId);
             foreach (string sp in Settings.StartingSpells)
                 if (!Spells.ContainsKey(sp)) errors.Add("Стартовые заклинания: нет " + sp);
+            foreach (PerkDef p in Perks)
+                if (!string.IsNullOrEmpty(p.SpellId) && !Spells.ContainsKey(p.SpellId)) errors.Add("Умение " + p.Id + ": нет заклинания " + p.SpellId);
             foreach (ChampionDef ch in Champions)
                 if (!Ranks.ContainsKey(ch.RootRankId ?? "")) errors.Add("Герой " + ch.Id + ": нет звания " + ch.RootRankId);
             foreach (ChampionRankDef rank in Ranks.Values)
@@ -292,6 +295,9 @@ namespace Valkyrie.Core.Content
         public int LeadershipPerLevel = 30;
         public int ManaPerLevel = 4;
         public int BaseXpToLevel = 100;
+        public int SlowLevelsFrom = 8;            // отсюда уровни даются труднее: кто обошёл побочные земли, не должен перерасти финал
+        public double SlowLevelsFactor = 1.4;
+        public int ChampionXpPerLevel = 150; // уровень героя отряда L стоит всего 150 × (L − 1)²
 
         // Личный бой героя перед битвой
         public SkirmishSettings Skirmish = new SkirmishSettings();

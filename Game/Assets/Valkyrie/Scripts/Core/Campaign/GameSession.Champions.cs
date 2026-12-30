@@ -13,6 +13,7 @@ namespace Valkyrie.Core.Campaign
         public int Kills;
         public bool Fell;
         public bool CanPromote;
+        public int LevelsGained;
     }
 
     /// <summary>Как звание соотносится с текущим развитием героя.</summary>
@@ -187,7 +188,7 @@ namespace Valkyrie.Core.Campaign
             if (State.Gold < cost) { message = "Не хватает золота на лечение."; return false; }
             State.Gold -= cost;
             ch.IsDown = false;
-            message = ChampionName(ch) + (State.IsGovernor(ch) ? ": раны зажили." : " снова в строю.");
+            message = ChampionName(ch) + (State.IsGovernor(ch) ? ": снова на ногах." : " снова в строю.") + (ch.Injury != ChampionInjury.None ? " Рана ещё болит: " + InjuryText(ch) : "");
             return true;
         }
 
@@ -201,10 +202,17 @@ namespace Valkyrie.Core.Campaign
             var cr = new ChampionReport { Kills = unit.Kills, Fell = !unit.IsAlive };
             ch.Kills += unit.Kills;
             ch.IsDown = cr.Fell;
+            if (cr.Fell)
+            {
+                Injure(ch);
+                report.Messages.Add(ChampionName(ch) + ": " + InjuryText(ch) + " Рана пройдёт сама, лечение только ставит на ноги.");
+            }
             if (won)
             {
                 cr.Experience = cr.Fell ? battleExperience / 2 : battleExperience;
+                int level = ChampionLevel(ch);
                 ch.Experience += cr.Experience;
+                cr.LevelsGained = ChampionLevel(ch) - level;
             }
             cr.Name = ChampionTitle(ch);
             cr.CanPromote = AvailablePromotions(ch).Count > 0;

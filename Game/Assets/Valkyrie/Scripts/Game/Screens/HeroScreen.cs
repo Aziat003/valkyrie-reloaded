@@ -19,7 +19,7 @@ namespace Valkyrie.Game.Screens
 
         private HeroTab _tab;
         private string _foe;
-        private Vector2 _journalScroll, _foeScroll;
+        private Vector2 _journalScroll, _foeScroll, _gearScroll;
 
         public void Open(HeroTab tab) { _tab = tab; }
 
@@ -113,7 +113,7 @@ namespace Valkyrie.Game.Screens
 
             float x = left.xMax + 16, gap = 14;
             float width = (area.xMax - x - gap * 2) / 3f, top = area.y + 84;
-            float height = (area.yMax - top - gap * 2) / 3f;
+            float height = (area.yMax - top - gap * 3) / 4f;
             for (int b = 0; b < s.Content.PerkBranches.Count; b++)
             {
                 PerkBranchDef branch = s.Content.PerkBranches[b];
@@ -133,9 +133,9 @@ namespace Valkyrie.Game.Screens
             bool can = s.CanLearnPerk(p, out reason), known = s.HasPerk(p.Id);
             if (known || can) Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), known ? Ui.Accent : Ui.Good);
             Ui.Fill(r, Opaque);
-            GUI.Label(new Rect(r.x + 14, r.y + 10, r.width - 28, 28), Ui.Colored(p.Tier + ". " + p.Name, known || can ? Ui.Accent : Ui.Muted), Ui.Label);
-            GUI.Label(new Rect(r.x + 14, r.y + 42, r.width - 28, 70), p.Description, Ui.Body);
-            var bottom = new Rect(r.x + 14, r.yMax - 50, r.width - 28, 40);
+            GUI.Label(new Rect(r.x + 14, r.y + 6, r.width - 28, 28), Ui.Colored(p.Tier + ". " + p.Name, known || can ? Ui.Accent : Ui.Muted), Ui.Label);
+            GUI.Label(new Rect(r.x + 14, r.y + 34, r.width - 28, r.height - 76), p.Description, Ui.Small);
+            var bottom = new Rect(r.x + 14, r.yMax - 40, r.width - 28, 32);
             if (!can)
             {
                 GUI.Label(bottom, Ui.Colored(reason, known ? Ui.Good : Ui.Muted), Ui.LabelMiddle);
@@ -160,7 +160,7 @@ namespace Valkyrie.Game.Screens
         // Снаряжение
         // ------------------------------------------------------------------
 
-        private static void DrawGear(GameRoot root, Rect area)
+        private void DrawGear(GameRoot root, Rect area)
         {
             const float gap = 14;
             float width = (area.width - gap * 3) / 4f, top = area.y + 44;
@@ -175,12 +175,21 @@ namespace Valkyrie.Game.Screens
                 if (i < weapons.Count) DrawWeaponCard(root, weapons[i], card);
                 else if (i == weapons.Count) GUI.Label(new Rect(card.x + 14, card.y + 8, card.width - 28, card.height - 16), "Оружие лучше делают в мастерской стойбища из дерева и камня. Здесь видно лучшее, что у вас есть каждого вида.", Ui.Small);
             }
+            // Вещей больше, чем помещается: сначала то, что есть, остальное ниже в прокрутке
+            var gear = new List<GearDef>(root.Session.Content.Gear.FindAll(g => root.Session.State.Hero.Gear.Contains(g.Id)));
+            gear.AddRange(root.Session.Content.Gear.FindAll(g => !gear.Contains(g)));
+            int rows = Mathf.Max(gear.FindAll(g => g.Slot == GearSlot.Armor).Count, gear.FindAll(g => g.Slot == GearSlot.Charm).Count);
+            const float edge = 4f, scrollBar = 18f; // рамка надетой вещи выходит за карточку
+            var window = new Rect(area.x + (width + gap) * 2 - edge, top - edge, width * 2 + gap + edge, area.yMax - top + edge);
+            float card2 = (window.width - scrollBar - gap - edge * 2) / 2f;
+            _gearScroll = GUI.BeginScrollView(window, _gearScroll, new Rect(0, 0, window.width - scrollBar, rows * (height + gap) + edge));
             var used = new int[2];
-            foreach (GearDef g in root.Session.Content.Gear)
+            foreach (GearDef g in gear)
             {
                 int n = used[(int)g.Slot]++;
-                DrawGearCard(root, g, new Rect(area.x + (g.Slot == GearSlot.Armor ? 2 : 3) * (width + gap), top + n * (height + gap), width, height));
+                DrawGearCard(root, g, new Rect(edge + (g.Slot == GearSlot.Armor ? 0 : 1) * (card2 + gap), edge + n * (height + gap), card2, height));
             }
+            GUI.EndScrollView();
         }
 
         private static void DrawWeaponCard(GameRoot root, WeaponDef w, Rect r)
@@ -211,7 +220,7 @@ namespace Valkyrie.Game.Screens
             bool owned = s.State.Hero.Gear.Contains(g.Id), worn = s.IsEquipped(g);
             if (worn) Ui.Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), Ui.Accent);
             Ui.Fill(r, Opaque);
-            GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 28), Ui.Colored(g.Name, owned ? Ui.Accent : Ui.Muted), Ui.Label);
+            GUI.Label(new Rect(r.x + 14, r.y + 8, r.width - 28, 28), Ui.Colored(g.Name, !owned ? Ui.Muted : g.Rarity == GearRarity.Special ? SpecialColor : g.Rarity == GearRarity.Rare ? RareColor : Ui.Accent), Ui.Label);
             GUI.Label(new Rect(r.x + 14, r.y + 38, r.width - 28, 44), g.Description, Ui.Small);
             GUI.Label(new Rect(r.x + 14, r.y + 88, r.width - 28, 70), GearNumbers(g), White);
 
@@ -230,19 +239,23 @@ namespace Valkyrie.Game.Screens
             }
             else
             {
-                GUI.Label(bottom, Ui.Colored(g.Price + " зол. ", Ui.Accent) + Ui.Colored(reason, Ui.Muted), Ui.LabelMiddle);
+                GUI.Label(bottom, (g.FoundOnly ? "" : Ui.Colored(g.Price + " зол. ", Ui.Accent)) + Ui.Colored(reason, Ui.Muted), Ui.LabelMiddle);
                 return;
             }
             root.Toast(msg);
             root.Save();
         }
 
+        private static readonly Color RareColor = new Color(0.45f, 0.72f, 1f), SpecialColor = new Color(0.86f, 0.56f, 1f);
+
         private static string GearNumbers(GearDef g)
         {
             var lines = new List<string>();
             if (g.Health != 0) lines.Add("Здоровье в личном бою +" + g.Health);
+            if (g.DamagePercent != 0) lines.Add("Урон в личном бою +" + g.DamagePercent + "%");
             if (g.Mana != 0) lines.Add("Запас маны +" + g.Mana);
             if (g.Stamina != 0) lines.Add("Выносливость возвращается " + (g.Stamina > 0 ? "быстрее на " : "медленнее на ") + Mathf.RoundToInt(Mathf.Abs(g.Stamina) * 100) + "%");
+            if (g.Rarity != GearRarity.Common) lines.Add(g.Rarity == GearRarity.Special ? "Особая вещь" : "Редкая вещь");
             if (lines.Count == 0) lines.Add("Без прибавок");
             return string.Join("\n", lines.ToArray());
         }
@@ -288,7 +301,7 @@ namespace Valkyrie.Game.Screens
             float y = page.y + 18;
             GUI.Label(new Rect(page.x + 24, y, page.width - 48, 34), def.Name, Ui.Header);
             y += 42;
-            GUI.Label(new Rect(page.x + 24, y, page.width - 48, 26), (def.Faction == Faction.Spirit ? "Дух места" : def.Faction == Faction.Regul ? "Корпус Регулов" : "Нечисть") + (def.Has(UnitTags.Boss) ? ", вожак" : "") + "   Сражено: " + entry.Slain, Ui.Small);
+            GUI.Label(new Rect(page.x + 24, y, page.width - 48, 26), (def.Faction == Faction.Spirit ? "Дух места" : def.Faction == Faction.Regul ? "Корпус Регулов" : def.Faction == Faction.Tuskers ? Names.Tuskers : "Нечисть") + (def.Has(UnitTags.Boss) ? ", вожак" : "") + "   Сражено: " + entry.Slain, Ui.Small);
             y += 36;
             GUI.Label(new Rect(page.x + 24, y, page.width - 48, 60), HeroContent.FoeNote(def.Id), Ui.Body);
             y += 72;
@@ -303,8 +316,9 @@ namespace Valkyrie.Game.Screens
             y += 100;
             foreach (string line in def.AbilityLines())
             {
-                GUI.Label(new Rect(page.x + 24, y, page.width - 48, 28), "• " + line, Ui.Body);
-                y += 30;
+                float high = Ui.Body.CalcHeight(new GUIContent("• " + line), page.width - 48); // длинная повадка занимает две строки
+                GUI.Label(new Rect(page.x + 24, y, page.width - 48, high), "• " + line, Ui.Body);
+                y += high + 4;
             }
         }
 
@@ -326,6 +340,7 @@ namespace Valkyrie.Game.Screens
             goals.AddRange(root.World.Goals());
             if (s.AnyPerkAvailable) goals.Add("Выбрать умение: " + s.State.Hero.Name + "  [K]");
             if (s.AnyChampionCanPromote) goals.Add("Выбрать звание герою отряда  [G]");
+            else if (s.AnyChampionCanLearn) goals.Add("Выбрать умение герою отряда  [G]");
             foreach (ChampionDef c in s.Content.Champions)
                 if (s.ChampionWaits(c)) goals.Add("В стойбище ждёт герой: " + c.Name);
             foreach (string g in goals)

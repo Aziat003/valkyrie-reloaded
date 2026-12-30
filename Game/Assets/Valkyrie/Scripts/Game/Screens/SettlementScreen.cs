@@ -10,11 +10,12 @@ namespace Valkyrie.Game.Screens
     public class SettlementScreen
     {
         private Squad _confirmMentor;
+        private bool _building;
 
         public void Draw(GameRoot root)
         {
             GameSession s = root.Session;
-            GUI.enabled = _confirmMentor == null; // пока открыт диалог, остальное неактивно
+            GUI.enabled = _confirmMentor == null && !_building; // пока открыт диалог, остальное неактивно
             CommonPanels.TopBar(root);
             float top = CommonPanels.TopBarHeight + 16;
             float sideW = 520;
@@ -82,8 +83,11 @@ namespace Valkyrie.Game.Screens
                 y += 28;
             }
 
-            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, 320, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
-            if (Ui.Btn(new Rect(left.x + 350, left.yMax - 64, 380, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
+            float bw = (left.width - 52) / 3f; // три кнопки поровну при любой ширине экрана
+            if (Ui.Btn(new Rect(left.x + 14, left.yMax - 64, bw, 50), root.World.HeroIsHere ? "Выйти к озеру" : "Выйти на карту", true, Ui.BigButton)) root.OpenMap();
+            if (Ui.Btn(new Rect(left.x + 26 + bw, left.yMax - 64, bw, 50), "Мастерская и добыча", true, Ui.BigButton)) root.OpenWorkshop();
+            string build = s.CanBuildSomething ? Ui.Colored("Построить новое", Ui.Good) : "Постройки";
+            if (Ui.Btn(new Rect(left.x + 38 + bw * 2f, left.yMax - 64, bw, 50), build, true, Ui.BigButton)) _building = true;
 
             // --- Армия с кнопками лечения и наставничества ---
             CommonPanels.Army(root, new Rect(Ui.Width - sideW - 16, top, sideW, Ui.Height - top - 16), (sq, row) =>
@@ -105,6 +109,49 @@ namespace Valkyrie.Game.Screens
 
             GUI.enabled = true;
             if (_confirmMentor != null) DrawMentorConfirm(root);
+            else if (_building) DrawBuildings(root);
+        }
+
+        /// <summary>Три места, на каждом выбор из двух построек.</summary>
+        private void DrawBuildings(GameRoot root)
+        {
+            GameSession s = root.Session;
+            int sites = CampBuildings.NeedCleared.Length;
+            var r = new Rect(Ui.Width / 2 - 640, Ui.Height / 2 - 400, 1280, 800);
+            Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.6f));
+            Ui.PanelBox(r);
+            GUI.Label(new Rect(r.x + 24, r.y + 14, 700, 36), "Постройки стойбища", Ui.Header);
+            GUI.Label(new Rect(r.x + 24, r.y + 52, r.width - 48, 30), "Люди строят сами, без золота. На каждом месте поместится одна постройка из двух, и выбор останется навсегда.", Ui.Small);
+            for (int site = 0; site < sites; site++)
+            {
+                float y = r.y + 96 + site * 206;
+                int need = CampBuildings.NeedCleared[site];
+                bool open = s.ClearedBattles >= need;
+                CampBuildingDef now = s.BuildingAt(site);
+                string state = now != null ? Ui.Colored("построено", Ui.Good) : open ? Ui.Colored("свободно", Ui.Accent) : Ui.Colored("нужно отбить земель: " + need + ", отбито " + s.ClearedBattles, Ui.Muted);
+                GUI.Label(new Rect(r.x + 24, y, r.width - 48, 28), "<b>" + CampBuildings.SiteNames[site] + "</b>   " + state, Ui.Label);
+                float x = r.x + 24, w = (r.width - 64) / 2f;
+                foreach (CampBuildingDef b in CampBuildings.All.FindAll(d => d.Site == site))
+                {
+                    var card = new Rect(x, y + 32, w, 160);
+                    Ui.Fill(card, now == b ? new Color(0.17f, 0.24f, 0.18f, 0.95f) : Ui.PanelLight);
+                    bool lost = now != null && now != b;
+                    GUI.Label(new Rect(card.x + 14, card.y + 8, w - 28, 30), "<b>" + Ui.Colored(b.Name, lost ? Ui.Muted : Ui.Accent) + "</b>", Ui.Label);
+                    GUI.Label(new Rect(card.x + 14, card.y + 40, w - 28, 62), lost ? Ui.Colored(b.Rule, Ui.Muted) : b.Rule, Ui.Body);
+                    string reason;
+                    bool can = s.CanBuild(b, out reason);
+                    if (can && Ui.Btn(new Rect(card.x + 14, card.yMax - 50, 220, 40), "Построить"))
+                    {
+                        string msg;
+                        if (s.Build(b.Id, out msg)) root.WorldView.RaiseCamp();
+                        root.Toast(msg);
+                        root.Save();
+                    }
+                    if (now == b) GUI.Label(new Rect(card.x + 14, card.yMax - 44, w - 28, 28), Ui.Colored("Стоит в стойбище", Ui.Good), Ui.Label);
+                    x += w + 16;
+                }
+            }
+            if (Ui.Btn(new Rect(r.xMax - 244, r.yMax - 62, 220, 46), "Закрыть")) _building = false;
         }
 
         private void DrawMentorConfirm(GameRoot root)

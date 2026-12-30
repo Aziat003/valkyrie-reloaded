@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
 using Valkyrie.Core.Battle;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
@@ -8,6 +9,7 @@ using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.Skirmish;
 using Valkyrie.Core.World;
+using Valkyrie.Game.Audio;
 using Valkyrie.Game.Screens;
 using Valkyrie.Game.Skirmishes;
 using Valkyrie.Game.UI;
@@ -31,7 +33,8 @@ namespace Valkyrie.Game
         Workshop,
         Hero,
         Report,
-        End
+        End,
+        Settings
     }
 
     /// <summary>
@@ -89,6 +92,10 @@ namespace Valkyrie.Game
         private ScreenId _heroBack = ScreenId.Map;
         private readonly ReportScreen _report = new ReportScreen();
         private readonly EndScreen _end = new EndScreen();
+        private readonly SettingsScreen _settings = new SettingsScreen();
+        private ScreenId _settingsBack = ScreenId.MainMenu;
+        private BattleTip _tip;           // подсказка, которую сейчас видит игрок
+        private int _tipEvents;           // сколько событий боя уже сверено с подсказкой
 
         private void Awake()
         {
@@ -117,11 +124,40 @@ namespace Valkyrie.Game
             var skirmishGo = new GameObject("Skirmish View");
             skirmishGo.transform.SetParent(transform, false);
             SkirmishView = skirmishGo.AddComponent<SkirmishView>();
+            gameObject.AddComponent<GameAudio>();
+            if (FindAnyObjectByType<AudioListener>() == null) _camera.gameObject.AddComponent<AudioListener>();
             Screen = ScreenId.MainMenu;
         }
 
+        private Tune? TuneNow()
+        {
+            switch (Screen)
+            {
+                case ScreenId.Battle:
+                case ScreenId.Skirmish: return Tune.Battle;
+                case ScreenId.Settlement:
+                case ScreenId.Workshop: return Tune.Camp;
+                case ScreenId.End: return null;
+                case ScreenId.Settings: return _settingsBack == ScreenId.Settlement ? Tune.Camp : Tune.World;
+                default: return Tune.World;
+            }
+        }
+
+        /// <summary>Фон там, где стоит герой. В бою тише, в меню и на экране конца его нет.</summary>
+        private void UpdateAmbience()
+        {
+            bool fight = Screen == ScreenId.Battle || Screen == ScreenId.Skirmish;
+            bool here = World != null && World.HeroIsHere && (WorldIsShown || fight);
+            foreach (Ambient id in Ambients)
+                GameAudio.Surround(id, here ? Ambience.Level(id, World.Map, WorldView.HeroPoint, World.RaisedStructures) * (fight ? 0.5f : 1f) : 0f);
+        }
+
+        private static readonly Ambient[] Ambients = (Ambient[])Enum.GetValues(typeof(Ambient));
+
         private void Update()
         {
+            GameAudio.Want(TuneNow());
+            UpdateAmbience();
             if (_toasts.Count > 0)
             {
                 _toastTimer -= Time.deltaTime;
@@ -145,7 +181,9 @@ namespace Valkyrie.Game
                 Save(); // рана и мораль остаются, даже если выйти из игры
             }
 
-            if (Screen == ScreenId.Battle && CurrentBattle != null && CurrentBattle.Outcome == BattleOutcome.InProgress)
+            BattleView.Hurry = AutoBattle;
+            if (Screen == ScreenId.Battle && CurrentBattle != null) ObserveTips();
+            if (Screen == ScreenId.Battle && CurrentBattle != null && CurrentBattle.Outcome == BattleOutcome.InProgress && !BattleView.Busy)
             {
                 bool botTurn = CurrentBattle.IsEnemyTurn || (AutoBattle && CurrentBattle.IsPlayerTurn);
                 if (botTurn)
@@ -153,13 +191,13 @@ namespace Valkyrie.Game
                     _aiTimer -= Time.deltaTime;
                     if (_aiTimer <= 0f)
                     {
-                        _aiTimer = AutoBattle ? EnemyTurnDelay * 0.5f : EnemyTurnDelay;
+                        _aiTimer = (AutoBattle ? EnemyTurnDelay * 0.5f : EnemyTurnDelay) / GameSettings.BattleSpeed;
                         BattleAI.TakeTurn(CurrentBattle);
                     }
                 }
                 else
                 {
-                    _aiTimer = EnemyTurnDelay;
+                    _aiTimer = EnemyTurnDelay / GameSettings.BattleSpeed;
                 }
             }
         }
@@ -185,6 +223,7 @@ namespace Valkyrie.Game
                 case ScreenId.Hero: _hero.Draw(this); break;
                 case ScreenId.Report: _report.Draw(this); break;
                 case ScreenId.End: _end.Draw(this); break;
+                case ScreenId.Settings: _settings.Draw(this); break;
             }
             DrawToasts();
         }
@@ -243,6 +282,9 @@ namespace Valkyrie.Game
         {
             Session = session;
             World = null;
+            // Карта общая для всех партий. Если на ней стоят чужие постройки, строим её заново
+            foreach (string id in new List<string>(_maps.Keys))
+                if (_maps[id].Raised.Exists(b => !session.HasBuilding(b))) _maps.Remove(id);
             EnterLand(session.State.CurrentNodeId);
             _worldFoe = null;
         }
@@ -277,17 +319,18 @@ namespace Valkyrie.Game
             Screen = ScreenId.Shrine;
         }
 
-        /// <summary>Принять бой со стаей. alone — сначала герой выходит один.</summary>
-        public void FightFoe(FoePackDef foe, bool alone = false)
+        /// <summary>Принять бой со стаей. alone — сначала герой выходит один, quick — сразу к итогу.</summary>
+        public void FightFoe(FoePackDef foe, bool alone = false, bool quick = false)
         {
             string encounter = World.BeginFight(foe);
             // Разговор перед боем за точку карты: в открытом мире он случается у самой стаи, а не на въезде
             StoryEventDef before = string.IsNullOrEmpty(foe.NodeId) ? null : Session.NextEvent(EventTrigger.EnterNode, foe.NodeId);
-            if (before != null) { ShowEvent(before, () => FightFoe(foe, alone)); return; }
+            if (before != null) { ShowEvent(before, () => FightFoe(foe, alone, quick)); return; }
             _worldFoe = foe;
             if (alone) StartSkirmish(encounter);
             else StartBattle(encounter);
             if (Screen != ScreenId.Battle && Screen != ScreenId.Skirmish) _worldFoe = null;
+            else if (quick && Screen == ScreenId.Battle) FinishQuickly();
         }
 
         /// <summary>Уйти из локации по дороге. Дальше работает обычный переход по карте региона.</summary>
@@ -355,9 +398,11 @@ namespace Valkyrie.Game
         // Поток игры
         // ==================================================================
 
-        public void NewGame()
+        public void NewGame(int difficulty = 0)
         {
+            SaveSystem.KeepAsPrevious();
             SetSession(GameSession.NewGame(Content, (uint)DateTime.Now.Ticks));
+            Session.State.Difficulty = difficulty;
             Session.SetFlag(StoryContent.FlagShoreStart);
             float heading = World.PlaceHeroAtOpening();
             WorldView.SyncHero();
@@ -375,7 +420,31 @@ namespace Valkyrie.Game
                 Toast("Сохранение не найдено или устарело.");
                 return;
             }
+            Open(state);
+        }
+
+        /// <summary>Вернуть партию, которую сменила «Новая игра». Текущая при этом становится прошлой.</summary>
+        public void RestorePrevious()
+        {
+            Save();
+            if (!SaveSystem.SwapWithPrevious()) { Toast("Прошлая партия не читается."); return; }
+            ContinueGame();
+        }
+
+        /// <summary>Войско погибло, но сложность позволяет вернуться к партии перед этой битвой.</summary>
+        public bool CanRetryLostBattle { get { return Session != null && Session.IsDefeat && Session.Difficulty.CanRetryLostBattle && SaveSystem.HasBattleSave; } }
+
+        public void RetryLostBattle()
+        {
+            GameState state = SaveSystem.LoadBeforeBattle();
+            if (state == null) { Toast("Запись перед битвой не читается."); return; }
+            Open(state);
+        }
+
+        private void Open(GameState state)
+        {
             state.Hero.Name = Names.Hero; // в старых сохранениях осталось прежнее имя
+            foreach (JournalEntry j in state.Journal) j.Text = Names.RenameHero(j.Text);
             SetSession(new GameSession(Content, state));
             GoToMapOrPlace();
         }
@@ -384,6 +453,19 @@ namespace Valkyrie.Game
         {
             _worldSaveTimer = 0f;
             if (Session != null) SaveSystem.Save(Session.State);
+        }
+
+        public void OpenSettings()
+        {
+            _settingsBack = Screen;
+            Screen = ScreenId.Settings;
+        }
+
+        public void CloseSettings()
+        {
+            GameSettings.Save();
+            Save();
+            Screen = _settingsBack;
         }
 
         public void GoToMainMenu()
@@ -588,19 +670,64 @@ namespace Valkyrie.Game
                 return;
             }
             Save();
+            SaveSystem.SaveBeforeBattle(Session.State);
             CurrentBattle = Session.CreateBattle(encounterId);
             _lastEncounterId = encounterId;
             WorldView.SetVisible(false);
-            BattleView.Build(CurrentBattle, _camera);
+            var looks = new Dictionary<string, HeroLook>();
+            foreach (ChampionState ch in Session.State.Champions) looks[ch.Id] = HeroLook.For(Session, ch);
+            BattleView.Build(CurrentBattle, _camera, WorldView.Materials, LandOf(encounterId), looks);
             AutoBattle = false;
             _aiTimer = EnemyTurnDelay;
+            _tip = null;
+            _tipEvents = CurrentBattle.Events.Count;
             Screen = ScreenId.Battle;
+            GameAudio.Play(Sfx.Horn, 1f, 0f);
+        }
+
+        /// <summary>Земля, где стоит этот враг: от неё зависят краски поля боя.</summary>
+        private WorldDef LandOf(string encounterId)
+        {
+            return _worldDefs.Find(d => d.Foes.Exists(f => f.EncounterId == encounterId)) ?? World.Def;
+        }
+
+        /// <summary>Подсказка для хода игрока или null. Гаснет, когда он сделал то, о чём она говорит.</summary>
+        public BattleTip Tip { get { return GameSettings.Tips && !AutoBattle ? _tip : null; } }
+
+        public void DismissTip()
+        {
+            if (_tip != null) BattleTips.MarkSeen(Session, _tip.Id);
+            _tip = null;
+        }
+
+        /// <summary>Игрок навёл мышь на врага и увидел, докуда тот достаёт.</summary>
+        public void ThreatShown()
+        {
+            if (_tip != null && _tip.Id == BattleTips.Threat) DismissTip();
+        }
+
+        private void ObserveTips()
+        {
+            for (; _tipEvents < CurrentBattle.Events.Count; _tipEvents++)
+                if (Tip != null) BattleTips.Observe(Session, CurrentBattle, _tip, CurrentBattle.Events[_tipEvents]);
+            if (_tip != null && (BattleTips.IsSeen(Session, _tip.Id) || CurrentBattle.Outcome != BattleOutcome.InProgress)) _tip = null;
+            if (CurrentBattle.IsPlayerTurn && !BattleView.Busy) _tip = BattleTips.Current(Session, CurrentBattle);
+        }
+
+        /// <summary>Довести битву до конца без показа и открыть итоги.</summary>
+        public void FinishQuickly()
+        {
+            if (CurrentBattle == null) return;
+            BattleAI.PlayOut(CurrentBattle);
+            if (CurrentBattle.Outcome != BattleOutcome.InProgress) FinishBattle();
         }
 
         public void FinishBattle()
         {
             if (CurrentBattle == null) return;
+            Session.RepeatFight = _worldFoe != null && string.IsNullOrEmpty(_worldFoe.NodeId) && World.IsDefeated(_worldFoe);
             LastReport = Session.FinishBattle(CurrentBattle);
+            if (LastReport.LevelsGained > 0) GameAudio.Play(Sfx.LevelUp, 1f, 0f);
             if (LastReport.LevelsGained > 0) LastReport.Messages.Add("Новый уровень! Выберите умение: клавиша K.");
             if (CurrentBattle.Outcome != BattleOutcome.PlayerWon && !Session.IsDefeat)
             {
@@ -637,7 +764,10 @@ namespace Valkyrie.Game
 
         public void NewGameAfterEnd()
         {
-            SaveSystem.Delete();
+            // Проигранную битву можно переиграть и потом: «Продолжить» приведёт на тот же экран
+            if (!CanRetryLostBattle) SaveSystem.Delete();
+            Session = null;
+            World = null;
             Screen = ScreenId.MainMenu;
         }
     }

@@ -24,6 +24,7 @@ namespace Valkyrie.Core.Content
         public const string StoneGuard = "stone_guard";
         public const string SpiritMaster = "spirit_master";
         public const string RootBrute = "root_brute";
+        public const string OrcBlade = "orc_blade";
         public const string EmberImp = "ember_imp";
         public const string AshThrower = "ash_thrower";
         public const string Drowned = "drowned";
@@ -40,6 +41,10 @@ namespace Valkyrie.Core.Content
         public const string SpellSkyWrath = "sky_wrath";
         public const string SpellAncestors = "ancestors";
         public const string SpellLivingWater = "living_water";
+        public const string SpellRoots = "roots";
+        public const string SpellThunder = "thunder";
+        public const string SpellBlindMist = "blind_mist";
+        public const string SpellStoneStance = "stone_stance";
 
         // флаги
         public const string FlagLairKnown = "lair_known";
@@ -90,7 +95,7 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = Spearman, Name = Names.Spearman, NamePlural = Names.SpearmanPl, ShortName = "Коп",
-                Faction = Faction.Player, Level = 1,
+                Faction = Faction.Player, Tags = UnitTags.ShieldWall, Level = 1,
                 Health = 12, Attack = 4, Defense = 6, DamageMin = 1, DamageMax = 3,
                 Speed = 4, Move = 3, LeadershipCost = 4, RecruitCost = 15, ExperienceValue = 4
             });
@@ -119,7 +124,7 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = Haunt, Name = Names.Haunt, NamePlural = Names.HauntPl, ShortName = "Блз",
-                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.NoRetaliation, Level = 2,
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.NoRetaliation | UnitTags.Phasing, Level = 2,
                 Health = 12, Attack = 5, Defense = 3, DamageMin = 2, DamageMax = 4,
                 Speed = 6, Move = 4, ExperienceValue = 8
             });
@@ -128,7 +133,7 @@ namespace Valkyrie.Core.Content
                 Id = Boss, Name = Names.Boss, NamePlural = Names.BossPl, ShortName = "БОС",
                 Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Boss, Level = 5,
                 Health = 450, Attack = 11, Defense = 8, DamageMin = 18, DamageMax = 28,
-                Speed = 5, Move = 3, ExperienceValue = 250
+                Speed = 5, Move = 3, ExperienceValue = 250, WindUp = 150
             });
             c.Add(new UnitDef
             {
@@ -149,14 +154,14 @@ namespace Valkyrie.Core.Content
                 Id = StoneGuard, Name = Names.StoneGuard, NamePlural = Names.StoneGuardPl, ShortName = "Стр",
                 Faction = Faction.Spirit, Tags = UnitTags.Spirit, Level = 3,
                 Health = 40, Attack = 8, Defense = 10, DamageMin = 5, DamageMax = 8,
-                Speed = 3, Move = 2, ExperienceValue = 30
+                Speed = 3, Move = 2, ExperienceValue = 30, WindUp = 200
             });
             c.Add(new UnitDef
             {
                 Id = SpiritMaster, Name = Names.SpiritMaster, NamePlural = Names.SpiritMaster, ShortName = "ДУХ",
                 Faction = Faction.Spirit, Tags = UnitTags.Spirit | UnitTags.Boss, Level = 6,
                 Health = 300, Attack = 12, Defense = 12, DamageMin = 20, DamageMax = 30,
-                Speed = 4, Move = 3, ExperienceValue = 300
+                Speed = 4, Move = 3, ExperienceValue = 300, WindUp = 200
             });
         }
 
@@ -168,7 +173,7 @@ namespace Valkyrie.Core.Content
                 Id = RootBrute, Name = Names.RootBrute, NamePlural = Names.RootBrutePl, ShortName = "Крн",
                 Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.AlwaysRetaliates, Level = 3,
                 Health = 30, Attack = 6, Defense = 8, DamageMin = 3, DamageMax = 5,
-                Speed = 2, Move = 2, ExperienceValue = 18
+                Speed = 2, Move = 2, ExperienceValue = 18, WindUp = 200
             });
             c.Add(new UnitDef
             {
@@ -194,21 +199,28 @@ namespace Valkyrie.Core.Content
             c.Add(new UnitDef
             {
                 Id = MistHound, Name = Names.MistHound, NamePlural = Names.MistHoundPl, ShortName = "Пёс",
-                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted, Level = 2,
+                Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted | UnitTags.HuntsRanged, Level = 2,
                 Health = 14, Attack = 8, Defense = 3, DamageMin = 3, DamageMax = 5,
                 Speed = 9, Move = 6, ExperienceValue = 11
             });
             c.Add(new UnitDef
             {
+                Id = OrcBlade, Name = Names.OrcBlade, NamePlural = Names.OrcBladePl, ShortName = "Клк",
+                Faction = Faction.Tuskers, Tags = UnitTags.Fury, Level = 3,
+                Health = 24, Attack = 8, Defense = 4, DamageMin = 3, DamageMax = 5,
+                Speed = 5, Move = 4, ExperienceValue = 15
+            });
+            c.Add(new UnitDef
+            {
                 Id = RegulShield, Name = Names.RegulShield, NamePlural = Names.RegulShieldPl, ShortName = "РЛт",
-                Faction = Faction.Regul, Level = 3,
+                Faction = Faction.Regul, Tags = UnitTags.ShieldWall, Level = 3,
                 Health = 22, Attack = 5, Defense = 11, DamageMin = 2, DamageMax = 4,
                 Speed = 3, Move = 3, AuraDefense = 3, ExperienceValue = 14
             });
             c.Add(new UnitDef
             {
                 Id = RegulRider, Name = Names.RegulRider, NamePlural = Names.RegulRiderPl, ShortName = "РКн",
-                Faction = Faction.Regul, Tags = UnitTags.Mounted, Level = 3,
+                Faction = Faction.Regul, Tags = UnitTags.Mounted | UnitTags.HuntsRanged, Level = 3,
                 Health = 26, Attack = 8, Defense = 7, DamageMin = 4, DamageMax = 7,
                 Speed = 7, Move = 5, ExperienceValue = 18
             });
@@ -272,6 +284,36 @@ namespace Valkyrie.Core.Content
                 Target = SpellTarget.Ally, Effect = SpellEffect.Heal,
                 ManaCost = 6, Power = 40, PowerPerLevel = 10
             });
+
+            // Эти заклинания открывают умения Пути дара и хозяин места силы
+            c.Add(new SpellDef
+            {
+                Id = SpellRoots, Name = Names.SpellRoots,
+                Description = "Отряд врага не сойдёт с места в этом и следующем раунде. Бить соседей и стрелять он может. Вожаков корни не держат.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Root,
+                ManaCost = 7, Power = 0, PowerPerLevel = 0, Duration = 1
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellThunder, Name = Names.SpellThunder,
+                Description = "Гром бьёт отряд врага на {power} урона и вполсилы всех врагов рядом с ним. Защита не помогает. Сила растёт с уровнем героя.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Burst,
+                ManaCost = 12, Power = 24, PowerPerLevel = 6
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellBlindMist, Name = Names.SpellBlindMist,
+                Description = "Стрелки врага не видят цели и не стреляют в этом и двух следующих раундах.",
+                Target = SpellTarget.Enemy, Effect = SpellEffect.Blind,
+                ManaCost = 8, Power = 0, PowerPerLevel = 0, Duration = 2
+            });
+            c.Add(new SpellDef
+            {
+                Id = SpellStoneStance, Name = Names.SpellStoneStance,
+                Description = "Союзный отряд получает +{power} к защите на этот и два следующих раунда.",
+                Target = SpellTarget.Ally, Effect = SpellEffect.BuffDefense,
+                ManaCost = 6, Power = 6, PowerPerLevel = 0, Duration = 2
+            });
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)
@@ -280,6 +322,13 @@ namespace Valkyrie.Core.Content
             e.Enemies.AddRange(enemies);
             return e;
         }
+
+        public const int CaptivesRounds = 4;
+
+        // Цели битв, где мало просто перебить всех
+        public static void Captives(EncounterDef e, int people) { e.Goal = BattleGoal.Captives; e.Captives = people; e.GoalRounds = CaptivesRounds; }
+        public static void Leader(EncounterDef e, string unitId) { e.Goal = BattleGoal.SlayLeader; e.LeaderId = unitId; }
+        public static void HoldOut(EncounterDef e, int rounds) { e.Goal = BattleGoal.Hold; e.GoalRounds = rounds; }
 
         private static EnemyStackDef E(string unit, int count) { return new EnemyStackDef(unit, count); }
 
@@ -290,13 +339,14 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("e_burnt", "Ночные блазни", 200, 0, 6, E(Haunt, 15), E(EmberImp, 14), E(AshThrower, 10), E(Haunt, 13)));
             c.Add(Enc("e_ford", "Застава Регулов у брода", 260, 6, 4, E(Regul, 21), E(RegulShield, 12), E(RegulShooter, 16), E(Regul, 18), E(RegulMedic, 4)));
             c.Add(Enc("e_wolf", "Урочище нечисти", 270, 6, 5, E(MistHound, 17), E(Haunt, 20), E(RootBrute, 8), E(MistHound, 15), E(AshThrower, 12)));
-            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 12), E(Regul, 25), E(RegulShooter, 20), E(RegulShield, 15), E(RegulRider, 12), E(RegulMedic, 6)));
+            c.Add(Enc("e_ravine", "Колонна Регулов с пленными", 310, 8, 5, E(RegulWarden, 13), E(Regul, 26), E(RegulShooter, 21), E(RegulShield, 16), E(RegulRider, 13), E(RegulMedic, 6)));
 
             EncounterDef spirit = Enc("e_spirit", "Вызов " + Names.SpiritMasterGenitive, 0, 0, 3,
                 E(SpiritMaster, 1), E(StoneGuard, 3), E(StoneGuard, 3));
             spirit.IsSpiritChallenge = true;
             spirit.OnVictory.Add(new Effect(EffectType.Leadership, 60));
             spirit.OnVictory.Add(new Effect(EffectType.MaxMana, 10));
+            spirit.OnVictory.Add(new Effect(EffectType.LearnSpell, 0, SpellStoneStance));
             spirit.OnVictory.Add(new Effect(EffectType.SetFlag, 0, "spirit_gift"));
             c.Add(spirit);
 

@@ -69,6 +69,9 @@ namespace Valkyrie.Core.Campaign
             UnlockRecruits(null); // в сохранениях прежних версий этих воинов ещё не было
         }
 
+        /// <summary>Сложность партии. Её можно менять по ходу игры.</summary>
+        public DifficultyDef Difficulty { get { return DifficultyDef.For(State.Difficulty); } }
+
         public CampaignSettings Settings { get { return Content.Settings; } }
 
         // ==================================================================
@@ -264,7 +267,7 @@ namespace Valkyrie.Core.Campaign
         // Герой
         // ==================================================================
 
-        public int XpToNextLevel { get { return (int)(Settings.BaseXpToLevel * Math.Pow(State.Hero.Level, 1.5)); } }
+        public int XpToNextLevel { get { return (int)(Settings.BaseXpToLevel * Math.Pow(State.Hero.Level, 1.5) * (State.Hero.Level >= Settings.SlowLevelsFrom ? Settings.SlowLevelsFactor : 1)); } }
 
         /// <summary>Добавить опыт герою. Возвращает число полученных уровней.</summary>
         public int AddHeroExperience(int xp)
@@ -482,11 +485,7 @@ namespace Valkyrie.Core.Campaign
                         messages.Add("Мана +" + fx.Value);
                         break;
                     case EffectType.LearnSpell:
-                        if (!State.Hero.Spells.Contains(fx.StringArg))
-                        {
-                            State.Hero.Spells.Add(fx.StringArg);
-                            messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
-                        }
+                        if (LearnSpell(fx.StringArg)) messages.Add("Новое заклинание: " + Content.Spell(fx.StringArg).Name);
                         break;
                     case EffectType.JoinChampion:
                         messages.Add(JoinChampion(fx.StringArg));
@@ -518,15 +517,23 @@ namespace Valkyrie.Core.Campaign
             return b;
         }
 
+        /// <summary>Идёт бой со стаей, которая забрела на место уже разбитой: награда и опыт вдвое меньше.</summary>
+        [NonSerialized] public bool RepeatFight;
+
+        public const int CaptivesMorale = 6; // войско радо, что своих отбили
+
         /// <summary>Перенести итоги боя в армию: потери, раненые, опыт, ветераны, мораль, награда.</summary>
         public BattleReport FinishBattle(Battle.Battle battle)
         {
             EncounterDef enc = Content.Encounter(battle.EncounterId);
             var report = new BattleReport { Outcome = battle.Outcome, EncounterName = enc.Name };
             bool won = battle.Outcome == BattleOutcome.PlayerWon;
+            int share = RepeatFight ? 2 : 1;
+            RepeatFight = false;
 
             State.Hero.Mana = Math.Max(0, battle.HeroMana);
-            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints;
+            int woundedPercent = Settings.WoundedPercent + Settings.WoundedPercentShamanBonus * State.Settlement.ShamanPoints + Difficulty.WoundedPercent + (Wears(Content, State, GearPower.MoreWounded) ? MoreWoundedPercent : 0);
+            woundedPercent = Math.Max(0, Math.Min(100, woundedPercent));
             if (battle.Outcome == BattleOutcome.PlayerLost) woundedPercent = 0; // поле боя осталось за врагом
 
             int moraleDelta = 0;
@@ -552,7 +559,7 @@ namespace Valkyrie.Core.Campaign
                     sr.Destroyed = true;
                     if (sq.IsVeteran)
                     {
-                        moraleDelta += Settings.MoraleVeteranLost;
+                        moraleDelta += HasBuilding(CampBuildings.Memory) ? 0 : Settings.MoraleVeteranLost;
                         State.FallenVeterans.Add(sq.VeteranName);
                         State.FallenVeterans.AddRange(sq.JoinedVeterans);
                         report.Messages.Add(sq.VeteranName + " пали. Армия скорбит.");
@@ -565,7 +572,7 @@ namespace Valkyrie.Core.Campaign
                 else if (won)
                 {
                     sq.BattlesSurvived++;
-                    if (!sq.IsVeteran && sq.BattlesSurvived >= Settings.BattlesToVeteran)
+                    if (!sq.IsVeteran && sq.BattlesSurvived >= BattlesToVeteran)
                     {
                         sq.IsVeteran = true;
                         sq.VeteranName = MakeVeteranName(sq);
@@ -583,6 +590,7 @@ namespace Valkyrie.Core.Campaign
                 battleExperience += bu.StartCount * bu.Def.ExperienceValue;
                 RecordFoe(bu.Def.Id, bu.StartCount - bu.Count);
             }
+            battleExperience /= share;
             foreach (BattleUnit bu in battle.Units)
                 if (bu.ChampionId != null) FinishChampion(bu, won, battleExperience, report);
 
@@ -595,17 +603,33 @@ namespace Valkyrie.Core.Campaign
                 moraleDelta += Settings.MoraleVictory;
                 report.Experience = battleExperience + battle.SkirmishExperience;
                 report.LevelsGained = AddHeroExperience(report.Experience);
-                report.Gold = enc.RewardGold;
-                report.Provisions = enc.RewardProvisions;
-                State.Gold += enc.RewardGold;
-                State.Provisions += enc.RewardProvisions;
+                report.Gold = enc.RewardGold / share;
+                report.Provisions = enc.RewardProvisions / share;
+                State.Gold += report.Gold;
+                State.Provisions += report.Provisions;
                 State.BattlesWon++;
                 Crafting.WorkDaysUsed = 0; // стало спокойнее, люди снова выходят на работу
 
                 MapNodeDef node = CurrentNode;
+                int cleared = ClearedBattles;
                 if (node.EncounterId == enc.Id) NodeState(node.Id).Cleared = true;
+                if (ClearedBattles > cleared && Array.IndexOf(CampBuildings.NeedCleared, ClearedBattles) >= 0)
+                    report.Messages.Add("Люди вернулись в отбитую землю. В стойбище можно поставить новую постройку.");
+                HealersAtWork(report.Messages);
                 UnlockRecruits(report.Messages);
-                ApplyEffects(enc.OnVictory, report.Messages);
+                string trophy = share == 1 ? TakeTrophy(enc, node.EncounterId == enc.Id) : null;
+                if (trophy != null) report.Messages.Add(trophy);
+                if (share == 1 && enc.Goal == BattleGoal.Captives)
+                {
+                    if (battle.CaptivesFreed || battle.CaptivesAt.HasValue) // дошли до них или перебили охрану раньше срока
+                    {
+                        AddRecruits(DefaultContent.Spearman, enc.Captives);
+                        moraleDelta += CaptivesMorale;
+                        report.Messages.Add("Пленные свободны: " + enc.Captives + ". Мораль +" + CaptivesMorale + ", а в стойбище их можно позвать в копейщики.");
+                    }
+                    else report.Messages.Add("Пленных увели. Спасти их не успели.");
+                }
+                if (share == 1) ApplyEffects(enc.OnVictory, report.Messages);
             }
             else
             {
@@ -655,6 +679,9 @@ namespace Valkyrie.Core.Campaign
             foreach (NodeState n in State.Nodes) if (n.Id == nodeId) return n.Cleared;
             return false;
         }
+
+        /// <summary>После скольких побед отряд становится ветеранским.</summary>
+        public int BattlesToVeteran { get { return Settings.BattlesToVeteran - (HasBuilding(CampBuildings.Drill) ? 1 : 0); } }
 
         public int MilitaryDiscountPercent
         {
@@ -742,10 +769,9 @@ namespace Valkyrie.Core.Campaign
             ChangeMorale(Settings.MoraleRest);
             foreach (RecruitSlot s in State.Settlement.Recruits) s.Available += s.RegenPerRest;
             message = "Армия отдохнула. Мана восстановлена, мораль выросла, пришли новые добровольцы.";
-            if (TotalUnits < Settings.VolunteersBelow && State.Gold < RecruitPrice(DefaultContent.Spearman) * Settings.VolunteersPerRest
-                && LeadershipFree >= Content.Unit(DefaultContent.Spearman).LeadershipCost * Settings.VolunteersPerRest
-                && AddSquad(DefaultContent.Spearman, Settings.VolunteersPerRest, false) != null)
-                message = "Армия отдохнула. Войско поредело, а платить нечем: " + Settings.VolunteersPerRest + " копейщика пришли сами, без платы.";
+            int volunteers = Volunteers;
+            if (ArmyIsBroken && State.Gold < RecruitPrice(DefaultContent.Spearman) * volunteers && AddSquad(DefaultContent.Spearman, volunteers, false) != null)
+                message = "Армия отдохнула. Войско поредело, а платить нечем. Без платы пришли копейщики: " + volunteers + ".";
         }
 
         /// <summary>Оставить ветеранов наставниками навсегда. Если в строю несколько ветеранских отрядов, остаётся один из них.</summary>
@@ -792,7 +818,9 @@ namespace Valkyrie.Core.Campaign
             SetFlag(Settings.BlessingFlag);
             ChangeMorale(Settings.MoraleOffering);
             NodeState(State.CurrentNodeId).Cleared = true;
-            message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите).";
+            bool taught = LearnSpell(DefaultContent.SpellStoneStance);
+            message = Names.SpiritMaster + " принимает дар. В его землях ваши воины стоят крепче (+" + Settings.BlessingDefense + " к защите)."
+                      + (taught ? " Он учит вас заклинанию «" + Names.SpellStoneStance + "»." : "");
             Log(message);
             return true;
         }

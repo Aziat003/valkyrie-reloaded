@@ -30,6 +30,33 @@ namespace Valkyrie.Tests
             RunCampaigns(true);
         }
 
+        private const int CampRuns = 100; // на двадцати прогонах разброс больше самой разницы между постройками
+
+        /// <summary>С постройками легче, но ни один набор не должен решать кампанию за игрока.</summary>
+        [Test]
+        public void Bot_WithCampBuildings_IsNotWorse_ButStillPaysInBlood()
+        {
+            GameContent content = DefaultContent.Create();
+            string[][] sets = { null, new[] { CampBuildings.Healer, CampBuildings.Circle, CampBuildings.Stable }, new[] { CampBuildings.Drill, CampBuildings.Watch, CampBuildings.Memory } };
+            var wins = new int[sets.Length];
+            var killed = new int[sets.Length];
+            for (int i = 0; i < sets.Length; i++)
+            {
+                for (uint seed = 1; seed <= CampRuns; seed++)
+                {
+                    string summary;
+                    if (PlayCampaign(content, seed, out summary, false, sets[i])) wins[i]++;
+                    killed[i] += int.Parse(summary.Split(new[] { "погибло воинов " }, System.StringSplitOptions.None)[1].Split(',')[0]);
+                }
+                TestContext.WriteLine((sets[i] == null ? "без построек" : string.Join("+", sets[i])) + ": побед " + wins[i] + "/" + CampRuns + ", погибло в среднем " + killed[i] / CampRuns);
+            }
+            for (int i = 1; i < sets.Length; i++)
+            {
+                Assert.GreaterOrEqual(wins[i], wins[0] - CampRuns / 20);
+                Assert.Greater(killed[i], killed[0] / 3, "Набор построек почти убирает потери: игра станет пустой");
+            }
+        }
+
         private static void RunCampaigns(bool duels)
         {
             GameContent content = DefaultContent.Create();
@@ -47,7 +74,7 @@ namespace Valkyrie.Tests
             Assert.GreaterOrEqual(wins, runs / 2, "Срез слишком сложный для бота: проверьте баланс");
         }
 
-        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool duels = false)
+        public static bool PlayCampaign(GameContent content, uint seed, out string summary, bool duels = false, string[] camp = null)
         {
             GameSession s = GameSession.NewGame(content, seed);
             MarkEvent(s, EventTrigger.NewGame, null);
@@ -59,7 +86,7 @@ namespace Valkyrie.Tests
                 if (next == null) break;
                 if (!s.Travel(next).Success) { summary = "не смог пройти в " + next; return false; }
                 MarkEvent(s, EventTrigger.EnterNode, next);
-                if (s.InSettlement) { VisitChampions(s); VisitCamp(s); WaitForRecruits(s); }
+                if (s.InSettlement) { VisitChampions(s); VisitCamp(s); WaitForRecruits(s); BuildCamp(s, camp); }
                 PromoteChampions(s, seed);
                 if (s.CurrentNodeHasBattle)
                 {
@@ -74,6 +101,7 @@ namespace Valkyrie.Tests
                         string node = s.State.CurrentNodeId;
                         s.ReturnToSettlement();
                         Resupply(s, seed);
+                        BuildCamp(s, camp);
                         s.State.CurrentNodeId = node;
                     }
                     Battle b = Fight(s, s.CurrentNode.EncounterId, duels);
@@ -90,6 +118,12 @@ namespace Valkyrie.Tests
             foreach (ChampionState ch in s.State.Champions)
                 summary += ", " + s.ChampionTitle(ch) + " (опыт " + ch.Experience + ", убито " + ch.Kills + (ch.IsDown ? ", пал" : "") + ")";
             return s.IsVictory;
+        }
+
+        private static void BuildCamp(GameSession s, string[] camp)
+        {
+            string msg;
+            if (camp != null) foreach (string id in camp) s.Build(id, out msg);
         }
 
         /// <summary>Полная остановка в стойбище: герои, лечение, отдых, найм.</summary>
@@ -121,6 +155,7 @@ namespace Valkyrie.Tests
                 string msg;
                 int branch = seed % 3 == 2 ? i % 2 : (int)(seed % 3);
                 if (options.Count > 0) s.PromoteChampion(s.State.Champions[i], options[branch % options.Count].Id, out msg);
+                foreach (ChampionSkillDef k in s.SkillsOf(s.State.Champions[i].Id)) s.LearnSkill(s.State.Champions[i], k.Id, out msg);
             }
         }
 
@@ -203,21 +238,6 @@ namespace Valkyrie.Tests
             if (ev.Choices.Count == 0) s.MarkEventFired(ev); else s.ApplyChoice(ev, ev.Choices.Count - 1);
         }
 
-        public static void AutoPlay(Battle b)
-        {
-            int guard = 0;
-            while (b.Outcome == BattleOutcome.InProgress && guard++ < 3000)
-            {
-                if (b.IsPlayerTurn && !b.HeroCastThisRound)
-                {
-                    SpellDef wrath = b.HeroSpells.Find(sp => sp.Effect == SpellEffect.Damage);
-                    BattleUnit target = null;
-                    foreach (BattleUnit u in b.Alive(BattleSide.Enemy)) if (target == null || u.TotalHealth > target.TotalHealth) target = u;
-                    if (wrath != null && target != null && b.CanCast(wrath)) b.CastSpell(wrath.Id, target.Id);
-                    if (b.Outcome != BattleOutcome.InProgress) break;
-                }
-                BattleAI.TakeTurn(b);
-            }
-        }
+        public static void AutoPlay(Battle b) { BattleAI.PlayOut(b); }
     }
 }

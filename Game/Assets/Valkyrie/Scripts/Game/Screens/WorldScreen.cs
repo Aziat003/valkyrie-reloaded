@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Valkyrie.Core.Audio;
 using Valkyrie.Core.Campaign;
 using Valkyrie.Core.Content;
 using Valkyrie.Core.Crafting;
 using Valkyrie.Core.Data;
 using Valkyrie.Core.World;
+using Valkyrie.Game.Audio;
 using Valkyrie.Game.UI;
 using Valkyrie.Game.World;
 
@@ -23,7 +25,9 @@ namespace Valkyrie.Game.Screens
 
         private static readonly Color HorseDot = new Color(0.82f, 0.55f, 1f);
 
+        private StoryGoal _goal;         // главная цель с меткой в этой земле, null — сюжет пройден
         private PlaceDef _exit;          // открыт вопрос об уходе в соседние земли
+        private LootDef _chest;          // открыт сундук: ждём, кому достанется золото
         private bool _help = true;
         private bool _menu;              // пауза по Esc
 
@@ -31,25 +35,26 @@ namespace Valkyrie.Game.Screens
         {
             WorldView view = root.WorldView;
             WorldSession w = root.World;
+            _goal = w.MainGoal(); // один раз на проход: её показывают метка, панель целей и мини-карта
 
             DrawHorseLabel(view); // первой: подписи врагов важнее и ложатся поверх
             DrawFoeLabels(view, w);
             DrawPlaceLabels(view, w);
             DrawCompanionLabels(view);
-            DrawGoalLabel(root, view, w);
+            DrawGoalLabel(view, w);
             CommonPanels.TopBar(root);
             Event key = Event.current;
-            if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null)
+            if (key.type == EventType.KeyDown && key.keyCode == KeyCode.Escape && view.Contact == null && _exit == null && _chest == null)
             {
                 key.Use();
                 _menu = !_menu;
             }
-            bool modal = view.Contact != null || _exit != null || _menu;
+            bool modal = view.Contact != null || _exit != null || _chest != null || _menu;
             HeroTab? tab;
             bool openArmy;
             bool openChampions = DrawGoals(root, w, out tab, out openArmy) && !modal;
             DrawMinimap(root, view, w);
-            bool useHorse = DrawHorseButton(root, view, w) && !modal;
+            bool useHorse = DrawHorseButton(view) && !modal;
             DrawHelp(view);
             if (openChampions) { root.OpenChampions(); return; }
             if (openArmy && !modal) { root.OpenArmy(); return; }
@@ -99,9 +104,10 @@ namespace Valkyrie.Game.Screens
             }
             else if (view.Contact != null) DrawFightQuestion(root, view, w);
             else if (_exit != null) DrawExitQuestion(root, w);
+            else if (_chest != null) DrawChestQuestion(root, w);
             else DrawMenu(root);
 
-            view.Paused = view.Contact != null || _exit != null || _menu;
+            view.Paused = view.Contact != null || _exit != null || _chest != null || _menu;
             view.CursorFree = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
         }
 
@@ -109,11 +115,15 @@ namespace Valkyrie.Game.Screens
         // Действия
         // ------------------------------------------------------------------
 
-        private static void Collect(GameRoot root, WorldView view, WorldSession w)
+        private void Collect(GameRoot root, WorldView view, WorldSession w)
         {
             if (Event.current.type != EventType.Repaint) return;
             foreach (LootDef l in w.Def.Loot)
-                if (!w.IsCollected(l) && l.Position.DistanceTo(view.HeroPoint) < 2.4f) root.Toast(w.Collect(l));
+                if (!w.IsCollected(l) && l.Position.DistanceTo(view.HeroPoint) < 2.4f)
+                {
+                    if (l.Kind == LootKind.Gold) { _chest = l; return; }
+                    root.Toast(w.Collect(l));
+                }
         }
 
         private static PlaceDef NearestPlace(WorldView view, WorldSession w)
@@ -174,7 +184,7 @@ namespace Valkyrie.Game.Screens
         private void DrawMenu(GameRoot root)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.45f));
-            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 200, 400, 390);
+            var r = new Rect(Ui.Width / 2 - 200, Ui.Height / 2 - 230, 400, 450);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x, r.y + 14, r.width, 42), "Пауза", new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             float y = r.y + 72;
@@ -182,7 +192,8 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(r.x + 40, y + 240, 320, 50), root.Session.State.Hero.Name + ": развитие", true, Ui.BigButton)) { _menu = false; root.OpenHero(HeroTab.Growth); }
             if (Ui.Btn(new Rect(r.x + 40, y + 60, 320, 50), "Герои", true, Ui.BigButton)) { _menu = false; root.OpenChampions(); }
             if (Ui.Btn(new Rect(r.x + 40, y + 120, 320, 50), "Карта региона", true, Ui.BigButton)) { _menu = false; root.OpenRegionMap(); }
-            if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
+            if (Ui.Btn(new Rect(r.x + 40, y + 180, 320, 50), "Настройки", true, Ui.BigButton)) root.OpenSettings();
+            if (Ui.Btn(new Rect(r.x + 40, y + 300, 320, 50), "Главное меню", true, Ui.BigButton)) { _menu = false; root.GoToMainMenu(); }
         }
 
         private void Interact(GameRoot root, WorldSession w, PlaceDef p)
@@ -222,13 +233,16 @@ namespace Valkyrie.Game.Screens
         {
             FoePackDef foe = view.Contact;
             EncounterDef enc = root.Session.Content.Encounter(foe.EncounterId);
-            Rect r = Question(enc.Name);
+            string goal = enc.GoalText;
+            Rect r = Question(enc.Name, goal != null ? 56 : 0);
             var parts = new List<string>();
             foreach (EnemyStackDef s in enc.Enemies) parts.Add(root.Session.Content.Unit(s.UnitId).NamePlural + " ×" + s.Count);
             double threat = w.Threat(foe);
+            int share = w.IsDefeated(foe) ? 2 : 1; // новая стая на месте разбитой
             string text = Ui.Colored(string.Join(", ", parts.ToArray()), Ui.Bad) + "\nПо силе: " + ThreatText(threat) +
-                          "\nНаграда: " + enc.RewardGold + " золота" + (enc.RewardProvisions > 0 ? ", " + enc.RewardProvisions + " провизии" : "");
-            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110), text, Ui.Center);
+                          "\nНаграда: " + enc.RewardGold / share + " золота" + (enc.RewardProvisions / share > 0 ? ", " + enc.RewardProvisions / share + " провизии" : "");
+            if (goal != null) text += "\n" + Ui.Colored(goal, Ui.Accent);
+            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, r.height - 148), text, Ui.Center);
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 200, 54), "В бой!", root.Session.CanFight, Ui.BigButton))
             {
                 view.Contact = null;
@@ -242,7 +256,28 @@ namespace Valkyrie.Game.Screens
                 return;
             }
             if (Ui.Btn(new Rect(r.xMax - 224, r.yMax - 76, 200, 54), "Отойти", true, Ui.BigButton)) view.AvoidContact();
-            if (Ui.Btn(new Rect(r.x + 190, r.yMax + 10, 300, 44), "Расставить войско")) root.OpenArmy();
+            if (Ui.Btn(new Rect(r.x + 24, r.yMax + 10, 306, 44), "Быстрый бой: сразу к итогу", root.Session.CanFight))
+            {
+                view.Contact = null;
+                root.FightFoe(foe, false, true);
+                return;
+            }
+            if (Ui.Btn(new Rect(r.xMax - 330, r.yMax + 10, 306, 44), "Расставить войско")) root.OpenArmy();
+        }
+
+        private void DrawChestQuestion(GameRoot root, WorldSession w)
+        {
+            if (!w.Def.Loot.Contains(_chest)) { _chest = null; return; } // загрузили другую игру или землю
+            Rect r = Question("Сундук");
+            GUI.Label(new Rect(r.x + 24, r.y + 62, r.width - 48, 110),
+                "Внутри " + Ui.Colored(_chest.Amount + " золота", Ui.Accent) + ". Воины смотрят на тебя.\nМораль войска сейчас: " + root.Session.State.Morale + " из 100.", Ui.Center);
+            bool keep = Ui.Btn(new Rect(r.x + 40, r.yMax - 76, 290, 54), "Оставить себе", true, Ui.BigButton);
+            bool share = Ui.Btn(new Rect(r.xMax - 330, r.yMax - 76, 290, 54), "Войску: мораль +" + GameSession.ShareMorale(_chest.Amount), true, Ui.BigButton);
+            if (!keep && !share) return;
+            root.Toast(w.Collect(_chest, share));
+            _chest = null;
+            GameAudio.Play(Sfx.Coins, 1f, 0f);
+            root.Save();
         }
 
         private void DrawExitQuestion(GameRoot root, WorldSession w)
@@ -261,10 +296,10 @@ namespace Valkyrie.Game.Screens
             if (Ui.Btn(new Rect(r.xMax - 310, r.yMax - 76, 270, 54), "Остаться", true, Ui.BigButton)) _exit = null;
         }
 
-        private static Rect Question(string title)
+        private static Rect Question(string title, float extra = 0f)
         {
             Ui.Fill(new Rect(0, 0, Ui.Width, Ui.Height), new Color(0, 0, 0, 0.35f));
-            var r = new Rect(Ui.Width / 2 - 340, Ui.Height / 2 - 140, 680, 270);
+            var r = new Rect(Ui.Width / 2 - 340, Ui.Height / 2 - 140, 680, 270 + extra);
             Ui.PanelBox(r);
             GUI.Label(new Rect(r.x + 20, r.y + 14, r.width - 40, 42), title, new GUIStyle(Ui.Header) { alignment = TextAnchor.MiddleCenter });
             return r;
@@ -298,7 +333,7 @@ namespace Valkyrie.Game.Screens
             {
                 Vector2 g;
                 float dist;
-                if (!ToGui(f.LabelPoint, out g, out dist) || dist > 75f) continue;
+                if (!ToGui(f.LabelPoint, out g, out dist) || dist > 110f) continue;
                 EncounterDef enc = w.Game.Content.Encounter(f.Def.EncounterId);
                 int count = 0;
                 foreach (EnemyStackDef s in enc.Enemies) count += s.Count;
@@ -322,15 +357,14 @@ namespace Valkyrie.Game.Screens
         }
 
         /// <summary>Куда идти по сюжету: метка видна издалека, вблизи её сменяет подпись самого места.</summary>
-        private static void DrawGoalLabel(GameRoot root, WorldView view, WorldSession w)
+        private void DrawGoalLabel(WorldView view, WorldSession w)
         {
-            StoryGoal goal = StoryGoal.Current(root.Session);
-            if (goal == null || goal.Locate(root.Session, w.Def).Target == null) return;
-            WorldPoint at = goal.Target.Value;
+            if (_goal == null || _goal.Target == null) return;
+            WorldPoint at = _goal.Target.Value;
             float d = at.DistanceTo(view.HeroPoint);
             Vector2 g;
             float dist;
-            float height = goal.PlaceId != null ? 5.5f : 8f; // над подписью самого места
+            float height = _goal.PlaceId != null ? 5.5f : 8f; // над подписью самого места
             if (d <= 14f || !ToGui(new Vector3(at.X, w.Map.GroundHeight(at.X, at.Z) + height, at.Z), out g, out dist)) return;
             g.y = Mathf.Max(g.y, CommonPanels.TopBarHeight + 34f); // не прячется под верхней панелью
             Tag(g, "<b>" + Ui.Colored("Цель", Ui.Accent) + "</b> · " + Mathf.RoundToInt(d) + " м", null);
@@ -367,7 +401,7 @@ namespace Valkyrie.Game.Screens
             tab = null;
             GameSession s = root.Session;
             List<string> goals = w.Goals();
-            StoryGoal main = StoryGoal.Current(s), side = StoryGoal.Side(s);
+            StoryGoal main = _goal, side = StoryGoal.Side(s);
             string story = main != null ? "<b>" + Ui.Colored(main.Text, Ui.Accent) + "</b>" : null;
             if (side != null) story = (story != null ? story + "\n" : "") + "По желанию: " + side.Text;
             var storyStyle = new GUIStyle(Ui.Body) { fontSize = 17 };
@@ -380,7 +414,7 @@ namespace Valkyrie.Game.Screens
                 GUI.Label(new Rect(r.x + 14, r.y + 44 + storyHeight + i * 27, r.width - 28, 27), goals[i], new GUIStyle(Ui.Body) { fontSize = 16 });
             float half = (r.width - 6) / 2f;
             var button = new Rect(r.x, r.yMax + 8, half, 38);
-            bool champions = Ui.Btn(button, s.AnyChampionCanPromote ? Ui.Colored("Новое звание!  [G]", Ui.Accent) : "Герои  [G]");
+            bool champions = Ui.Btn(button, CommonPanels.ChampionsLabel(s));
             army = Ui.Btn(new Rect(r.x + half + 6, button.y, half, 38), "Войско  [V]");
             float y = button.yMax + 6;
             _panelBottom = y + 162;
@@ -405,10 +439,9 @@ namespace Valkyrie.Game.Screens
                 if (w.Deposits[i].Position.DistanceTo(view.HeroPoint) < 60f && w.DepositIsFull(i))
                     Dot(map, w, w.Deposits[i].Position, 5f, w.Deposits[i].Material == MaterialKind.Wood ? WoodDot : StoneDot);
             foreach (WorldView.FoeInfo f in view.Foes())
-                if (f.Position.DistanceTo(view.HeroPoint) < 80f) Dot(map, w, f.Position, 8f, Ui.Bad);
+                Dot(map, w, f.Position, 8f, f.Position.DistanceTo(view.HeroPoint) < 80f ? Ui.Bad : Color.Lerp(Ui.Bad, Color.black, 0.45f)); // дальние стаи темнее
 
-            StoryGoal goal = StoryGoal.Current(root.Session);
-            if (goal != null && goal.Locate(root.Session, w.Def).Target != null) Dot(map, w, goal.Target.Value, 13f, Ui.Good);
+            if (_goal != null && _goal.Target != null) Dot(map, w, _goal.Target.Value, 13f, Ui.Good);
 
             if (!view.Mounted) Dot(map, w, view.HorsePoint, 11f, HorseDot);
             Vector2 hero = Dot(map, w, view.HeroPoint, 9f, Color.white);
@@ -418,12 +451,11 @@ namespace Valkyrie.Game.Screens
         }
 
         /// <summary>Кнопка коня под мини-картой. Пока до цели далеко, а герой идёт пешком, она выделена.</summary>
-        private static bool DrawHorseButton(GameRoot root, WorldView view, WorldSession w)
+        private bool DrawHorseButton(WorldView view)
         {
             var r = new Rect(Ui.Width - MapSize - 24, CommonPanels.TopBarHeight + 14 + MapSize + 58, MapSize + 8, 38);
             string text = view.Mounted ? "Спешиться  [F]" : view.HorseIsNear ? "Сесть на коня  [F]" : "Подозвать коня  [F]";
-            StoryGoal goal = StoryGoal.Current(root.Session);
-            bool far = !view.Mounted && goal != null && goal.Locate(root.Session, w.Def).Target != null && goal.Target.Value.DistanceTo(view.HeroPoint) > 70f;
+            bool far = !view.Mounted && _goal != null && _goal.Target != null && _goal.Target.Value.DistanceTo(view.HeroPoint) > 70f;
             return Ui.Btn(r, far ? Ui.Colored(text, Ui.Accent) : text);
         }
 

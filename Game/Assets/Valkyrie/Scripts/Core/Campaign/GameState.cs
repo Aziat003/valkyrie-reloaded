@@ -59,6 +59,7 @@ namespace Valkyrie.Core.Campaign
         public int ShamanPoints;
         public List<RecruitSlot> Recruits = new List<RecruitSlot>();
         public List<Mentor> Mentors = new List<Mentor>();
+        public List<string> Buildings = new List<string>(); // id из CampBuildings
         public string GovernorId = ""; // герой отряда, оставленный управляющим; пусто — никого
     }
 
@@ -99,9 +100,12 @@ namespace Valkyrie.Core.Campaign
         public string RankId;    // текущее звание
         public int Experience;   // весь накопленный опыт
         public int Kills;
+        public List<string> Skills = new List<string>(); // изученные умения
         public string WeaponId;  // пусто — обычное оружие звания
         public bool IsDown;      // пал в бою: не воюет, пока не вылечат в стойбище
         public int Cell;         // место в построении (FormationPlan), 0 — встаёт сам
+        public ChampionInjury Injury; // рана после падения: проходит сама
+        public int InjuryDaysLeft;
     }
 
     /// <summary>Строка журнала: что случилось и в какой день.</summary>
@@ -139,6 +143,7 @@ namespace Valkyrie.Core.Campaign
         public const int CurrentVersion = 1;
 
         public int Version = CurrentVersion;
+        public int Difficulty;        // номер в DifficultyDef.All; 0 — обычная, как во всех прежних партиях
         public GameRandom Random = new GameRandom(1);
         public int Day = 1;
         public int Gold;

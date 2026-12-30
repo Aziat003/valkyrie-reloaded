@@ -25,6 +25,11 @@ namespace Valkyrie.Game.Screens
                                "\nПавшие ветераны: " + (st.FallenVeterans.Count == 0 ? "нет" : string.Join(", ", st.FallenVeterans.ToArray()));
                 GUI.Label(new Rect(cx - 400, 270, 800, 260), stats, Ui.Center);
             }
+            if (!win && root.CanRetryLostBattle)
+            {
+                GUI.Label(new Rect(cx - 400, Ui.Height - 330, 800, 30), "Можно вернуться к тому дню, когда войско ещё стояло перед этой битвой.", Ui.Center);
+                if (Ui.Btn(new Rect(cx - 180, Ui.Height - 280, 360, 56), "Перед битвой", true, Ui.BigButton)) { root.RetryLostBattle(); return; }
+            }
             if (Ui.Btn(new Rect(cx - 180, Ui.Height - 180, 360, 56), "В главное меню", true, Ui.BigButton)) root.NewGameAfterEnd();
         }
     }

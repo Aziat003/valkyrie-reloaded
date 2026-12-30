@@ -8,6 +8,9 @@ namespace Valkyrie.Game.Screens
     /// <summary>Итоги боя: потери, раненые, новые ветераны, награда.</summary>
     public class ReportScreen
     {
+        private Vector2 _scroll;
+        private BattleReport _shown;
+
         public void Draw(GameRoot root)
         {
             BattleReport rep = root.LastReport;
@@ -32,6 +35,7 @@ namespace Valkyrie.Game.Screens
                 string line = ch.Name + ": убито врагов " + ch.Kills + ", опыт +" + ch.Experience;
                 if (ch.Fell) line += Ui.Colored("  — без сил, нужно лечение в стойбище", Ui.Bad);
                 if (ch.CanPromote) line += Ui.Colored("  — доступно новое звание!", Ui.Accent);
+                else if (ch.LevelsGained > 0) line += Ui.Colored("  — новый уровень, выберите умение!", Ui.Accent);
                 GUI.Label(new Rect(r.x + 24, y, r.width - 48, 28), line, Ui.Label);
                 y += 32;
             }
@@ -42,11 +46,19 @@ namespace Valkyrie.Game.Screens
                          (rep.LevelsGained > 0 ? Ui.Colored("   Новый уровень!", Ui.Accent) : "") + "   " + reward;
             GUI.Label(new Rect(r.x + 24, y, r.width - 48, 30), reward, Ui.Label);
             y += 44;
-            foreach (string m in rep.Messages)
+            // Сообщений бывает больше, чем места до кнопки: тогда список прокручивается
+            var window = new Rect(r.x + 24, y, r.width - 48, Mathf.Max(54f, r.yMax - 88 - y));
+            float width = window.width - 20, total = 0f, at = 0f;
+            var heights = new float[rep.Messages.Count];
+            for (int i = 0; i < heights.Length; i++) total += heights[i] = Ui.Body.CalcHeight(new GUIContent(rep.Messages[i]), width) + 8;
+            if (_shown != rep) { _shown = rep; _scroll = Vector2.zero; }
+            _scroll = GUI.BeginScrollView(window, _scroll, new Rect(0, 0, width, total));
+            for (int i = 0; i < heights.Length; i++)
             {
-                GUI.Label(new Rect(r.x + 24, y, r.width - 48, 52), m, Ui.Body);
-                y += 54;
+                GUI.Label(new Rect(0, at, width, heights[i]), rep.Messages[i], Ui.Body);
+                at += heights[i];
             }
+            GUI.EndScrollView();
             if (Ui.Btn(new Rect(r.x + 24, r.yMax - 76, 360, 56), "Дальше", true, Ui.BigButton)) root.CloseReport();
         }
     }

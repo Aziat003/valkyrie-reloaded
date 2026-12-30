@@ -38,13 +38,23 @@ namespace Valkyrie.Core.Battle
         public bool HasActed;
         public int AttackBuff;
         public int AttackBuffRounds;
+        public int DefenseBuff;
+        public int DefenseBuffRounds;
+        public int RootedRounds;     // не может сойти с места
+        public int BlindRounds;      // не может стрелять
         public int AuraAttack;       // от союзника с аурой на соседней клетке, пересчитывает Battle
         public int AuraDefense;
+
+        public System.Collections.Generic.List<HexCoord> WindUpCells; // куда придётся удар с замаха; null — не замахивался
+        public bool WindUpSpent;     // только что ударил с замаха: следующий ход обычный
 
         public int MendingUsed;      // сколько раз уже лечил союзников в этом бою
 
         public int Kills;            // существ убито этим отрядом
         public int Resurrected;      // поднято «Живой водой» сверх стартового (не больше потерь)
+
+        /// <summary>Вожаков не удержать и не ослепить: иначе один отряд заклинаний обезвредил бы весь бой.</summary>
+        public bool ResistsHexes { get { return Def.Has(UnitTags.Boss); } }
 
         public string ShortName { get { return ShortLabel ?? Def.ShortName; } }
         public bool IsAlive { get { return Count > 0; } }
@@ -60,7 +70,7 @@ namespace Valkyrie.Core.Battle
 
         public int EffectiveDefense
         {
-            get { return AuraDefense + (IsDefending ? Defense + System.Math.Max(1, Defense * 3 / 10) : Defense); }
+            get { return AuraDefense + DefenseBuff + (IsDefending ? Defense + System.Math.Max(1, Defense * 3 / 10) : Defense); }
         }
 
         /// <summary>Нанести урон. Возвращает число погибших существ.</summary>

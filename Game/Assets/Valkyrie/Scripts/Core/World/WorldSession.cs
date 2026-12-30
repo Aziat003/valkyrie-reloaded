@@ -29,6 +29,42 @@ namespace Valkyrie.Core.World
             foreach (FoePackDef f in map.Def.Foes) if (IsDefeated(f)) game.RecordEncounter(f.EncounterId, true);
         }
 
+        /// <summary>Поставить на карту постройки стойбища, которых на ней ещё нет.</summary>
+        public void RaiseCamp()
+        {
+            if (Def.Sites.Count == 0) return;
+            foreach (string id in Game.State.Settlement.Buildings)
+            {
+                CampBuildingDef b = CampBuildings.Find(id);
+                if (b == null || Map.Raised.Contains(id)) continue;
+                Map.Raised.Add(id);
+                foreach (StructureDef s in CampStructures(b)) if (s.BlockRadius > 0f) Map.AddBlocker(s.Position.X, s.Position.Z, s.BlockRadius);
+            }
+        }
+
+        /// <summary>Из чего состоит постройка, уже в координатах локации.</summary>
+        public IEnumerable<StructureDef> CampStructures(CampBuildingDef b)
+        {
+            WorldPoint at = Def.Sites[b.Site].Position;
+            foreach (StructureDef s in b.Look)
+                yield return new StructureDef { Kind = s.Kind, Position = new WorldPoint(at.X + s.Position.X, at.Z + s.Position.Z), Rotation = s.Rotation, BlockRadius = s.BlockRadius, Scale = s.Scale };
+        }
+
+        /// <summary>Всё, из чего состоят уже поставленные постройки стойбища. Список пересобирается, только когда построек стало больше.</summary>
+        public List<StructureDef> RaisedStructures
+        {
+            get
+            {
+                if (_raisedStructures != null && _raisedCount == Map.Raised.Count) return _raisedStructures;
+                _raisedStructures = new List<StructureDef>();
+                foreach (string id in Map.Raised) _raisedStructures.AddRange(CampStructures(CampBuildings.Find(id)));
+                _raisedCount = Map.Raised.Count;
+                return _raisedStructures;
+            }
+        }
+        private List<StructureDef> _raisedStructures;
+        private int _raisedCount;
+
         /// <summary>Места добычи дерева и камня.</summary>
         public List<DepositSpot> Deposits { get { return _deposits ?? (_deposits = DepositField.Place(Map)); } }
         private List<DepositSpot> _deposits;
@@ -149,6 +185,27 @@ namespace Valkyrie.Core.World
             return State.DefeatedFoes.Contains(foe.Id);
         }
 
+        public const int FoeReturnDays = 4;
+
+        /// <summary>
+        /// Пуст ли сейчас стан стаи. В отбитую землю со временем забредают новые: через 4 дня после разгрома первая,
+        /// остальные ещё позже, чтобы земля не заполнялась разом. Земля от этого остаётся отбитой.
+        /// </summary>
+        public bool IsGone(FoePackDef foe)
+        {
+            if (!IsDefeated(foe)) return false;
+            if (!string.IsNullOrEmpty(foe.NodeId)) return true;
+            int order = 0;
+            foreach (FoePackDef f in Def.Foes)
+            {
+                if (!string.IsNullOrEmpty(f.NodeId)) { if (!IsDefeated(f)) return true; }
+                else if (f == foe) break;
+                else order++;
+            }
+            FoeRest rest = State.FoeRests.Find(r => r.Id == foe.Id); // в старых сохранениях записи нет: разбили давно
+            return Game.State.Day - (rest != null ? rest.Day : 0) < FoeReturnDays + order * 2;
+        }
+
         public int DefeatedCount
         {
             get { int n = 0; foreach (FoePackDef f in Def.Foes) if (IsDefeated(f)) n++; return n; }
@@ -166,38 +223,51 @@ namespace Valkyrie.Core.World
                 Game.State.CurrentNodeId = foe.NodeId;
                 Game.NodeState(foe.NodeId).Visited = true;
             }
+            Game.RepeatFight = string.IsNullOrEmpty(foe.NodeId) && IsDefeated(foe);
             return foe.EncounterId;
         }
 
         /// <summary>Вызвать после победы.</summary>
         public void MarkDefeated(FoePackDef foe)
         {
-            if (string.IsNullOrEmpty(foe.NodeId) && !State.DefeatedFoes.Contains(foe.Id)) State.DefeatedFoes.Add(foe.Id);
+            if (!string.IsNullOrEmpty(foe.NodeId)) return;
+            if (!State.DefeatedFoes.Contains(foe.Id)) State.DefeatedFoes.Add(foe.Id);
+            State.FoeRests.RemoveAll(r => r.Id == foe.Id);
+            State.FoeRests.Add(new FoeRest { Id = foe.Id, Day = Game.State.Day });
         }
 
         /// <summary>Сила врага относительно армии героя: 1 — равны.</summary>
-        public double Threat(FoePackDef foe)
+        public double Threat(FoePackDef foe) { return Threat(foe.EncounterId); }
+
+        private double Threat(string encounterId)
         {
             double enemy = 0, mine = 0;
-            foreach (EnemyStackDef e in Game.Content.Encounter(foe.EncounterId).Enemies) enemy += Power(e.UnitId, e.Count);
+            foreach (EnemyStackDef e in Game.Content.Encounter(encounterId).Enemies) enemy += Power(e.UnitId, e.Count, Game.Difficulty.EnemyAttack + Game.Difficulty.EnemyDefense);
             foreach (Squad s in Game.State.Army) if (s.IsReady) mine += Power(s.UnitId, s.Count);
             foreach (ChampionState ch in Game.State.MarchingChampions()) if (!ch.IsDown) mine += Power(ch.RankId, 1);
             return mine <= 0 ? 99 : enemy / mine;
         }
 
+        /// <summary>
+        /// Границы подписей силы. Проверены на прогонах PlaythroughTests: до 1,1 бот не проигрывал битву у стаи,
+        /// а от 1,6 проигрывает их всё чаще.
+        /// </summary>
+        public const double EvenThreat = 1.1, DeadlyThreat = 1.6;
+
         public static string ThreatLabel(double threat)
         {
             if (threat < 0.35) return "слабее вас";
             if (threat < 0.7) return "дадут отпор";
-            if (threat < 1.1) return "равны вам";
-            return "сильнее вас";
+            if (threat < EvenThreat) return "равны вам";
+            if (threat < DeadlyThreat) return "сильнее вас";
+            return "намного сильнее вас";
         }
 
-        private double Power(string unitId, int count)
+        private double Power(string unitId, int count, int extra = 0)
         {
             UnitDef u = Game.Content.Unit(unitId);
             double damage = (u.DamageMin + u.DamageMax) / 2.0;
-            return count * Math.Sqrt(u.Health * damage) * (1 + 0.04 * (u.Attack + u.Defense));
+            return count * Math.Sqrt(u.Health * damage) * (1 + 0.04 * (u.Attack + u.Defense + extra));
         }
 
         // ------------------------------------------------------------------
@@ -217,16 +287,15 @@ namespace Valkyrie.Core.World
 
         public bool IsCollected(LootDef l) { return State.Collected.Contains(l.Id); }
 
-        /// <summary>Подобрать находку. Возвращает сообщение или null, если она уже взята.</summary>
-        public string Collect(LootDef l)
+        /// <summary>
+        /// Подобрать находку. В сундуке с золотом можно раздать его войску (share).
+        /// Возвращает сообщение или null, если она уже взята.
+        /// </summary>
+        public string Collect(LootDef l, bool share = false)
         {
             if (IsCollected(l)) return null;
             State.Collected.Add(l.Id);
-            if (l.Kind == LootKind.Gold)
-            {
-                Game.State.Gold += l.Amount;
-                return "Найдено золото: +" + l.Amount;
-            }
+            if (l.Kind == LootKind.Gold) return Game.OpenChest(l.Amount, share);
             Game.State.Provisions += l.Amount;
             return "Найдена провизия: +" + l.Amount;
         }
@@ -354,6 +423,50 @@ namespace Valkyrie.Core.World
         // ------------------------------------------------------------------
         // Подсказка, чем заняться
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Главная цель с меткой в этой земле. Если сюжетный враг сильнее войска, сначала ведёт к стае полегче,
+        /// а когда таких не осталось — в стойбище за людьми. null — сюжет пройден.
+        /// </summary>
+        public StoryGoal MainGoal()
+        {
+            StoryGoal goal = StoryGoal.Current(Game);
+            if (goal == null) return null;
+            goal.Locate(Game, Def);
+            if (!Game.CanFight) return ToCamp(goal.Text + ". Сражаться некому: дайте войску отдых в стойбище");
+            string encounter = goal.PlaceId == null ? Game.Content.Node(goal.NodeId).EncounterId : null;
+            if (string.IsNullOrEmpty(encounter) || Threat(encounter) < EvenThreat) return goal;
+
+            // Стаи считаем только в земле самого врага: иначе метка водила бы по всем землям
+            FoePackDef easiest = null;
+            if (Def.NodeIds.Contains(goal.NodeId)) foreach (FoePackDef f in Def.Foes)
+                if (string.IsNullOrEmpty(f.NodeId) && !IsDefeated(f) && (easiest == null || Threat(f) < Threat(easiest))) easiest = f;
+            if (easiest != null && Threat(easiest) < DeadlyThreat)
+                return new StoryGoal { Text = goal.Text + ". Враг пока сильнее вас: сначала разбейте стаи вокруг", NodeId = goal.NodeId, Target = easiest.Home };
+            if (CanReinforce) return ToCamp(goal.Text + ". Враг пока сильнее вас: наберите людей в стойбище");
+            if (easiest != null && Threat(easiest) < Threat(encounter))
+                return new StoryGoal { Text = goal.Text + ". Враг пока сильнее вас: сначала разбейте стаи вокруг", NodeId = goal.NodeId, Target = easiest.Home };
+            return goal;
+        }
+
+        private StoryGoal ToCamp(string text) { return new StoryGoal { Text = text, NodeId = Game.Settings.SettlementNodeId }.Locate(Game, Def); }
+
+        private const int WorthTheTrip = 5; // ради одного-двух человек через земли не ходят
+
+        /// <summary>В стойбище есть кого вылечить или нанять, и на это хватает золота, лидерства и мест.</summary>
+        private bool CanReinforce
+        {
+            get
+            {
+                // Почти выбитому войску помогут и без золота: за день отдыха приходят добровольцы
+                if (Game.ArmyIsBroken) return true;
+                bool room = Game.State.Army.Count < Game.Settings.MaxSquads;
+                foreach (Squad q in Game.State.Army) if (!q.IsAway && q.Wounded >= WorthTheTrip && Game.State.Gold >= Game.HealCost(q)) return true;
+                foreach (RecruitSlot r in Game.State.Settlement.Recruits)
+                    if (Game.MaxRecruitable(r.UnitId) >= WorthTheTrip && (room || Game.State.Army.Exists(q => q.UnitId == r.UnitId && !q.IsVeteran && !q.IsAway))) return true;
+                return false;
+            }
+        }
 
         public List<string> Goals()
         {

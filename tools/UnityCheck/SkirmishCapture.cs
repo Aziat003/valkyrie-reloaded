@@ -22,6 +22,7 @@ public class SkirmishCapture : MonoBehaviour
         if (Dir == null) return;
         Directory.CreateDirectory(Dir);
         Application.runInBackground = true;
+        AudioListener.volume = 0f; // проверка идёт на чужом компьютере: без звука
         new GameObject("Cap").AddComponent<SkirmishCapture>();
     }
 
@@ -48,6 +49,8 @@ public class SkirmishCapture : MonoBehaviour
         float d = Mathf.Max(0.01f, best.Position.DistanceTo(k.HeroPosition));
         input.AimX = (best.Position.X - k.HeroPosition.X) / d;
         input.AimZ = (best.Position.Z - k.HeroPosition.Z) / d;
+        if (mode == "parry") { foreach (SkirmishFoe f in k.Foes) input.Block |= Skirmish.TimeToStrike(f) <= k.Style.ParryWindow * 0.5f; /* сигнал даётся раньше, с поправкой на реакцию человека */ return input; }
+        if (mode == "back") { input.AimX = -input.AimX; input.AimZ = -input.AimZ; return input; }
         if (mode == "block") { input.Block = true; return input; }
         if (mode == "wave") { input.Wave = true; mode = "fight"; return input; }
         if (mode == "dodge") { input.Dodge = true; input.MoveX = input.AimZ; input.MoveZ = -input.AimX; mode = "fight"; return input; }
@@ -65,7 +68,7 @@ public class SkirmishCapture : MonoBehaviour
         yield return null; yield return null;
         R = FindAnyObjectByType<GameRoot>();
         R.WorldView.MouseLook = false;
-        R.NewGame();
+        R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
         for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
         yield return Wait(1f);
         R.WorldView.Contact = R.World.Def.Foes[0];
@@ -84,6 +87,22 @@ public class SkirmishCapture : MonoBehaviour
         for (int i = 0; i < 6; i++) { yield return Shot("04_swing" + i); yield return Wait(0.03f); }
         yield return WaitFor(() => k.Action == HeroAction.Attack && k.ComboStep == 2, 10f);
         for (int i = 0; i < 5; i++) { yield return Shot("05_finisher" + i); yield return Wait(0.06f); }
+        k.HeroHealth = k.HeroMaxHealth; // дальше герой стоит под ударами
+        mode = "parry";
+        yield return WaitFor(() => k.Foes.Exists(f => f.Action == FoeAction.Windup && f.ActionTime > f.WindupTime * 0.3f && !k.ParryCue(f)), 8f);
+        yield return Shot("05b_cue_red");
+        yield return WaitFor(() => k.Foes.Exists(f => k.ParryCue(f)), 4f);
+        yield return Shot("05b_cue_gold");
+        int parried = k.Events.FindAll(e => e.Type == SkirmishEventType.Parried).Count;
+        yield return WaitFor(() => k.Events.FindAll(e => e.Type == SkirmishEventType.Parried).Count > parried, 8f);
+        Debug.Log("CAP parry " + k.Events.Exists(e => e.Type == SkirmishEventType.Parried));
+        yield return Wait(0.25f);
+        yield return Shot("05b_open");
+        mode = "back";
+        R.SkirmishView.CameraYaw = k.HeroHeading + 180f;
+        yield return WaitFor(() => k.Foes.Exists(f => f.Action == FoeAction.Windup && f.ActionTime > 0.2f), 8f);
+        yield return Shot("05c_behind");
+        R.SkirmishView.CameraYaw = k.HeroHeading;
         mode = "block";
         yield return WaitFor(() => { foreach (SkirmishFoe f in k.Foes) if (f.Action == FoeAction.Windup && f.ActionTime > 0.35f) return true; return false; }, 6f);
         yield return Shot("06_block_windup");
@@ -104,7 +123,7 @@ public class SkirmishCapture : MonoBehaviour
 
         foreach (string enc in new[] { "e_burnt", "e_spirit", "e_ravine" })
         {
-            R.GoToMainMenu(); R.NewGame();
+            R.GoToMainMenu(); R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
             for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
             mode = "fight";
             R.StartSkirmish(enc); yield return Wait(0.4f);
@@ -121,6 +140,30 @@ public class SkirmishCapture : MonoBehaviour
         }
         R.BattleAfterSkirmish();
         yield return Wait(0.8f); yield return Shot("21_battle_injured");
+
+        // Герои отряда с готовыми моделями
+        foreach (string id in new[] { "champion_warrior", "champion_archer", "champion_healer" })
+        {
+            R.GoToMainMenu(); R.NewGame(); R.Session.State.Flags.Add(Valkyrie.Core.Content.StoryContent.FlagSpearTaken);
+            for (int i = 0; i < 10 && R.Screen == ScreenId.Event; i++) { R.ChooseInEvent(-1); yield return null; }
+            string msg;
+            if (R.Session.FindChampion(id) == null) R.Session.State.Champions.Add(new Valkyrie.Core.Campaign.ChampionState { Id = id, RankId = R.Session.Content.Champion(id).RootRankId });
+            Debug.Log("CAP " + id + " active " + R.Session.SetActive(id, out msg) + " " + msg);
+            mode = "fight";
+            R.StartSkirmish("e_shore"); yield return Wait(0.4f);
+            yield return Shot("30_" + id + "_intro");
+            R.SkirmishView.Resume();
+            k = R.CurrentSkirmish;
+            k.HeroHealth = k.HeroMaxHealth;
+            yield return WaitFor(() => k.Action == HeroAction.Attack, 12f);
+            for (int i = 0; i < 4; i++) { yield return Shot("30_" + id + "_hit" + i); yield return Wait(0.05f); }
+            mode = "block"; yield return Wait(0.6f); yield return Shot("30_" + id + "_block");
+            mode = "dodge"; yield return WaitFor(() => k.Action == HeroAction.Dodge && k.ActionTime > 0.12f, 3f); yield return Shot("30_" + id + "_dodge");
+            mode = "idle";
+            yield return WaitFor(() => k.Outcome != SkirmishOutcome.InProgress, 120f);
+            yield return Wait(1f); yield return Shot("30_" + id + "_down");
+            Debug.Log("CAP " + id + " " + k.Outcome);
+        }
         float t0 = Time.realtimeSinceStartup; int n0 = Time.frameCount;
         Debug.Log("CAP avg fps " + (Time.frameCount / Time.realtimeSinceStartup));
         yield return Wait(0.5f);

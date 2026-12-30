@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Valkyrie.Core.Crafting;
+using Valkyrie.Core.Skirmish;
 
 namespace Valkyrie.Game.World
 {
@@ -27,6 +29,8 @@ namespace Valkyrie.Game.World
 
         /// <summary>Сидит в седле: начало координат фигуры — точка седла.</summary>
         [System.NonSerialized] public bool Seated;
+        /// <summary>Рубит дерево или камень: руки двигает вызывающий.</summary>
+        [System.NonSerialized] public bool Working;
         /// <summary>0..1: наклон к земле, когда собирает траву.</summary>
         [System.NonSerialized] public float Crouch;
 
@@ -167,6 +171,9 @@ namespace Valkyrie.Game.World
         /// <summary>speed — метры в секунду по земле, airborne — в прыжке или падении.</summary>
         public void Animate(float speed, bool airborne, float dt)
         {
+            if (_model != null) MoveModel(speed);
+            if (_feet != null) _feet.Planted = !Seated && !airborne;
+            if (_knows.Contains("Airborne")) _animator.SetBool("Airborne", airborne && !Seated);
             _speed = Mathf.Lerp(_speed, speed, 1f - Mathf.Exp(-12f * dt));
             _air = Mathf.MoveTowards(_air, airborne && !Seated ? 1f : 0f, dt * 7f);
             if (Seated) { Sit(); return; }
@@ -212,6 +219,298 @@ namespace Valkyrie.Game.World
             Drape(run, sprint);
         }
 
+        // ------------------------------------------------------------------
+        // Готовая модель
+        // ------------------------------------------------------------------
+
+        private const float ModelTopSpeed = 9.2f; // до спринта у моделей свои циклы шага и бега, быстрее ускоряем спринт
+        private Transform _model;
+        private Animator _animator;
+        private Renderer[] _plain;   // части фигуры из кода, которые модель собой заменяет
+        private bool _plainShown = true, _veiled;
+        private bool _canRide, _canChop, _canGather, _chopping, _gathering;
+        private Transform _sword, _ownAxe;
+        private FootPlant _feet;
+        private Blinker _eyes;
+
+        /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
+        public Transform ToolHand { get; private set; }
+        private Transform _leftHand;
+        /// <summary>Кисть, в которой повод. Пусто, если всадника не видно или в левой руке лук.</summary>
+        public Transform ReinHand { get { return Seated && !_plainShown && !(_drawn && WeaponKind == WeaponKind.Bow) ? _leftHand : null; } }
+        private readonly Transform[] _tread = new Transform[2];
+        /// <summary>Подушечка стопы верхом, 0 левая: сюда приходит стремя. Пусто, если у модели такой точки нет.</summary>
+        public Transform Tread(int side) { return Seated && !_plainShown ? _tread[side] : null; }
+        /// <summary>У модели свой топор, рисовать его из кода не нужно.</summary>
+        public bool HasOwnAxe { get { return _ownAxe != null; } }
+        /// <summary>Как повернуть инструмент из кода в этой кисти: у некоторых моделей рукоять смотрит в обратную сторону, судим по их собственному топору.</summary>
+        public Quaternion ToolTurn { get; private set; } = Quaternion.identity;
+        /// <summary>В руках кирка, а не топор.</summary>
+        [System.NonSerialized] public bool WithPick;
+
+        /// <summary>
+        /// Показать вместо фигуры из кода модель Resources/Models/&lt;id&gt;, если она есть. Вызывать, когда герой уже одет.
+        /// Умеет ли модель сидеть в седле и рубить, видно по параметрам аниматора Riding и Chop; без них там видна прежняя фигура.
+        /// </summary>
+        public void UseModel(string id, System.Func<float, float, float> ground = null)
+        {
+            GameObject prefab = string.IsNullOrEmpty(id) ? null : Resources.Load<GameObject>("Models/" + id);
+            if (prefab == null) return;
+            _plain = PlainParts();
+            _model = Instantiate(prefab, transform, false).transform;
+            _model.gameObject.AddComponent<ReadyModel>();
+            _eyes = Blinker.Attach(_model);
+            SkinLight.Apply(_model);
+            _animator = _model.GetComponentInChildren<Animator>();
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+                foreach (AnimatorControllerParameter p in _animator.parameters)
+                {
+                    _knows.Add(p.name);
+                    if (p.name == "Riding") _canRide = true;
+                    if (p.name == "Chop") _canChop = true;
+                    if (p.name == "Gather") _canGather = true;
+                }
+            }
+            foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+                if (t.name == "ReinHand" || t.name == "LeftHand" && _leftHand == null) _leftHand = t; // своя точка хвата точнее запястья
+                else if (t.name == "TreadL") _tread[0] = t;
+                else if (t.name == "TreadR") _tread[1] = t;
+            if (_canChop)
+                foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "RightHand") ToolHand = t;
+                    if (t.name == "Sword") _sword = t;
+                    if (t.name == "ToolAxe" || t.name == "Axe" && _ownAxe == null) _ownAxe = t;
+                }
+            if (_ownAxe != null)
+            {
+                var axe = _ownAxe.GetComponentInChildren<MeshFilter>(true);
+                if (ToolHand != null && axe != null && ToolHand.InverseTransformPoint(axe.transform.TransformPoint(axe.sharedMesh.bounds.center)).z < 0f)
+                    ToolTurn = Quaternion.Euler(0f, 180f, 0f);
+                _ownAxe.gameObject.SetActive(false);
+            }
+            foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "ArmorPlate") _plate = t;
+                if (t.name == "ArmorLeather") _leather = t;
+                if (t.name == "Scabbard") _scabbard = t;
+                foreach (WeaponKind kind in System.Enum.GetValues(typeof(WeaponKind)))
+                    if (_knows.Contains("Weapon") && (t.name == kind.ToString() || t.name == kind + "Back")) _arms[t.name] = t;
+            }
+            if (_arms.Count > 0) _sword = null; // оружие показывает ShowArms
+            ShowArms();
+            if (_animator != null && ground != null)
+            {
+                // На самом объекте героя: его высота и есть высота земли под ним
+                _feet = gameObject.AddComponent<FootPlant>();
+                if (_feet.Bind(_animator)) _feet.Ground = ground;
+            }
+            MoveModel(0f);
+        }
+
+        private void MoveModel(float speed)
+        {
+            bool plain = Seated && !_canRide || Working && ToolHand == null;
+            if (_plainShown != plain)
+            {
+                _plainShown = plain;
+                foreach (Renderer r in _plain) if (r != null) r.enabled = plain;
+                _model.gameObject.SetActive(!plain);
+            }
+            if (plain) return;
+            if (_animator != null)
+            {
+                _animator.SetFloat("Speed", speed);
+                _animator.speed = Seated || Working ? 1f : Mathf.Clamp(speed / ModelTopSpeed, 1f, 1.5f);
+            }
+            if (_canRide && _animator.GetBool("Riding") != Seated)
+            {
+                _animator.SetBool("Riding", Seated);
+                _animator.Update(0f); // начать переход, а потом промотать его
+                _animator.Update(0.4f); // переход не показываем: иначе герой миг стоит на седле
+            }
+            if (ToolHand != null && _chopping != Working)
+            {
+                _chopping = Working;
+                if (Working) _animator.SetTrigger("Chop");
+                else _animator.Rebind(); // работу могли прервать на замахе
+                if (_ownAxe != null) _ownAxe.gameObject.SetActive(Working && !WithPick);
+            }
+            bool gather = Crouch > 0f;
+            if (_canGather && gather && !_gathering) _animator.SetTrigger("Gather");
+            _gathering = gather;
+            bool free = !Working && !(_canGather && gather);
+            if (_handsFree != free) { _handsFree = free; ShowArms(); }
+            bool sword = free && (!Seated || _drawn); // в дороге верхом меч убран, в битве он в руке
+            if (_sword != null && _sword.gameObject.activeSelf != sword) _sword.gameObject.SetActive(sword);
+            _model.localRotation = Quaternion.Euler(_canGather ? 0f : 28f * Crouch, 0f, 0f); // не умеет приседать, тогда просто клонится
+        }
+
+        /// <summary>Готовая модель на экране вместо фигуры из кода.</summary>
+        public bool HasModel { get { return _model != null; } }
+        /// <summary>Есть ли у модели такое движение.</summary>
+        public bool Knows(string parameter) { return _knows.Contains(parameter); }
+
+        /// <summary>Откуда вылетает снаряд: своя точка модели, иначе левая рука: в ней и лук, и волшебство. У фигуры из кода — конец оружия.</summary>
+        public Vector3 ShotFrom(bool bow)
+        {
+            if (_model != null)
+            {
+                Transform hand = null;
+                foreach (Transform t in _model.GetComponentsInChildren<Transform>()) // только видимые части: точка есть у каждого лука и посоха
+                {
+                    if (t.name == "Muzzle") return t.position;
+                    if (t.name == "LeftHand") hand = t;
+                }
+                if (hand != null) return hand.position;
+            }
+            return Weapon != null ? Weapon.TransformPoint(0f, bow ? 0f : 0.85f, 0f) : transform.position + Vector3.up * 1.2f;
+        }
+
+        /// <summary>Пауза в личном бою: модель замирает вместе со временем.</summary>
+        public void Hold(bool on)
+        {
+            if (_animator != null) _animator.enabled = !on;
+            if (_feet != null) _feet.Held = on;
+        }
+
+        private readonly HashSet<string> _knows = new HashSet<string>(); // параметры аниматора модели
+        private readonly Dictionary<string, Transform> _arms = new Dictionary<string, Transform>();
+        private Transform _plate, _leather, _scabbard;
+        private int _tier;
+        private bool _drawn, _isPlate, _armed, _handsFree = true;
+
+        /// <summary>Что надето и взято. Модель покажет это, если такие части у неё есть.</summary>
+        public void Dress(WeaponDef weapon, bool plate)
+        {
+            _armed = weapon != null;
+            if (_armed) { _tier = weapon.Tier; WeaponKind = weapon.Kind; }
+            _isPlate = plate;
+            ShowArms();
+        }
+
+        private void ShowArms()
+        {
+            if (_model == null) return;
+            if (_eyes != null) _eyes.Squint = _drawn ? 35f : 0f; // в бою взгляд жёстче
+            if (_plate != null) _plate.gameObject.SetActive(_isPlate);
+            if (_leather != null) _leather.gameObject.SetActive(!_isPlate || _plate == null); // лат у модели может не быть, тогда остаётся своя одежда
+            foreach (KeyValuePair<string, Transform> arm in _arms)
+            {
+                bool on = _armed && arm.Key == WeaponKind + (_drawn && _handsFree ? "" : "Back"); // за работой оружие за спиной
+                arm.Value.gameObject.SetActive(on);
+                if (on) foreach (Transform t in arm.Value) if (t.name.StartsWith("Tier")) t.gameObject.SetActive(t.name == "Tier" + _tier);
+            }
+            if (_scabbard != null) _scabbard.gameObject.SetActive(_armed && WeaponKind == WeaponKind.Sword); // ножны нужны только мечу
+            if (_knows.Contains("Weapon")) _animator.SetInteger("Weapon", _armed ? (int)WeaponKind : -1);
+            if (_knows.Contains("Combat")) _animator.SetBool("Combat", _drawn);
+        }
+
+        // --- Личный бой ---
+
+        private HeroAction _shownAction = HeroAction.Free;
+        private float _shownTime;
+
+        /// <summary>
+        /// Показать действие личного боя готовой моделью. Чего её аниматор не умеет, то пропускается.
+        /// modelHit — на какой секунде достаёт удар в собственном клипе простых моделей.
+        /// </summary>
+        public void Fight(Skirmish k, float modelHit)
+        {
+            if (_model == null || _animator == null) return;
+            bool full = _knows.Contains("Combo"); // боевые клипы по длине ударов
+            bool began = k.Action != _shownAction || k.ActionTime < _shownTime;
+            _shownAction = k.Action;
+            _shownTime = k.ActionTime;
+            _animator.speed = 1f;
+            if (_knows.Contains("Block"))
+            {
+                // Защита включается сразу, и поза не должна ждать, пока доиграет пропущенный удар
+                bool raise = k.Blocking && !_animator.GetBool("Block");
+                _animator.SetBool("Block", k.Blocking);
+                if (raise)
+                {
+                    int own = Animator.StringToHash("Block_" + WeaponKind.ToString().ToLowerInvariant()); // у некоторых моделей стойка своя для каждого оружия
+                    int state = _animator.HasState(0, BlockState) ? BlockState : own;
+                    if (_animator.HasState(0, state))
+                    {
+                        FreeHands();
+                        _animator.CrossFadeInFixedTime(state, 0.06f, 0);
+                    }
+                }
+            }
+            if (k.Action == HeroAction.Attack && !full) // свой клип длиннее: до попадания и после играем с разной скоростью
+                _animator.speed = k.ActionTime < k.SwingHitAt ? modelHit / k.SwingHitAt : modelHit / Mathf.Max(0.05f, k.SwingTime - k.SwingHitAt);
+            if (!began) return;
+            switch (k.Action)
+            {
+                case HeroAction.Attack:
+                    if (full) _animator.SetInteger("Combo", k.ComboStep);
+                    if (_knows.Contains("AttackSpeed")) _animator.SetFloat("AttackSpeed", 1f);
+                    if (!full && _animator.HasState(0, AttackState)) _animator.Play(AttackState, 0, 0f); // серия: каждый удар с начала
+                    else Trigger("Attack");
+                    break;
+                case HeroAction.Dodge:
+                    FreeHands();
+                    if (_animator.HasState(0, DodgeState)) _animator.CrossFadeInFixedTime(DodgeState, 0.05f, 0); // сразу, даже посреди пропущенного удара
+                    else Trigger("Dodge");
+                    break;
+                case HeroAction.Wave: Trigger("Wave"); break;
+                case HeroAction.Drink: Trigger("Drink"); break;
+                case HeroAction.Stagger: FreeHands(); Trigger("Hit"); break;
+                case HeroAction.Down:
+                    if (_knows.Contains("Down")) _animator.SetBool("Down", true);
+                    else Trigger("Die");
+                    break;
+            }
+        }
+
+        private static readonly int AttackState = Animator.StringToHash("Attack"), BlockState = Animator.StringToHash("Block"), DodgeState = Animator.StringToHash("Dodge"), NoneState = Animator.StringToHash("None");
+
+        /// <summary>Прервать удар: забыть нажатие и снять выстрел, который идёт отдельным слоем рук поверх шага.</summary>
+        private void FreeHands()
+        {
+            if (_knows.Contains("Attack")) _animator.ResetTrigger("Attack");
+            for (int layer = 1; layer < _animator.layerCount; layer++)
+                if (_animator.HasState(layer, NoneState)) _animator.CrossFadeInFixedTime(NoneState, 0.05f, layer);
+        }
+
+        private void Trigger(string name) { if (_knows.Contains(name)) _animator.SetTrigger(name); }
+
+        /// <summary>Скорость в осях героя: вправо и вперёд, м/с.</summary>
+        public void Drift(float right, float forward)
+        {
+            if (_knows.Contains("MoveX")) _animator.SetFloat("MoveX", right);
+            if (_knows.Contains("MoveZ")) _animator.SetFloat("MoveZ", forward);
+        }
+
+        private Renderer[] PlainParts() { return GetComponentsInChildren<Renderer>(true); }
+
+        /// <summary>Детали фигуры из кода сменились (новое оружие): под готовой моделью их тоже не видно.</summary>
+        public void HidePlain()
+        {
+            if (_model == null) return;
+            var parts = new List<Renderer>();
+            foreach (Renderer r in PlainParts()) if (!r.transform.IsChildOf(_model)) parts.Add(r);
+            _plain = parts.ToArray();
+            foreach (Renderer r in _plain) r.enabled = _plainShown;
+        }
+
+        public bool Veiled { get { return _veiled; } }
+
+        /// <summary>Фигура заслоняет ведущего от камеры: остаётся только тень.</summary>
+        public void Veil(bool on)
+        {
+            if (_veiled == on) return;
+            _veiled = on;
+            if (on) _shadow.Hide(transform);
+            else _shadow.Show();
+        }
+
+        private readonly ShadowVeil _shadow = new ShadowVeil();
+
         private void Sit()
         {
             float pace = Mathf.Clamp01(_speed / 15f);
@@ -224,8 +523,8 @@ namespace Valkyrie.Game.World
             for (int side = 0; side < 2; side++)
             {
                 float s = side == 0 ? -1f : 1f;
-                Thigh[side].localRotation = Quaternion.Euler(-58f, 0f, s * 34f);
-                Shin[side].localRotation = Quaternion.Euler(66f, 0f, s * -14f);
+                Thigh[side].localRotation = Quaternion.Euler(-37f, 0f, s * 15f); // стопа приходится в стремя готового коня
+                Shin[side].localRotation = Quaternion.Euler(66f, 0f, s * 12f);
                 UpperArm[side].localRotation = Quaternion.Euler(-34f - 8f * pace, 0f, s * 8f);
                 Forearm[side].localRotation = Quaternion.Euler(-46f, s * -14f, 0f);
             }
@@ -248,6 +547,8 @@ namespace Valkyrie.Game.World
         /// <summary>true — оружие в руке, false — за спиной.</summary>
         public void DrawWeapon(bool drawn)
         {
+            _drawn = drawn;
+            ShowArms();
             if (Weapon == null) return;
             if (WeaponKind == WeaponKind.Bow)
             {
@@ -260,7 +561,7 @@ namespace Valkyrie.Game.World
             // Меч и топор за спиной висят рукоятью вверх, древки торчат над плечом
             bool hilt = WeaponKind == WeaponKind.Sword || WeaponKind == WeaponKind.Axe;
             Weapon.SetParent(drawn ? Hand[1] : Torso, false);
-            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : hilt ? new Vector3(0.21f, 0.50f, -0.19f) : new Vector3(0.06f, 0.22f, -0.19f);
+            Weapon.localPosition = drawn ? new Vector3(0f, -0.06f, 0f) : hilt ? new Vector3(0.21f, 0.50f, -0.21f) : new Vector3(0.06f, 0.22f, -0.21f);
             Weapon.localRotation = drawn ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(hilt ? 10f : 0f, 0f, hilt ? 152f : 28f); // клинок лежит поверх накидки
             if (!drawn && WeaponKind == WeaponKind.Axe) Weapon.localRotation *= Quaternion.Euler(0f, 90f, 0f); // лезвие плашмя к спине
         }

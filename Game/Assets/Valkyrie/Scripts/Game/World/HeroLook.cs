@@ -15,17 +15,19 @@ namespace Valkyrie.Game.World
         public Color Hair = new Color(0.10f, 0.08f, 0.08f);
         public bool Female;
         public WeaponDef Weapon; // пусто — без оружия
+        public string ModelId = "";  // готовая модель Resources/Models/<ModelId>, если она есть
+        public bool Plate;       // пластинчатый доспех
 
         /// <summary>Как выглядит герой отряда. ch = null — предводитель.</summary>
         public static HeroLook For(GameSession s, ChampionState ch)
         {
             if (ch == null)
             {
-                var hero = new HeroLook { Name = s.State.Hero.Name, Weapon = s.HeroIsUnarmed ? null : s.HeroWeapon };
-                if (s.State.Hero.ArmorId == HeroContent.PlateArmor) hero.Armor = new Color(0.62f, 0.65f, 0.70f);
+                var hero = new HeroLook { Name = s.State.Hero.Name, ModelId = "hero", Plate = s.State.Hero.ArmorId == HeroContent.PlateArmor, Weapon = s.HeroIsUnarmed ? null : s.HeroWeapon };
+                if (hero.Plate) hero.Armor = new Color(0.62f, 0.65f, 0.70f);
                 return hero;
             }
-            var look = new HeroLook { Name = s.ChampionName(ch), Female = s.Content.Champion(ch.Id).IsFemale, Weapon = s.ChampionArms(ch) };
+            var look = new HeroLook { Name = s.ChampionName(ch), ModelId = ch.Id, Female = s.Content.Champion(ch.Id).IsFemale, Weapon = s.ChampionArms(ch) };
             switch (ch.Id)
             {
                 case ChampionContent.Warrior:

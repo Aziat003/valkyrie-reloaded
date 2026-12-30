@@ -23,6 +23,7 @@ namespace Valkyrie.Core.Content
         {
             c.Add(Enc("h_gate", "Мракуны у входа в падь", 80, 4, 4, S(DefaultContent.Darkling, 16), S(DefaultContent.RootBrute, 4), S(DefaultContent.Darkling, 13)));
             c.Add(Enc("h_wagons", "Блазни у обоза", 110, 6, 5, S(DefaultContent.Haunt, 9), S(DefaultContent.Darkling, 17), S(DefaultContent.Haunt, 7)));
+            DefaultContent.Captives(c.Encounter("h_wagons"), 6);
             c.Add(Enc("h_north", "Дозор Регулов на верхней тропе", 130, 4, 4, S(DefaultContent.Regul, 16), S(DefaultContent.RegulShooter, 11), S(DefaultContent.Regul, 13)));
         }
 
