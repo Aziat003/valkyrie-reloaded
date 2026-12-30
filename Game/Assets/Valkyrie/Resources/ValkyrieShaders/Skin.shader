@@ -10,9 +10,10 @@ Shader "Valkyrie/Skin"
         _BumpScale ("Normal strength", Float) = 1
         _MetallicGlossMap ("Gloss in alpha", 2D) = "black" {}
         _GlossMapScale ("Gloss", Range(0,1)) = 1
-        _Scatter ("How far light goes into shade, by color", Color) = (0.45, 0.24, 0.18, 0)
-        _Shade ("Light left in a cast shadow, by color", Color) = (0.30, 0.17, 0.13, 0)
+        _Scatter ("How far light goes into shade, by color", Color) = (0.34, 0.24, 0.20, 0)
+        _Shade ("Light left in a cast shadow, by color", Color) = (0.24, 0.18, 0.16, 0)
         _Smooth ("Diffuse ignores small relief", Range(0,1)) = 0.55
+        _Pale ("Color toward grey", Range(0,1)) = 0.3
     }
     SubShader
     {
@@ -24,7 +25,7 @@ Shader "Valkyrie/Skin"
 
         sampler2D _MainTex, _BumpMap, _MetallicGlossMap;
         fixed4 _Color;
-        half _BumpScale, _GlossMapScale, _Smooth;
+        half _BumpScale, _GlossMapScale, _Smooth, _Pale;
         half4 _Scatter, _Shade;
 
         struct Input { float2 uv_MainTex; float3 worldNormal; INTERNAL_DATA };
@@ -42,6 +43,7 @@ Shader "Valkyrie/Skin"
         void surf(Input IN, inout SkinOutput o)
         {
             o.Albedo = tex2D(_MainTex, IN.uv_MainTex).rgb * _Color.rgb;
+            o.Albedo = lerp(o.Albedo, Luminance(o.Albedo), _Pale); // тёплый свет сам добавляет цвета, иначе лицо кирпичное рядом с кистями
             float3 relief = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale);
             o.Normal = relief;
             o.Soft = WorldNormalVector(IN, normalize(lerp(relief, float3(0, 0, 1), _Smooth)));

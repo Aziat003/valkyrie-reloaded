@@ -1316,7 +1316,7 @@ namespace Valkyrie.Game.World
                 case StructureKind.Yurt: radius = 3.2f; height = 3.4f; break;
                 case StructureKind.LogHouse: radius = 3.1f; height = 4.1f; break;
                 case StructureKind.Tent: radius = 1.8f; height = 2.3f; break;
-                case StructureKind.BurntYurt: radius = 3.2f; height = 1.7f; break; // по стенам, редкие жерди выше не мешают
+                case StructureKind.BurntYurt: radius = 3.2f; height = 2.5f; break; // вместе с жердями: ниже камера повисала внутри, и остатки кровли закрывали героя
                 default: return;
             }
             // Стена не шире круга, в который герой не может войти, иначе он сам окажется внутри
