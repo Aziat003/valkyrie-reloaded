@@ -29,7 +29,7 @@ namespace Valkyrie.Game.World
             root.transform.SetParent(parent, false);
             var model = root.AddComponent<FoeModel>();
             model.Build = FoeBuild.For(id);
-            Instantiate(prefab, root.transform, false);
+            SkinLight.Apply(Instantiate(prefab, root.transform, false).transform);
             model._animator = root.GetComponentInChildren<Animator>();
             if (model._animator == null) return root.transform;
             model._animator.applyRootMotion = false;

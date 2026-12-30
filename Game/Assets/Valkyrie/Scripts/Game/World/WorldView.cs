@@ -111,7 +111,9 @@ namespace Valkyrie.Game.World
             public float Calm;       // сколько секунд ещё не нападает
             public bool Chasing;
             public float Speed;
+            public float Pace;       // набранная скорость: с места не срываются за один кадр
             public float Heading;
+            public readonly List<Vector3> Were = new List<Vector3>(); // где каждый стоял кадр назад: X, Z и сглаженная скорость в Y
         }
 
         // ==================================================================
@@ -772,6 +774,7 @@ namespace Valkyrie.Game.World
                         m.localScale = Vector3.one * (model != null ? 0.95f + 0.2f * rnd : 1.05f + 0.3f * rnd); // готовые модели уже в рост
                         f.Members.Add(m);
                         f.Models.Add(model);
+                        f.Were.Add(new Vector3(0f, -1f, 0f));
                         if (model != null) model.StandOn((x, z) => Mathf.Max(-0.3f, map.GroundHeight(x, z)));
                         slot++;
                     }
@@ -858,6 +861,7 @@ namespace Valkyrie.Game.World
             if (Paused)
             {
                 _motor.Stop();
+                foreach (FoeActor f in _foes) f.Speed = f.Pace = 0f;
             }
             else
             {
@@ -1102,7 +1106,8 @@ namespace Valkyrie.Game.World
 
         private void MoveFoe(FoeActor f, float dt)
         {
-            f.Speed = 0f;
+            float pace = f.Pace;
+            f.Speed = f.Pace = 0f;
             if (World.IsGone(f.Def) || !f.Root.gameObject.activeSelf) return;
             f.Calm = Mathf.Max(0f, f.Calm - dt);
             float toHero = f.Position.DistanceTo(_heroPos);
@@ -1140,9 +1145,10 @@ namespace Valkyrie.Game.World
             }
             float d = f.Position.DistanceTo(goal);
             if (d < 0.3f) return;
+            speed = f.Pace = Mathf.MoveTowards(pace, speed, 14f * dt);
             WorldPoint next = World.Map.Move(f.Position, (goal.X - f.Position.X) / d * speed * dt, (goal.Z - f.Position.Z) / d * speed * dt);
             f.Speed = next.DistanceTo(f.Position) / Mathf.Max(dt, 0.0001f);
-            f.Heading = Mathf.LerpAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-6f * dt));
+            f.Heading = Mathf.LerpAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp((f.Chasing ? -6f : -2.5f) * dt)); // на прогулке стая разворачивается не спеша
             f.Position = next;
         }
 
@@ -1237,9 +1243,18 @@ namespace Valkyrie.Game.World
                     FoeModel model = i < foe.Models.Count ? foe.Models[i] : null;
                     if (model != null)
                     {
-                        model.Move(foe.Speed, dt);
+                        // Стая поворачивает целиком, и крайние идут быстрее средних: у каждого своя скорость, и смотрит он туда, куда идёт
+                        Vector3 was = foe.Were[i];
+                        var went = new Vector3(w.x - was.x, 0f, w.z - was.z);
+                        float own = dt > 0f ? went.magnitude / dt : 0f;
+                        if (was.y < 0f || own > 25f) { own = 0f; was.y = 0f; } // только что появился
+                        own = Mathf.Lerp(was.y, own, 1f - Mathf.Exp(-12f * dt));
+                        foe.Were[i] = new Vector3(w.x, own, w.z);
+                        model.Move(own, dt);
                         m.localPosition = new Vector3(m.localPosition.x, ground, m.localPosition.z);
-                        m.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.6f + i * 2f) * (foe.Speed > 0.2f ? 6f : 18f), 0f);
+                        Quaternion look = own > 0.5f && went.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(went)
+                            : Quaternion.Euler(0f, foe.Heading + Mathf.Sin(Time.time * 0.6f + i * 2f) * 18f, 0f);
+                        m.rotation = Quaternion.Slerp(m.rotation, look, 1f - Mathf.Exp((own > 0.5f ? -8f : -2f) * dt));
                         continue;
                     }
                     float phase = Time.time * (foe.Speed > 3f ? 11f : foe.Speed > 0.2f ? 6f : 1.6f) + i * 1.7f;
