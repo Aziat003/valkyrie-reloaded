@@ -57,6 +57,8 @@ namespace Valkyrie.Game.Views
                 f._body.gameObject.AddComponent<ReadyModel>();
                 f._body.localScale *= SizeOf(u);
                 f._animator = f._body.GetComponentInChildren<Animator>();
+                SkinLight.Apply(f._body);
+                Blinker.Attach(f._body);
                 f._foe = u.Side != BattleSide.Player;
                 f.HitMoment = f._foe && f._animator != null ? FoeModel.HitMoment(f._animator) : ModelHitTime;
                 return f;

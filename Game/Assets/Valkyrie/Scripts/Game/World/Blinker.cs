@@ -3,35 +3,52 @@ using UnityEngine;
 
 namespace Valkyrie.Game.World
 {
-    /// <summary>Моргание готовой модели: форма лица Blink, 0 открыто, 100 закрыто. Модели без такой формы не трогает.</summary>
+    /// <summary>Глаза готовой модели: моргание формой лица Blink (0 открыто, 100 закрыто) и прищур формой Squint. Модели без Blink не трогает.</summary>
     public class Blinker : MonoBehaviour
     {
         private const float Close = 0.07f, Open = 0.13f;
 
         private readonly List<SkinnedMeshRenderer> _faces = new List<SkinnedMeshRenderer>();
-        private readonly List<int> _shapes = new List<int>();
-        private float _wait, _time = -1f;
+        private readonly List<int> _shapes = new List<int>(), _squints = new List<int>(); // у сетки без прищура −1
+        private float _wait, _time = -1f, _squint;
 
-        public static void Attach(Transform model)
+        /// <summary>Насколько прищурен, 0–100.</summary>
+        [System.NonSerialized] public float Squint;
+
+        public static Blinker Attach(Transform model)
         {
             Blinker eyes = null;
             foreach (SkinnedMeshRenderer face in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (face.sharedMesh == null) continue;
-                for (int i = 0; i < face.sharedMesh.blendShapeCount; i++)
-                {
-                    string shape = face.sharedMesh.GetBlendShapeName(i);
-                    if (shape != "Blink" && !shape.EndsWith(".Blink")) continue; // импорт из FBX ставит впереди имя сетки
-                    if (eyes == null) eyes = model.gameObject.AddComponent<Blinker>();
-                    eyes._faces.Add(face);
-                    eyes._shapes.Add(i);
-                }
+                int blink = Shape(face.sharedMesh, "Blink");
+                if (blink < 0) continue;
+                if (eyes == null) eyes = model.gameObject.AddComponent<Blinker>();
+                eyes._faces.Add(face);
+                eyes._shapes.Add(blink);
+                eyes._squints.Add(Shape(face.sharedMesh, "Squint"));
             }
             if (eyes != null) eyes._wait = Random.Range(0.5f, 4f);
+            return eyes;
+        }
+
+        private static int Shape(Mesh mesh, string name)
+        {
+            for (int i = 0; i < mesh.blendShapeCount; i++)
+            {
+                string shape = mesh.GetBlendShapeName(i);
+                if (shape == name || shape.EndsWith("." + name)) return i; // импорт из FBX ставит впереди имя сетки
+            }
+            return -1;
         }
 
         private void Update()
         {
+            if (_squint != Squint)
+            {
+                _squint = Mathf.MoveTowards(_squint, Squint, Time.deltaTime * 150f);
+                for (int i = 0; i < _faces.Count; i++) if (_faces[i] != null && _squints[i] >= 0) _faces[i].SetBlendShapeWeight(_squints[i], _squint);
+            }
             if (_time < 0f)
             {
                 _wait -= Time.deltaTime;

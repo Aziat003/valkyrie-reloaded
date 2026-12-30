@@ -231,6 +231,7 @@ namespace Valkyrie.Game.World
         private bool _canRide, _canChop, _canGather, _chopping, _gathering;
         private Transform _sword, _ownAxe;
         private FootPlant _feet;
+        private Blinker _eyes;
 
         /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
         public Transform ToolHand { get; private set; }
@@ -252,7 +253,8 @@ namespace Valkyrie.Game.World
             _plain = PlainParts();
             _model = Instantiate(prefab, transform, false).transform;
             _model.gameObject.AddComponent<ReadyModel>();
-            Blinker.Attach(_model);
+            _eyes = Blinker.Attach(_model);
+            SkinLight.Apply(_model);
             _animator = _model.GetComponentInChildren<Animator>();
             if (_animator != null)
             {
@@ -382,6 +384,7 @@ namespace Valkyrie.Game.World
         private void ShowArms()
         {
             if (_model == null) return;
+            if (_eyes != null) _eyes.Squint = _drawn ? 35f : 0f; // в бою взгляд жёстче
             if (_plate != null) _plate.gameObject.SetActive(_isPlate);
             if (_leather != null) _leather.gameObject.SetActive(!_isPlate || _plate == null); // лат у модели может не быть, тогда остаётся своя одежда
             foreach (KeyValuePair<string, Transform> arm in _arms)
