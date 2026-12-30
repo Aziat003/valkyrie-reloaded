@@ -235,6 +235,9 @@ namespace Valkyrie.Game.World
 
         /// <summary>Правая кисть модели: начало координат в хвате, +Z вдоль рукояти, −Y вниз по ходу удара. Пусто, если рубить модель не умеет.</summary>
         public Transform ToolHand { get; private set; }
+        private Transform _leftHand;
+        /// <summary>Кисть, в которой повод. Пусто, если всадника не видно или в левой руке лук.</summary>
+        public Transform ReinHand { get { return Seated && !_plainShown && !(_drawn && WeaponKind == WeaponKind.Bow) ? _leftHand : null; } }
         /// <summary>У модели свой топор, рисовать его из кода не нужно.</summary>
         public bool HasOwnAxe { get { return _ownAxe != null; } }
         /// <summary>Как повернуть инструмент из кода в этой кисти: у некоторых моделей рукоять смотрит в обратную сторону, судим по их собственному топору.</summary>
@@ -267,6 +270,8 @@ namespace Valkyrie.Game.World
                     if (p.name == "Gather") _canGather = true;
                 }
             }
+            foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
+                if (t.name == "ReinHand" || t.name == "LeftHand" && _leftHand == null) _leftHand = t; // своя точка хвата точнее запястья
             if (_canChop)
                 foreach (Transform t in _model.GetComponentsInChildren<Transform>(true))
                 {

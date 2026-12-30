@@ -23,10 +23,33 @@ namespace Valkyrie.Game.World
             Body = model;
             Saddle = new GameObject("Седло").transform;
             Transform at = model;
-            foreach (Transform t in model.GetComponentsInChildren<Transform>()) if (t.name == "Saddle") at = t;
+            foreach (Transform t in model.GetComponentsInChildren<Transform>())
+            {
+                if (t.name == "Saddle") at = t;
+                if (t.name == "ReinGrip") { _rein = t; _reinRest = t.localPosition; }
+            }
             Saddle.SetPositionAndRotation(at.position, transform.rotation);
             Saddle.SetParent(at, true); // с прежним поворотом и размером, как бы ни была повёрнута кость
             if (at == model) Saddle.localPosition = new Vector3(0f, 1.80f, -0.05f);
+        }
+
+        // Поводья: у готового коня это кость ReinGrip, где сходятся концы. Пока всадник держит повод, она в его левой кисти, иначе лежит на луке седла
+        private Transform _rein;
+        private Vector3 _reinRest;
+        private HeroFigure _rider;
+        private int _seated = -1;
+
+        private void LateUpdate()
+        {
+            if (_rein == null) return;
+            if (_seated != Saddle.childCount)
+            {
+                _seated = Saddle.childCount;
+                _rider = Saddle.GetComponentInChildren<HeroFigure>();
+            }
+            Transform hand = _rider != null ? _rider.ReinHand : null;
+            if (hand != null) _rein.position = hand.position;
+            else _rein.localPosition = _reinRest;
         }
 
         /// <summary>speed — метры в секунду.</summary>
