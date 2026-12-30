@@ -16,7 +16,7 @@ namespace Valkyrie.Game.World
         public FoeBuild Build { get; private set; }
         private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
-        private bool _runs;
+        private float _gait;
         private bool _backs;     // умеет пятиться: клип StepBack, в дереве Speed он со знаком минус
         private bool _sidesteps; // умеет шагать боком: параметр Side, минус влево
 
@@ -54,11 +54,12 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Шаг или бег и во сколько раз быстрее играть клип, чтобы ступни не скользили. Возвращает значение для Speed.</summary>
-        public static float Gait(FoeBuild build, float speed, float scale, out float rate, bool runs = false)
+        public static float Gait(FoeBuild build, float speed, float scale, out float rate, float last = 0f)
         {
             speed /= Mathf.Max(0.01f, scale);
-            // С бега на шаг переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
-            float clip = speed < build.RunFrom * (runs ? 0.8f : 1f) ? build.Walk : build.Run;
+            // last — прежнее значение. Назад переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
+            float clip = speed < build.RunFrom * (last > build.Walk ? 0.8f : 1f) ? build.Walk : build.Run;
+            if (build.Dash > 0f && speed >= build.DashFrom * (last > build.Run ? 0.8f : 1f)) clip = build.Dash;
             rate = speed < 0.3f ? 1f : Mathf.Min(MaxPace, speed / clip);
             return speed < 0.3f ? 0f : clip;
         }
@@ -75,13 +76,13 @@ namespace Valkyrie.Game.World
         public void Move(float speed, float dt, bool planted = true, float side = 0f, bool back = false)
         {
             if (_animator == null) return;
-            float pace, gait = Gait(Build, speed, transform.lossyScale.y, out pace, _runs);
-            _runs = gait > Build.Walk;
+            float pace, gait = Gait(Build, speed, transform.lossyScale.y, out pace, _gait);
+            _gait = gait;
             if (back && _backs && gait > 0f)
             {
                 gait = -Build.Back;
                 pace = speed / (Build.Back * Mathf.Max(0.01f, transform.lossyScale.y));
-                _runs = false;
+                _gait = 0f;
             }
             if (_sidesteps)
             {
