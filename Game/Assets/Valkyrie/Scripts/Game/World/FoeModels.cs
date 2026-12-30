@@ -27,6 +27,7 @@ namespace Valkyrie.Game.World
                 case "spirit_master": return SpiritMaster(parent, mats);
                 case "boss_manyhead": return Manyhead(parent, mats);
                 case "regul_rider": return RegulRider(parent, mats, rnd);
+                case "orc_blade": return Tusker(parent, mats, rnd);
                 default: return null;
             }
         }
@@ -69,6 +70,31 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Корневик: живой пень на корнях, вдвое шире мракуна.</summary>
+        /// <summary>Клыкач: сутулый, длиннорукий, серая кожа, войлочная безрукавка с ржавыми пластинами и тесак.</summary>
+        private static Transform Tusker(Transform parent, WorldMaterials mats, float rnd)
+        {
+            Color skin = Vary(new Color(0.40f, 0.38f, 0.35f), rnd, 0.2f), felt = Vary(new Color(0.27f, 0.23f, 0.19f), rnd, 0.3f);
+            var rust = new Color(0.38f, 0.24f, 0.17f);
+            var bone = new Color(0.72f, 0.67f, 0.55f);
+            LowPolyBuilder b = new LowPolyBuilder(), glow = new LowPolyBuilder();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                b.Cone(new Vector3(side * 0.17f, 0f, 0f), 0.11f, 0.15f, 0.85f, 6, felt);
+                b.Box(new Vector3(side * 0.17f, 0.05f, 0.07f), new Vector3(0.18f, 0.10f, 0.32f), Dark);
+                b.Ball(new Vector3(side * 0.38f, 1.42f, 0.04f), new Vector3(0.18f, 0.17f, 0.18f), skin, 6, 4);
+                Limb(b, new Vector3(side * 0.42f, 1.42f, 0.06f), 152f, side * -6f, 0.11f, 0.08f, 0.82f, skin, 6); // руки почти до колен
+                b.Cone(new Vector3(side * 0.05f, 1.56f, 0.33f), 0.022f, 0.006f, 0.09f, 4, bone);
+            }
+            b.Cone(new Vector3(0f, 0.70f, 0f), 0.30f, 0.38f, 0.75f, 8, felt);
+            b.Box(new Vector3(0f, 1.18f, 0.32f), new Vector3(0.46f, 0.30f, 0.05f), rust);
+            b.Ball(new Vector3(0f, 1.42f, -0.10f), new Vector3(0.38f, 0.20f, 0.26f), felt, 7, 4);
+            b.Ball(new Vector3(0f, 1.66f, 0.18f), new Vector3(0.17f, 0.19f, 0.19f), skin, 7, 5);
+            Limb(b, new Vector3(0.44f, 0.72f, 0.44f), 40f, 0f, 0.03f, 0.03f, 0.20f, Wood);
+            b.Box(new Vector3(0.44f, 1.02f, 0.80f), new Vector3(0.03f, 0.52f, 0.16f), rust);
+            Eyes(glow, 0.065f, 1.70f, 0.35f, 0.018f, new Color(0.85f, 0.62f, 0.25f));
+            return Finish(Root("Клыкач", parent), b, glow, mats);
+        }
+
         private static Transform RootBrute(Transform parent, WorldMaterials mats, float rnd)
         {
             var b = new LowPolyBuilder();

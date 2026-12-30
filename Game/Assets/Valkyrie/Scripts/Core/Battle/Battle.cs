@@ -668,6 +668,14 @@ namespace Valkyrie.Core.Battle
             return Math.Max(0.3, 1.0 / (1.0 + 0.05 * -diff));
         }
 
+        /// <summary>На сколько процентов сильнее бьёт озверевший отряд.</summary>
+        public const int FuryPercent = 40;
+
+        /// <summary>Отряд озверел: от него осталась половина или меньше.</summary>
+        public static bool IsFurious(BattleUnit u) { return u.Def.Has(UnitTags.Fury) && u.Count > 0 && u.Count * 2 <= u.StartCount; }
+
+        private static double FuryMultiplier(BattleUnit u) { return IsFurious(u) ? 1.0 + FuryPercent / 100.0 : 1.0; }
+
         /// <summary>Ожидаемый (средний) урон без случайности — для ИИ и подсказок в интерфейсе.</summary>
         public int EstimateDamage(BattleUnit attacker, BattleUnit defender, bool ranged)
         {
@@ -678,7 +686,7 @@ namespace Valkyrie.Core.Battle
         public int EstimateDamage(BattleUnit attacker, BattleUnit defender, bool ranged, HexCoord from)
         {
             double avg = (attacker.Def.DamageMin + attacker.Def.DamageMax) / 2.0 * attacker.Count;
-            double mult = AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * TerrainMultiplier(from, defender.Position, ranged) * CoverMultiplier(defender, ranged);
+            double mult = FuryMultiplier(attacker) * AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * TerrainMultiplier(from, defender.Position, ranged) * CoverMultiplier(defender, ranged);
             if (attacker.IsRanged && !ranged) mult *= 0.5;
             if (ranged && IsLongShot(attacker, defender)) mult *= LongRangeMultiplier;
             if (ranged && attacker.Def.Has(UnitTags.DoubleShot)) mult *= 2;
@@ -692,7 +700,7 @@ namespace Valkyrie.Core.Battle
             for (int i = 0; i < samples; i++) sum += Random.Range(attacker.Def.DamageMin, attacker.Def.DamageMax);
             double dmg = samples > 0 ? (double)sum * attacker.Count / samples : 0;
 
-            dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense);
+            dmg *= AttackDefenseMultiplier(attacker.EffectiveAttack, defender.EffectiveDefense) * FuryMultiplier(attacker);
             if (attacker.IsRanged && kind != BattleEventType.Shoot) dmg *= 0.5;         // лучники в рукопашной слабы
             if (kind == BattleEventType.Shoot && IsLongShot(attacker, defender)) dmg *= LongRangeMultiplier; // дальний выстрел
             if (attacker.Def.Has(UnitTags.Mounted) && kind == BattleEventType.Attack && _movedThisTurn >= RunUpCells) dmg *= RunUpMultiplier; // разбег
@@ -734,6 +742,7 @@ namespace Valkyrie.Core.Battle
             Log.Add(attacker.DisplayName + " " + StrikeVerb(attacker, kind) + ". " + defender.DisplayName + ": " + dmg + " урона" + notes + result);
             Emit(new BattleEvent { Type = kind, ActorId = attacker.Id, TargetId = defender.Id });
             Emit(new BattleEvent { Type = BattleEventType.Damage, ActorId = attacker.Id, TargetId = defender.Id, Amount = dmg, Killed = killed });
+            if (IsFurious(defender) && (defender.Count + killed) * 2 > defender.StartCount) Log.Add(defender.DisplayName + " звереют: теперь бьют сильнее.");
             if (!defender.IsAlive)
             {
                 Log.Add(defender.DisplayName + (defender.Def.IsChampion ? " падает без сил." : defender.Def.Has(UnitTags.Boss) ? " повержен." : " уничтожены."));

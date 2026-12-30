@@ -25,6 +25,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("u_patrol", "Дозор Регулов в лесу", 180, 8, 6, S(DefaultContent.Regul, 35), S(DefaultContent.RegulShooter, 28), S(DefaultContent.RegulShield, 20), S(DefaultContent.RegulRider, 12)));
             DefaultContent.Captives(c.Encounter("u_patrol"), 10);
             c.Add(Enc("u_west", "Блазни под старыми елями", 165, 5, 6, S(DefaultContent.Haunt, 31), S(DefaultContent.Darkling, 43), S(DefaultContent.Haunt, 28)));
+            c.Add(Enc("u_raiders", "Клыкачи у брошенного лагеря", 185, 9, 5, S(DefaultContent.OrcBlade, 18), S(DefaultContent.OrcBlade, 17), S(DefaultContent.OrcBlade, 15)));
             DefaultContent.HoldOut(c.Encounter("u_west"), 6);
         }
 
@@ -96,6 +97,7 @@ namespace Valkyrie.Core.Content
             w.Foes.Add(new FoePackDef { Id = "uf_roots", EncounterId = "u_roots", Home = P(250, 242), RoamRadius = 6f, SightRadius = 17f });
             w.Foes.Add(new FoePackDef { Id = "uf_patrol", EncounterId = "u_patrol", Home = P(258, 146), RoamRadius = 9f, SightRadius = 20f });
             w.Foes.Add(new FoePackDef { Id = "uf_west", EncounterId = "u_west", Home = P(74, 218), RoamRadius = 8f, SightRadius = 18f });
+            w.Foes.Add(new FoePackDef { Id = "uf_raiders", EncounterId = "u_raiders", Home = P(242, 78), RoamRadius = 6f, SightRadius = 18f });
 
             Food(w, "ul_south", 6, P(130, 48));
             Gold(w, "ul_road", 55, P(82, 92));

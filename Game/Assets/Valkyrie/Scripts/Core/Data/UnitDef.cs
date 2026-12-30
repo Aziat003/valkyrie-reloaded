@@ -7,7 +7,8 @@ namespace Valkyrie.Core.Data
         Player,   // армия героя
         Dark,     // нечисть
         Spirit,   // духи-хозяева мест
-        Regul     // Регулы империи Ливар
+        Regul,    // Регулы империи Ливар
+        Tuskers   // клыкачи: грабители с выгоревшей степи, сами по себе
     }
 
     [Flags]
@@ -26,7 +27,8 @@ namespace Valkyrie.Core.Data
         Splash = 1 << 9,           // выстрел задевает врагов рядом с целью
         Phasing = 1 << 10,         // проходит сквозь чужой и свой строй
         HuntsRanged = 1 << 11,     // рвётся к стрелкам мимо остальных
-        ShieldWall = 1 << 12       // прикрывает соседние отряды от стрел
+        ShieldWall = 1 << 12,      // прикрывает соседние отряды от стрел
+        Fury = 1 << 13             // бьёт сильнее, когда от отряда осталась половина или меньше
     }
 
     /// <summary>
@@ -90,6 +92,7 @@ namespace Valkyrie.Core.Data
             if (Has(UnitTags.Phasing)) list.Add("Проходит сквозь строй: заслон его не держит");
             if (Has(UnitTags.HuntsRanged)) list.Add("Охотится на стрелков, а не на ближайшего врага");
             if (Has(UnitTags.ShieldWall)) list.Add("Прикрывает соседние отряды: стрелы бьют по ним вдвое слабее");
+            if (Has(UnitTags.Fury)) list.Add("Звереет, когда от отряда остаётся половина: +" + Valkyrie.Core.Battle.Battle.FuryPercent + "% урона");
             if (WindUp > 0) list.Add("Замахивается по отмеченным клеткам и через ход бьёт по ним с силой " + WindUp + "%. Уведите оттуда отряды, и удар пропадёт");
             if (Mending > 0) list.Add("В начале хода лечит самый раненый отряд: +" + Mending + " здоровья" + (IsChampion ? "" : " за каждого своего воина") + ", может поднять павших (" + MendingPerBattle + " раз за бой)");
             if (Regeneration > 0) list.Add("Каждый ход восстанавливает себе " + Regeneration + " здоровья" + (IsChampion ? "" : " за каждого живого, может поднять павших"));

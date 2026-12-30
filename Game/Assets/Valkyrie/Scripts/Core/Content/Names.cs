@@ -132,6 +132,11 @@ namespace Valkyrie.Core.Content
         public const string MistHound = "Мглистый пёс";             // урочище
         public const string MistHoundPl = "Мглистые псы";
 
+        // Клыкачи: серокожий народ с выгоревшей степи. Голод гонит их грабить стойбища, ни нечисти, ни Регулам они не служат
+        public const string Tuskers = "Клыкачи";
+        public const string OrcBlade = "Клыкач-рубака";
+        public const string OrcBladePl = "Клыкачи-рубаки";
+
         // Отряды, которые приходят в стойбище по мере побед
         public const string Shieldman = "Щитник";
         public const string ShieldmanPl = "Щитники";

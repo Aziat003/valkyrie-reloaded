@@ -36,6 +36,7 @@ namespace Valkyrie.Game.Views
         private RiderFigure _horse;
         private Animator _animator;
         private bool _floats, _foe;
+        private FoeBuild _build;
         private float _phase, _attack, _attackDelay, _hit, _fall;
 
         // ------------------------------------------------------------------
@@ -60,7 +61,8 @@ namespace Valkyrie.Game.Views
                 SkinLight.Apply(f._body);
                 Blinker.Attach(f._body);
                 f._foe = u.Side != BattleSide.Player;
-                f.HitMoment = f._foe && f._animator != null ? FoeModel.HitMoment(f._animator) : ModelHitTime;
+                f._build = FoeBuild.For(u.Def.Id);
+                f.HitMoment = f._foe && f._animator != null ? FoeModel.HitMoment(f._animator, f._build) : ModelHitTime;
                 return f;
             }
             if (u.Side == BattleSide.Player) f.BuildHuman(champion ?? LookOf(u.Def.Id), u.Def.Has(UnitTags.Mounted), HasShield(u), mats);
@@ -245,16 +247,16 @@ namespace Valkyrie.Game.Views
                 if (_foe)
                 {
                     float pace;
-                    speed = FoeModel.Gait(speed, _body.lossyScale.y, out pace);
+                    speed = FoeModel.Gait(_build, speed, _body.lossyScale.y, out pace);
                     _animator.speed *= pace;
                 }
                 _animator.SetFloat("Speed", speed);
                 _body.localPosition = Vector3.down * Sunk;
                 if (_foe && Fallen && Ground != null) // павший уже лежит прямо в сцене, не в строю
                 {
-                    Quaternion lying = FoeModel.LieOn(transform.localPosition, transform.localRotation, Ground, _fall, _body.localScale.y);
+                    Quaternion lying = FoeModel.LieOn(_build, transform.localPosition, transform.localRotation, Ground, _fall, _body.localScale.y);
                     _body.localRotation = Quaternion.Inverse(transform.localRotation) * lying;
-                    _body.localPosition += Vector3.up * FoeModel.Settle(transform.localPosition, lying, Ground, _fall, _body.localScale.y);
+                    _body.localPosition += Vector3.up * FoeModel.Settle(_build, transform.localPosition, lying, Ground, _fall, _body.localScale.y);
                 }
                 return;
             }

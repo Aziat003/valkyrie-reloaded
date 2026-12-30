@@ -652,7 +652,7 @@ namespace Valkyrie.Game.Skirmishes
                     break;
                 case FoeAction.Dead:
                     pitch = -85f * Mathf.Clamp01(f.ActionTime / 0.35f);
-                    sink = Mathf.Max(0f, f.ActionTime - 0.9f) * 1.2f;
+                    sink = Mathf.Max(0f, f.ActionTime - (a.Model != null ? Mathf.Max(0.9f, a.Model.Build.Fall + 0.2f) : 0.9f)) * 1.2f; // не раньше, чем лёг
                     bob = 0f;
                     f.ActionTime += Skirmish.Outcome == SkirmishOutcome.InProgress ? 0f : dt;
                     if (sink > 1.6f) a.Root.gameObject.SetActive(false);
@@ -667,7 +667,7 @@ namespace Valkyrie.Game.Skirmishes
                 Track(a, facing, dt);
                 a.Model.Move(a.Flow.magnitude, dt, f.IsAlive && a.Arrive >= 1f, a.Side, a.Back);
                 a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
-                a.Root.localRotation = f.IsAlive ? facing : FoeModel.LieOn(Ground(f.Position), facing, _map.StandHeight, f.ActionTime, a.Root.lossyScale.y);
+                a.Root.localRotation = f.IsAlive ? facing : FoeModel.LieOn(a.Model.Build, Ground(f.Position), facing, _map.StandHeight, f.ActionTime, a.Root.lossyScale.y);
                 return;
             }
             a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward + Vector3.up * (bob - sink - (1f - a.Arrive) * 2.2f);

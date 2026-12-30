@@ -24,6 +24,7 @@ namespace Valkyrie.Core.Content
             c.Add(Enc("g_creek", "Блазни у тёмного ручья", 145, 0, 5, S(DefaultContent.Haunt, 14), S(DefaultContent.AshThrower, 12), S(DefaultContent.Darkling, 21), S(DefaultContent.RootBrute, 4)));
             DefaultContent.Leader(c.Encounter("g_creek"), DefaultContent.RootBrute);
             c.Add(Enc("g_patrol", "Дозор Регулов на восточной дороге", 155, 5, 4, S(DefaultContent.Regul, 20), S(DefaultContent.RegulShooter, 15), S(DefaultContent.Regul, 18)));
+            c.Add(Enc("g_raiders", "Клыкачи обирают гарь", 140, 7, 4, S(DefaultContent.OrcBlade, 9), S(DefaultContent.OrcBlade, 8), S(DefaultContent.OrcBlade, 7)));
         }
 
         private static EncounterDef Enc(string id, string name, int gold, int provisions, int obstacles, params EnemyStackDef[] enemies)
@@ -101,6 +102,7 @@ namespace Valkyrie.Core.Content
             w.Foes.Add(new FoePackDef { Id = "gf_embers", EncounterId = "g_embers", Home = P(142, 98), RoamRadius = 8f, SightRadius = 20f });
             w.Foes.Add(new FoePackDef { Id = "gf_creek", EncounterId = "g_creek", Home = P(262, 226), RoamRadius = 8f, SightRadius = 20f });
             w.Foes.Add(new FoePackDef { Id = "gf_patrol", EncounterId = "g_patrol", Home = P(264, 134), RoamRadius = 9f });
+            w.Foes.Add(new FoePackDef { Id = "gf_raiders", EncounterId = "g_raiders", Home = P(90, 92), RoamRadius = 8f, SightRadius = 20f });
 
             Food(w, "gl_west", 4, P(48, 142));
             Gold(w, "gl_wanderer", 25, P(62, 206));

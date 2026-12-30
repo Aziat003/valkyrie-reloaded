@@ -24,6 +24,7 @@ namespace Valkyrie.Core.Content
         public const string StoneGuard = "stone_guard";
         public const string SpiritMaster = "spirit_master";
         public const string RootBrute = "root_brute";
+        public const string OrcBlade = "orc_blade";
         public const string EmberImp = "ember_imp";
         public const string AshThrower = "ash_thrower";
         public const string Drowned = "drowned";
@@ -201,6 +202,13 @@ namespace Valkyrie.Core.Content
                 Faction = Faction.Dark, Tags = UnitTags.Spirit | UnitTags.Mounted | UnitTags.HuntsRanged, Level = 2,
                 Health = 14, Attack = 8, Defense = 3, DamageMin = 3, DamageMax = 5,
                 Speed = 9, Move = 6, ExperienceValue = 11
+            });
+            c.Add(new UnitDef
+            {
+                Id = OrcBlade, Name = Names.OrcBlade, NamePlural = Names.OrcBladePl, ShortName = "Клк",
+                Faction = Faction.Tuskers, Tags = UnitTags.Fury, Level = 3,
+                Health = 24, Attack = 8, Defense = 4, DamageMin = 3, DamageMax = 5,
+                Speed = 5, Move = 4, ExperienceValue = 15
             });
             c.Add(new UnitDef
             {

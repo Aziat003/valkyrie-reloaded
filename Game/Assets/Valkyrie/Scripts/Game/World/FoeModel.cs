@@ -8,11 +8,12 @@ namespace Valkyrie.Game.World
     /// </summary>
     public class FoeModel : ReadyModel
     {
-        /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
-        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.7f, SideSpeed = 1.6f, BackSpeed = 2.5f;
+        private const float MaxPace = 1.8f; // чаще этого ноги мельтешат: лучше немного скользить
         private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
+        /// <summary>Числа этой модели.</summary>
+        public FoeBuild Build { get; private set; }
         private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
         private bool _runs;
@@ -27,6 +28,7 @@ namespace Valkyrie.Game.World
             var root = new GameObject("Модель " + id);
             root.transform.SetParent(parent, false);
             var model = root.AddComponent<FoeModel>();
+            model.Build = FoeBuild.For(id);
             Instantiate(prefab, root.transform, false);
             model._animator = root.GetComponentInChildren<Animator>();
             if (model._animator == null) return root.transform;
@@ -34,7 +36,7 @@ namespace Valkyrie.Game.World
             model._animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
             model._animator.keepAnimatorStateOnDisable = true; // иначе спрятанный и вновь показанный мир собьёт всех на первый кадр
             model._animator.Play(0, 0, rnd); // стая не дышит в лад
-            model._hitMoment = HitMoment(model._animator);
+            model._hitMoment = HitMoment(model._animator, model.Build);
             foreach (AnimatorControllerParameter p in model._animator.parameters) if (p.name == "Side") model._sidesteps = true;
             if (model._animator.runtimeAnimatorController != null)
                 foreach (AnimationClip clip in model._animator.runtimeAnimatorController.animationClips) if (clip.name.Contains("StepBack")) model._backs = true;
@@ -42,8 +44,9 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Через сколько секунд удар достаёт врага.</summary>
-        public static float HitMoment(Animator animator)
+        public static float HitMoment(Animator animator, FoeBuild build)
         {
+            if (build.HitAt > 0f) return build.HitAt;
             if (animator.runtimeAnimatorController != null)
                 foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
                     if (clip.name.Contains("Attack")) return clip.length * 0.5f;
@@ -51,11 +54,12 @@ namespace Valkyrie.Game.World
         }
 
         /// <summary>Шаг или бег и во сколько раз быстрее играть клип, чтобы ступни не скользили. Возвращает значение для Speed.</summary>
-        public static float Gait(float speed, float scale, out float rate, float runFrom = RunFrom)
+        public static float Gait(FoeBuild build, float speed, float scale, out float rate, bool runs = false)
         {
             speed /= Mathf.Max(0.01f, scale);
-            float clip = speed < runFrom ? WalkSpeed : RunSpeed;
-            rate = speed < 0.3f ? 1f : speed / clip;
+            // С бега на шаг переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
+            float clip = speed < build.RunFrom * (runs ? 0.8f : 1f) ? build.Walk : build.Run;
+            rate = speed < 0.3f ? 1f : Mathf.Min(MaxPace, speed / clip);
             return speed < 0.3f ? 0f : clip;
         }
 
@@ -71,13 +75,12 @@ namespace Valkyrie.Game.World
         public void Move(float speed, float dt, bool planted = true, float side = 0f, bool back = false)
         {
             if (_animator == null) return;
-            // С бега на шаг переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
-            float pace, gait = Gait(speed, transform.lossyScale.y, out pace, _runs ? RunFrom - RunSpare : RunFrom);
-            _runs = gait > WalkSpeed;
+            float pace, gait = Gait(Build, speed, transform.lossyScale.y, out pace, _runs);
+            _runs = gait > Build.Walk;
             if (back && _backs && gait > 0f)
             {
-                gait = -BackSpeed;
-                pace = speed / (BackSpeed * Mathf.Max(0.01f, transform.lossyScale.y));
+                gait = -Build.Back;
+                pace = speed / (Build.Back * Mathf.Max(0.01f, transform.lossyScale.y));
                 _runs = false;
             }
             if (_sidesteps)
@@ -86,9 +89,9 @@ namespace Valkyrie.Game.World
                 if (sideways)
                 {
                     gait = 0f;
-                    pace = Mathf.Abs(side) / (SideSpeed * Mathf.Max(0.01f, transform.lossyScale.y));
+                    pace = Mathf.Abs(side) / (Build.Side * Mathf.Max(0.01f, transform.lossyScale.y));
                 }
-                _animator.SetFloat("Side", sideways ? Mathf.Sign(side) * SideSpeed : 0f, 0.1f, dt);
+                _animator.SetFloat("Side", sideways ? Mathf.Sign(side) * Build.Side : 0f, 0.1f, dt);
             }
             _animator.SetFloat("Speed", gait, 0.1f, dt);
             _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime * _rate * pace : 0f;
@@ -101,31 +104,32 @@ namespace Valkyrie.Game.World
 
         /// <summary>
         /// Поворот павшего: тело ложится по наклону земли, а не уходит в неё. time — сколько прошло с начала падения.
-        /// Точки опоры взяты по мракуну: падает вперёд, руками на 1,9 м от места, где стоял.
+        /// Все модели падают вперёд, точки опоры берутся из FoeBuild.
         /// </summary>
-        public static Quaternion LieOn(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float time, float scale)
+        public static Quaternion LieOn(FoeBuild build, Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float time, float scale)
         {
-            Vector3 along = Spot(at, facing, ground, 0f, 1.9f * scale) - Spot(at, facing, ground, 0f, -0.5f * scale);
-            Vector3 across = Spot(at, facing, ground, 0.55f * scale, 0.75f * scale) - Spot(at, facing, ground, -0.55f * scale, 0.75f * scale);
+            Vector3 along = Spot(at, facing, ground, 0f, build.Ahead * scale) - Spot(at, facing, ground, 0f, -build.Behind * scale);
+            float middle = (build.Ahead - build.Behind) * 0.5f * scale;
+            Vector3 across = Spot(at, facing, ground, build.Wide * scale, middle) - Spot(at, facing, ground, -build.Wide * scale, middle);
             Quaternion lying = Quaternion.FromToRotation(Vector3.up, Vector3.Cross(along, across).normalized) * facing;
-            return Quaternion.Slerp(facing, lying, Mathf.Clamp01(time / 0.6f));
+            return Quaternion.Slerp(facing, lying, Mathf.Clamp01(time / (build.Fall * 0.75f)));
         }
 
         /// <summary>
         /// На сколько поднять или опустить лежащее тело на бугре: прямое тело его не обогнёт, поэтому немного уходит в вершину и немного висит с краёв.
         /// Утопленное заметно меньше, чем висящее.
         /// </summary>
-        public static float Settle(Vector3 at, Quaternion lying, System.Func<float, float, float> ground, float time, float scale)
+        public static float Settle(FoeBuild build, Vector3 at, Quaternion lying, System.Func<float, float, float> ground, float time, float scale)
         {
             float low = float.MaxValue, high = float.MinValue;
             for (int i = 0; i <= 4; i++)
             {
-                Vector3 p = at + lying * new Vector3(0f, 0f, Mathf.Lerp(-0.5f, 1.9f, i / 4f) * scale);
+                Vector3 p = at + lying * new Vector3(0f, 0f, Mathf.Lerp(-build.Behind, build.Ahead, i / 4f) * scale);
                 float gap = ground(p.x, p.z) - p.y;
                 low = Mathf.Min(low, gap);
                 high = Mathf.Max(high, gap);
             }
-            return Mathf.Max(-0.15f * scale, Mathf.Lerp(low, high, 0.35f)) * Mathf.Clamp01(time / 0.6f); // у подножия глубже не опускать: тело скрылось бы в склоне
+            return Mathf.Max(-0.15f * scale, Mathf.Lerp(low, high, 0.35f)) * Mathf.Clamp01(time / (build.Fall * 0.75f)); // у подножия глубже не опускать: тело скрылось бы в склоне
         }
 
         private static Vector3 Spot(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float x, float z)

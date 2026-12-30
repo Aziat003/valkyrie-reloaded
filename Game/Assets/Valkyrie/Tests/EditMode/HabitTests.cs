@@ -62,6 +62,22 @@ namespace Valkyrie.Tests
         }
 
         [Test]
+        public void Tuskers_HitHarder_WhenHalfIsGone()
+        {
+            BattleUnit raiders = Put(1, DefaultContent.OrcBlade, BattleSide.Enemy, 20, 5, 5, 4);
+            BattleUnit target = Put(2, DefaultContent.Shieldman, BattleSide.Player, 40, 1, 4, 4);
+            _b.Start();
+            raiders.Count = 11;
+            Assert.IsFalse(Battle.IsFurious(raiders));
+            double calm = _b.EstimateDamage(raiders, target, false) / 11.0;
+            raiders.Count = 10;
+            Assert.IsTrue(Battle.IsFurious(raiders));
+            Assert.AreEqual(1.0 + Battle.FuryPercent / 100.0, _b.EstimateDamage(raiders, target, false) / 10.0 / calm, 0.05);
+            target.Count = 5;
+            Assert.IsFalse(Battle.IsFurious(target), "остальные не звереют");
+        }
+
+        [Test]
         public void Shields_CoverNeighbours_FromArrowsOnly()
         {
             BattleUnit archers = Put(1, DefaultContent.Archer, BattleSide.Player, 20, 9, 2, 4);
