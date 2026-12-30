@@ -125,7 +125,7 @@ namespace Valkyrie.Game.World
                 low = Mathf.Min(low, gap);
                 high = Mathf.Max(high, gap);
             }
-            return Mathf.Lerp(low, high, 0.35f) * Mathf.Clamp01(time / 0.6f);
+            return Mathf.Max(-0.15f * scale, Mathf.Lerp(low, high, 0.35f)) * Mathf.Clamp01(time / 0.6f); // у подножия глубже не опускать: тело скрылось бы в склоне
         }
 
         private static Vector3 Spot(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float x, float z)
