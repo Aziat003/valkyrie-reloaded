@@ -363,11 +363,11 @@ namespace Valkyrie.Game.World
             float wide = gear == Gear.Shield ? 1.22f : 1f;
             for (int side = -1; side <= 1; side += 2)
             {
-                if (gear == Gear.Rider) // ноги обхватывают бока коня
+                if (gear == Gear.Rider) // ноги вдоль боков коня, стопы в стременах
                 {
-                    Limb(b, new Vector3(side * 0.16f, 0.66f, 0.02f), 118f, side * 62f, 0.12f, 0.10f, 0.40f, Dark, 6);
-                    Limb(b, new Vector3(side * 0.48f, 0.48f, 0.18f), 176f, 0f, 0.10f, 0.08f, 0.55f, Dark, 6);
-                    b.Box(new Vector3(side * 0.48f, -0.08f, 0.26f), new Vector3(0.13f, 0.10f, 0.28f), Dark);
+                    Limb(b, new Vector3(side * 0.16f, 0.66f, 0.02f), 139f, side * 26f, 0.12f, 0.10f, 0.42f, Dark, 6);
+                    Limb(b, new Vector3(side * 0.28f, 0.36f, 0.27f), 150f, side * 165f, 0.10f, 0.08f, 0.39f, Dark, 6);
+                    b.Box(new Vector3(side * 0.338f, -0.03f, 0.20f), new Vector3(0.13f, 0.10f, 0.28f), Dark);
                 }
                 else
                 {

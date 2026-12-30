@@ -35,6 +35,7 @@ namespace Valkyrie.Game.Skirmishes
             public WorldPoint From;    // где стоял в прошлом кадре
             public Vector3 Flow;       // сглаженный ход, м/с
             public float Side;         // скорость вбок, если идёт в основном вбок: минус влево
+            public bool Back;          // пятится
             public FoeAction Was;      // что делал в прошлом кадре
             public bool Struck;        // только что получил удар
             public RiderFigure Horse;  // конь под всадником или null
@@ -664,7 +665,7 @@ namespace Valkyrie.Game.Skirmishes
                 if (f.Action == FoeAction.Windup) forward = 0.9f * room * PoseModel(a);
                 else PoseModel(a);
                 Track(a, facing, dt);
-                a.Model.Move(a.Flow.magnitude, dt, f.IsAlive && a.Arrive >= 1f, a.Side);
+                a.Model.Move(a.Flow.magnitude, dt, f.IsAlive && a.Arrive >= 1f, a.Side, a.Back);
                 a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
                 a.Root.localRotation = f.IsAlive ? facing : FoeModel.LieOn(Ground(f.Position), facing, _map.StandHeight, f.ActionTime, a.Root.lossyScale.y);
                 return;
@@ -687,6 +688,7 @@ namespace Valkyrie.Game.Skirmishes
             {
                 a.Flow = Vector3.zero;
                 a.Side = 0f;
+                a.Back = false;
                 return;
             }
             if (dt <= 0f || step.sqrMagnitude < 1e-8f) return; // время остановлено на сильном ударе
@@ -694,6 +696,7 @@ namespace Valkyrie.Game.Skirmishes
             a.Flow = a.Flow == Vector3.zero ? pace : Vector3.Lerp(a.Flow, pace, 1f - Mathf.Exp(-8f * dt)); // с места враг трогается сразу в полную скорость
             float across = Vector3.Dot(a.Flow, facing * Vector3.right);
             a.Side = Mathf.Abs(across) < (a.Side != 0f ? 0.55f : 0.8f) * a.Flow.magnitude ? 0f : across;
+            a.Back = a.Side == 0f && Vector3.Dot(a.Flow, facing * Vector3.forward) < (a.Back ? -0.3f : -0.8f);
         }
 
         /// <summary>Запустить движение готовой модели, когда враг сменил действие. Возвращает, насколько начался бросок.</summary>

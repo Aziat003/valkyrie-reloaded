@@ -249,7 +249,11 @@ namespace Valkyrie.Game.Views
                 _animator.SetFloat("Speed", speed);
                 _body.localPosition = Vector3.down * Sunk;
                 if (_foe && Fallen && Ground != null) // павший уже лежит прямо в сцене, не в строю
-                    _body.localRotation = Quaternion.Inverse(transform.localRotation) * FoeModel.LieOn(transform.localPosition, transform.localRotation, Ground, _fall, _body.localScale.y);
+                {
+                    Quaternion lying = FoeModel.LieOn(transform.localPosition, transform.localRotation, Ground, _fall, _body.localScale.y);
+                    _body.localRotation = Quaternion.Inverse(transform.localRotation) * lying;
+                    _body.localPosition += Vector3.up * FoeModel.Settle(transform.localPosition, lying, Ground, _fall, _body.localScale.y);
+                }
                 return;
             }
             float pitch = -14f * _hit, forward = 0f, up = 0f;

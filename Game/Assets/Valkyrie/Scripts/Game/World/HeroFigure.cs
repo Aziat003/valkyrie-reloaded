@@ -525,8 +525,8 @@ namespace Valkyrie.Game.World
             for (int side = 0; side < 2; side++)
             {
                 float s = side == 0 ? -1f : 1f;
-                Thigh[side].localRotation = Quaternion.Euler(-58f, 0f, s * 34f);
-                Shin[side].localRotation = Quaternion.Euler(66f, 0f, s * -14f);
+                Thigh[side].localRotation = Quaternion.Euler(-37f, 0f, s * 15f); // стопа приходится в стремя готового коня
+                Shin[side].localRotation = Quaternion.Euler(66f, 0f, s * 12f);
                 UpperArm[side].localRotation = Quaternion.Euler(-34f - 8f * pace, 0f, s * 8f);
                 Forearm[side].localRotation = Quaternion.Euler(-46f, s * -14f, 0f);
             }

@@ -9,13 +9,14 @@ namespace Valkyrie.Game.World
     public class FoeModel : ReadyModel
     {
         /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
-        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.7f, SideSpeed = 1.6f;
+        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, RunSpare = 0.7f, SideSpeed = 1.6f, BackSpeed = 2.5f;
         private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
         private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
         private bool _runs;
+        private bool _backs;     // умеет пятиться: клип StepBack, в дереве Speed он со знаком минус
         private bool _sidesteps; // умеет шагать боком: параметр Side, минус влево
 
         /// <summary>Модель Resources/Models/&lt;id&gt; под пустым объектом, чтобы размер фигуры задавали снаружи. null, если её нет.</summary>
@@ -35,6 +36,8 @@ namespace Valkyrie.Game.World
             model._animator.Play(0, 0, rnd); // стая не дышит в лад
             model._hitMoment = HitMoment(model._animator);
             foreach (AnimatorControllerParameter p in model._animator.parameters) if (p.name == "Side") model._sidesteps = true;
+            if (model._animator.runtimeAnimatorController != null)
+                foreach (AnimationClip clip in model._animator.runtimeAnimatorController.animationClips) if (clip.name.Contains("StepBack")) model._backs = true;
             return root.transform;
         }
 
@@ -64,13 +67,19 @@ namespace Valkyrie.Game.World
             if (_feet.Bind(_animator)) _feet.Ground = ground;
         }
 
-        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль). planted — стоит на земле, а не падает и не встаёт из неё. side — скорость вбок, если идёт в основном вбок: минус влево.</summary>
-        public void Move(float speed, float dt, bool planted = true, float side = 0f)
+        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль). planted — стоит на земле, а не падает и не встаёт из неё. side — скорость вбок, если идёт в основном вбок: минус влево. back — пятится.</summary>
+        public void Move(float speed, float dt, bool planted = true, float side = 0f, bool back = false)
         {
             if (_animator == null) return;
             // С бега на шаг переходит с запасом: на скорости у границы ноги не мечутся между шагом и бегом
             float pace, gait = Gait(speed, transform.lossyScale.y, out pace, _runs ? RunFrom - RunSpare : RunFrom);
             _runs = gait > WalkSpeed;
+            if (back && _backs && gait > 0f)
+            {
+                gait = -BackSpeed;
+                pace = speed / (BackSpeed * Mathf.Max(0.01f, transform.lossyScale.y));
+                _runs = false;
+            }
             if (_sidesteps)
             {
                 bool sideways = Mathf.Abs(side) > 0.3f;
@@ -100,6 +109,23 @@ namespace Valkyrie.Game.World
             Vector3 across = Spot(at, facing, ground, 0.55f * scale, 0.75f * scale) - Spot(at, facing, ground, -0.55f * scale, 0.75f * scale);
             Quaternion lying = Quaternion.FromToRotation(Vector3.up, Vector3.Cross(along, across).normalized) * facing;
             return Quaternion.Slerp(facing, lying, Mathf.Clamp01(time / 0.6f));
+        }
+
+        /// <summary>
+        /// На сколько поднять или опустить лежащее тело на бугре: прямое тело его не обогнёт, поэтому немного уходит в вершину и немного висит с краёв.
+        /// Утопленное заметно меньше, чем висящее.
+        /// </summary>
+        public static float Settle(Vector3 at, Quaternion lying, System.Func<float, float, float> ground, float time, float scale)
+        {
+            float low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i <= 4; i++)
+            {
+                Vector3 p = at + lying * new Vector3(0f, 0f, Mathf.Lerp(-0.5f, 1.9f, i / 4f) * scale);
+                float gap = ground(p.x, p.z) - p.y;
+                low = Mathf.Min(low, gap);
+                high = Mathf.Max(high, gap);
+            }
+            return Mathf.Lerp(low, high, 0.35f) * Mathf.Clamp01(time / 0.6f);
         }
 
         private static Vector3 Spot(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float x, float z)
