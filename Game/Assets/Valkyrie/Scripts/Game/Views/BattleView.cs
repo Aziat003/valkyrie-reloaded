@@ -118,6 +118,7 @@ namespace Valkyrie.Game.Views
                 BattleFigure f = BattleFigure.Create(u, look, stand.Root, mats, i);
                 f.Slot = SlotOf(i, full, wide);
                 f.transform.localPosition = f.Slot;
+                f.Ground = _ground.Height;
                 stand.Figures.Add(f);
             }
             stand.Height = u.Def.Has(UnitTags.Boss) ? 3.6f : u.Def.Has(UnitTags.Mounted) ? 2.7f : 2.2f;

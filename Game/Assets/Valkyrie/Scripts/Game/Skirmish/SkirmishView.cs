@@ -32,6 +32,8 @@ namespace Valkyrie.Game.Skirmishes
             public readonly List<Renderer> Body = new List<Renderer>(); // у конника фигура из многих частей
             public Renderer Eyes;      // null, если у модели нет светящихся глаз
             public FoeModel Model;     // готовая модель или null: тогда фигуру двигает код
+            public WorldPoint From;    // где стоял в прошлом кадре
+            public float Side;         // скорость вбок, если идёт в основном вбок: минус влево
             public FoeAction Was;      // что делал в прошлом кадре
             public bool Struck;        // только что получил удар
             public RiderFigure Horse;  // конь под всадником или null
@@ -390,6 +392,7 @@ namespace Valkyrie.Game.Skirmishes
             a.Horse = a.Root.GetComponentInChildren<RiderFigure>();
             a.Model = a.Root.GetComponent<FoeModel>();
             if (a.Model != null) a.Model.StandOn(_map.StandHeight);
+            a.From = f.Position;
             float top = a.Root.position.y;
             foreach (Renderer part in a.Root.GetComponentsInChildren<Renderer>())
             {
@@ -659,14 +662,26 @@ namespace Valkyrie.Game.Skirmishes
                 // Наклоны и подскоки уже есть в движениях модели, от кода остаётся бросок вперёд
                 if (f.Action == FoeAction.Windup) forward = 0.9f * room * PoseModel(a);
                 else PoseModel(a);
-                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt, f.IsAlive && a.Arrive >= 1f);
+                a.Model.Move(f.IsAlive ? f.Moving : 0f, dt, f.IsAlive && a.Arrive >= 1f, Sideways(a, facing));
                 a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward - Vector3.up * (sink + (1f - a.Arrive) * 2.2f);
-                a.Root.localRotation = facing;
+                a.Root.localRotation = f.IsAlive ? facing : FoeModel.LieOn(Ground(f.Position), facing, _map.StandHeight, f.ActionTime, a.Root.lossyScale.y);
                 return;
             }
             a.Root.localPosition = Ground(f.Position) + facing * Vector3.forward * forward + Vector3.up * (bob - sink - (1f - a.Arrive) * 2.2f);
             if (a.Horse != null && f.IsAlive) a.Horse.Animate(f.Moving, dt);
             a.Root.localRotation = facing * Quaternion.Euler(pitch - a.Flinch * 14f, 0f, Mathf.Sin(a.Phase) * 3f);
+        }
+
+        /// <summary>Скорость вбок, если враг сам идёт в основном вбок. Толчок от удара шагом не считается.</summary>
+        private static float Sideways(FoeActor a, Quaternion facing)
+        {
+            SkirmishFoe f = a.Foe;
+            var step = new Vector3(f.Position.X - a.From.X, 0f, f.Position.Z - a.From.Z);
+            a.From = f.Position;
+            if (f.Action != FoeAction.Approach || f.Moving < 0.3f) return a.Side = 0f;
+            if (step.sqrMagnitude < 1e-8f) return a.Side; // время остановлено на сильном ударе
+            float across = Vector3.Dot(step.normalized, facing * Vector3.right);
+            return a.Side = Mathf.Abs(across) < 0.8f ? 0f : across * f.Moving;
         }
 
         /// <summary>Запустить движение готовой модели, когда враг сменил действие. Возвращает, насколько начался бросок.</summary>

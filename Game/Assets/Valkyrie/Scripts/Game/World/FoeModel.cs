@@ -9,12 +9,13 @@ namespace Valkyrie.Game.World
     public class FoeModel : ReadyModel
     {
         /// <summary>На какие скорости, м/с, сделаны шаг и бег. Между ними клипы не смешиваем: ступни бы скользили.</summary>
-        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f;
+        private const float WalkSpeed = 2.2f, RunSpeed = 7f, RunFrom = 3.5f, SideSpeed = 1.6f;
         private const float PlantDistance = 22f; // дальше ступни под склон не подгоняем: не видно
 
         private Animator _animator;
         private FootPlant _feet;
         private float _hitMoment, _rate = 1f;
+        private bool _sidesteps; // умеет шагать боком: параметр Side, минус влево
 
         /// <summary>Модель Resources/Models/&lt;id&gt; под пустым объектом, чтобы размер фигуры задавали снаружи. null, если её нет.</summary>
         public static Transform Create(string id, Transform parent, float rnd)
@@ -32,6 +33,7 @@ namespace Valkyrie.Game.World
             model._animator.keepAnimatorStateOnDisable = true; // иначе спрятанный и вновь показанный мир собьёт всех на первый кадр
             model._animator.Play(0, 0, rnd); // стая не дышит в лад
             model._hitMoment = HitMoment(model._animator);
+            foreach (AnimatorControllerParameter p in model._animator.parameters) if (p.name == "Side") model._sidesteps = true;
             return root.transform;
         }
 
@@ -61,11 +63,21 @@ namespace Valkyrie.Game.World
             if (_feet.Bind(_animator)) _feet.Ground = ground;
         }
 
-        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль). planted — стоит на земле, а не падает и не встаёт из неё.</summary>
-        public void Move(float speed, float dt, bool planted = true)
+        /// <summary>Каждый кадр: скорость по земле и время, которое прошло в игре (на паузе ноль). planted — стоит на земле, а не падает и не встаёт из неё. side — скорость вбок, если идёт в основном вбок: минус влево.</summary>
+        public void Move(float speed, float dt, bool planted = true, float side = 0f)
         {
             if (_animator == null) return;
             float pace, gait = Gait(speed, transform.lossyScale.y, out pace);
+            if (_sidesteps)
+            {
+                bool sideways = Mathf.Abs(side) > 0.3f;
+                if (sideways)
+                {
+                    gait = 0f;
+                    pace = Mathf.Abs(side) / (SideSpeed * Mathf.Max(0.01f, transform.lossyScale.y));
+                }
+                _animator.SetFloat("Side", sideways ? Mathf.Sign(side) * SideSpeed : 0f, 0.1f, dt);
+            }
             _animator.SetFloat("Speed", gait, 0.1f, dt);
             _animator.speed = Time.deltaTime > 0f ? dt / Time.deltaTime * _rate * pace : 0f;
             if (_feet == null) return;
@@ -73,6 +85,25 @@ namespace Valkyrie.Game.World
             _feet.Planted = planted;
             _feet.Held = dt <= 0f;
             _feet.enabled = eye == null || (eye.transform.position - transform.position).sqrMagnitude < PlantDistance * PlantDistance;
+        }
+
+        /// <summary>
+        /// Поворот павшего: тело ложится по наклону земли, а не уходит в неё. time — сколько прошло с начала падения.
+        /// Точки опоры взяты по мракуну: падает вперёд, руками на 1,9 м от места, где стоял.
+        /// </summary>
+        public static Quaternion LieOn(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float time, float scale)
+        {
+            Vector3 along = Spot(at, facing, ground, 0f, 1.9f * scale) - Spot(at, facing, ground, 0f, -0.5f * scale);
+            Vector3 across = Spot(at, facing, ground, 0.55f * scale, 0.75f * scale) - Spot(at, facing, ground, -0.55f * scale, 0.75f * scale);
+            Quaternion lying = Quaternion.FromToRotation(Vector3.up, Vector3.Cross(along, across).normalized) * facing;
+            return Quaternion.Slerp(facing, lying, Mathf.Clamp01(time / 0.6f));
+        }
+
+        private static Vector3 Spot(Vector3 at, Quaternion facing, System.Func<float, float, float> ground, float x, float z)
+        {
+            Vector3 p = at + facing * new Vector3(x, 0f, z);
+            p.y = ground(p.x, p.z);
+            return p;
         }
 
         /// <summary>Замереть на паузе. Дальше поведёт первый же Move.</summary>

@@ -28,6 +28,8 @@ namespace Valkyrie.Game.Views
         public bool Fallen { get; private set; }
         /// <summary>Место в строю отряда, от его середины.</summary>
         [System.NonSerialized] public Vector3 Slot;
+        /// <summary>Высота земли поля: по ней ложится павший враг с готовой моделью.</summary>
+        [System.NonSerialized] public System.Func<float, float, float> Ground;
 
         private Transform _body;               // наклоняется; сам объект стоит на месте в строю
         private HeroFigure _hero;
@@ -220,7 +222,9 @@ namespace Valkyrie.Game.Views
             Fallen = false;
             _fall = 0f;
             gameObject.SetActive(true);
-            if (_animator != null) _animator.Rebind();
+            if (_animator == null) return;
+            _animator.Rebind();
+            if (_foe) _body.localRotation = Quaternion.identity;
         }
 
         /// <summary>speed — метры в секунду; dt уже умножен на скорость битвы.</summary>
@@ -244,6 +248,8 @@ namespace Valkyrie.Game.Views
                 }
                 _animator.SetFloat("Speed", speed);
                 _body.localPosition = Vector3.down * Sunk;
+                if (_foe && Fallen && Ground != null) // павший уже лежит прямо в сцене, не в строю
+                    _body.localRotation = Quaternion.Inverse(transform.localRotation) * FoeModel.LieOn(transform.localPosition, transform.localRotation, Ground, _fall, _body.localScale.y);
                 return;
             }
             float pitch = -14f * _hit, forward = 0f, up = 0f;
