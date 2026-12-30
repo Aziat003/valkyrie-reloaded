@@ -47,7 +47,7 @@ namespace Valkyrie.Game.World
         private void LateUpdate()
         {
             if (_rein == null && _stirrup[0] == null && _stirrup[1] == null) return;
-            if (_seated != Saddle.childCount)
+            if (_seated != Saddle.childCount || _rider == null && _seated > 0)
             {
                 _seated = Saddle.childCount;
                 _rider = Saddle.GetComponentInChildren<HeroFigure>();
