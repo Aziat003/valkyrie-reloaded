@@ -1148,7 +1148,8 @@ namespace Valkyrie.Game.World
             speed = f.Pace = Mathf.MoveTowards(pace, speed, 14f * dt);
             WorldPoint next = World.Map.Move(f.Position, (goal.X - f.Position.X) / d * speed * dt, (goal.Z - f.Position.Z) / d * speed * dt);
             f.Speed = next.DistanceTo(f.Position) / Mathf.Max(dt, 0.0001f);
-            f.Heading = Mathf.LerpAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg, 1f - Mathf.Exp((f.Chasing ? -6f : -2.5f) * dt)); // на прогулке стая разворачивается не спеша
+            float turn = Mathf.DeltaAngle(f.Heading, Mathf.Atan2(goal.X - f.Position.X, goal.Z - f.Position.Z) * Mathf.Rad2Deg);
+            f.Heading += Mathf.Clamp(turn * (1f - Mathf.Exp((f.Chasing ? -6f : -2.5f) * dt)), -200f * dt, 200f * dt); // стая разворачивается не спеша: крайним при повороте бежать дальше всех
             f.Position = next;
         }
 
@@ -1254,7 +1255,8 @@ namespace Valkyrie.Game.World
                         m.localPosition = new Vector3(m.localPosition.x, ground, m.localPosition.z);
                         Quaternion look = own > 0.5f && went.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(went)
                             : Quaternion.Euler(0f, foe.Heading + Mathf.Sin(Time.time * 0.6f + i * 2f) * 18f, 0f);
-                        m.rotation = Quaternion.Slerp(m.rotation, look, 1f - Mathf.Exp((own > 0.5f ? -8f : -2f) * dt));
+                        // Доворачивает плавно, но не быстрее оборота в секунду: спиной к цели не вертится волчком
+                        m.rotation = Quaternion.RotateTowards(m.rotation, Quaternion.Slerp(m.rotation, look, 1f - Mathf.Exp((own > 0.5f ? -8f : -2f) * dt)), 360f * dt);
                         continue;
                     }
                     float phase = Time.time * (foe.Speed > 3f ? 11f : foe.Speed > 0.2f ? 6f : 1.6f) + i * 1.7f;
