@@ -28,7 +28,6 @@ Shader "Valkyrie/WorldLit"
         {
             float4 color : COLOR;
             float3 worldPos;
-            float4 screenPos;
         };
 
         half4 LightingWrap(SurfaceOutput s, half3 lightDir, half atten)
@@ -49,19 +48,25 @@ Shader "Valkyrie/WorldLit"
 
         void surf(Input IN, inout SurfaceOutput o)
         {
-            #ifndef UNITY_PASS_SHADOWCASTER
-            if (_SeeThrough > 0.5)
+            // Просвет к герою нужен и в карте глубины камеры: по ней накладываются тени, и невидимая крона оставляла на земле пятно.
+            // В карту теней от солнца (проекция без перспективы) всё попадает целиком.
+            #ifdef UNITY_PASS_SHADOWCASTER
+            bool open = UNITY_MATRIX_P[3][3] < 0.5;
+            #else
+            bool open = true;
+            #endif
+            if (open && _SeeThrough > 0.5)
             {
                 float3 toHero = _ValkHero.xyz - _WorldSpaceCameraPos;
                 float3 toPoint = IN.worldPos - _WorldSpaceCameraPos;
                 float along = saturate(dot(toPoint, toHero) / max(0.01, dot(toHero, toHero)));
                 float aside = distance(toPoint, toHero * min(along, 0.92));
                 float solid = saturate((aside - 1.3) / 1.6);
-                float2 cell = floor(IN.screenPos.xy / IN.screenPos.w * _ScreenParams.xy);
+                float4 spot = ComputeScreenPos(mul(UNITY_MATRIX_VP, float4(IN.worldPos, 1))); // IN.screenPos в проходе теней пустой
+                float2 cell = floor(spot.xy / spot.w * _ScreenParams.xy);
                 float grain = frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
                 clip(solid - grain * 0.98 - 0.01);
             }
-            #endif
             fixed3 c = IN.color.rgb * _Color.rgb;
             o.Albedo = c * (1 - _Glow);
             o.Emission = c * _Glow;

@@ -38,7 +38,6 @@ Shader "Valkyrie/ReadyTree"
         {
             float2 uv_MainTex;
             float3 worldPos;
-            float4 screenPos;
             float3 worldNormal;
             float4 color : COLOR;
             INTERNAL_DATA
@@ -65,18 +64,25 @@ Shader "Valkyrie/ReadyTree"
         {
             fixed4 t = tex2D(_MainTex, IN.uv_MainTex);
             clip(t.a - _Cutoff);
-            #ifndef UNITY_PASS_SHADOWCASTER
+            // Просвет к герою нужен и в карте глубины камеры: по ней накладываются тени, и невидимая крона оставляла на земле пятно.
+            // В карту теней от солнца (проекция без перспективы) всё попадает целиком.
+            #ifdef UNITY_PASS_SHADOWCASTER
+            bool open = UNITY_MATRIX_P[3][3] < 0.5;
+            #else
+            bool open = true;
+            #endif
+            if (open)
             {
                 float3 toHero = _ValkHero.xyz - _WorldSpaceCameraPos;
                 float3 toPoint = IN.worldPos - _WorldSpaceCameraPos;
                 float along = saturate(dot(toPoint, toHero) / max(0.01, dot(toHero, toHero)));
                 float aside = distance(toPoint, toHero * min(along, 0.92));
                 float solid = saturate((aside - 1.3) / 1.6);
-                float2 cell = floor(IN.screenPos.xy / IN.screenPos.w * _ScreenParams.xy);
+                float4 spot = ComputeScreenPos(mul(UNITY_MATRIX_VP, float4(IN.worldPos, 1))); // IN.screenPos в проходе теней пустой
+                float2 cell = floor(spot.xy / spot.w * _ScreenParams.xy);
                 float grain = frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
                 clip(solid - grain * 0.98 - 0.01);
             }
-            #endif
             o.Normal = UnpackNormal(tex2D(_BumpMap, IN.uv_MainTex));
             float up = saturate(WorldNormalVector(IN, o.Normal).y * 1.6);
             o.Albedo = lerp(t.rgb * IN.color.g * UNITY_ACCESS_INSTANCED_PROP(Props, _Color).rgb, fixed3(0.72, 0.76, 0.82), up * UNITY_ACCESS_INSTANCED_PROP(Props, _Snow));
